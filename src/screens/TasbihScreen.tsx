@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { Screen } from '../components/Glass';
-import { colors } from '../theme';
+import { colors, lazyStyles } from '../theme';
 
 const PHRASES = ['سبحان الله', 'الحمد لله', 'الله أكبر', 'لا إله إلا الله', 'أستغفر الله'];
 
@@ -40,7 +40,7 @@ export default function TasbihScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const s = lazyStyles(() => StyleSheet.create({
   container: { flex: 1, alignItems: 'center', paddingTop: 60 },
   title: { color: colors.gold, fontSize: 28 },
   phrase: { color: colors.text, fontSize: 28, marginVertical: 24 },
@@ -48,4 +48,4 @@ const s = StyleSheet.create({
   count: { color: '#fff', fontSize: 72 },
   muted: { color: colors.muted, marginTop: 24 },
   reset: { color: colors.gold, marginTop: 16, fontSize: 16 },
-});
+}));
