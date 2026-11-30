@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, FlatList, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, Modal } from 'react-native';
+import { View, Text, FlatList, ScrollView, StyleSheet, TouchableOpacity, Modal, PanResponder } from 'react-native';
+import { Icon } from '../components/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Font from 'expo-font';
-import { LinearGradient } from 'expo-linear-gradient';
 import { colors, lazyStyles } from '../theme';
 
 type Surah = { n: number; name: string; en: string; ayahs: string[]; pages?: number[]; juz?: number[] };
@@ -23,7 +23,7 @@ for (const s of QURAN) FIRST_PAGE[s.n] = s.pages?.[0] || 1;
 let fontReady = false;
 const FONT = 'AmiriQuran';
 
-function Page({ page, width }: { page: number; width: number }) {
+function Page({ page, size }: { page: number; size: number }) {
   const items = PAGES[page] || [];
   const juz = items[0]?.s.juz?.[items[0].a];
   const blocks: { header?: Surah; text: string }[] = [];
@@ -37,76 +37,73 @@ function Page({ page, width }: { page: number; width: number }) {
   }
   if (cur) blocks.push({ text: cur });
   return (
-    <View style={{ width, flex: 1 }}>
+    <View style={{ flex: 1 }}>
       <View style={s.pageHead}>
         <Text style={s.headTxt}>{items[0] ? items[0].s.name.replace('سُورَةُ ', '') : ''}</Text>
         <Text style={s.headTxt}>{juz ? `الجزء ${toAr(juz)}` : ''}</Text>
       </View>
-      <ScrollView contentContainerStyle={s.pageBody} showsVerticalScrollIndicator={false}>
+      <ScrollView key={page} contentContainerStyle={s.pageBody} showsVerticalScrollIndicator={false}>
         {blocks.map((b, i) => b.header ? (
           <View key={i} style={s.surahBanner}>
-            <Text style={s.surahName}>{b.header.name}</Text>
-            {b.header.n !== 1 && b.header.n !== 9 && <Text style={s.basmala}>{BASMALA}</Text>}
+            <Text style={[s.surahName, fontReady && { fontFamily: FONT }]}>{b.header.name}</Text>
+            {b.header.n !== 1 && b.header.n !== 9 && <Text style={[s.basmala, fontReady && { fontFamily: FONT }]}>{BASMALA}</Text>}
           </View>
         ) : (
-          <Text key={i} style={[s.ayahs, fontReady && { fontFamily: FONT }]}>{b.text}</Text>
+          <Text key={i} style={[s.ayahs, { fontSize: size, lineHeight: Math.round(size * 1.95) }, fontReady && { fontFamily: FONT }]}>{b.text}</Text>
         ))}
+        <Text style={s.pageNo}>{toAr(page)}</Text>
       </ScrollView>
     </View>
   );
 }
 
 export default function MushafView({ initialPage }: { initialPage?: number; onPickSurahList?: () => void }) {
-  const { width } = useWindowDimensions();
   const [ready, setReady] = useState(false);
   const [page, setPage] = useState(initialPage || 1);
+  const [size, setSize] = useState(26);
   const [idx, setIdx] = useState(false);
-  const list = useRef<FlatList>(null);
-  const data = useMemo(() => Array.from({ length: 604 }, (_, i) => i + 1), []);
+  const pageRef = useRef(page); pageRef.current = page;
 
   useEffect(() => {
     (async () => {
       try { await Font.loadAsync({ [FONT]: require('../../assets/fonts/AmiriQuran.ttf') }); fontReady = true; } catch {}
       const saved = await AsyncStorage.getItem('mushaf-page');
+      const sz = await AsyncStorage.getItem('mushaf-size');
       if (!initialPage && saved) setPage(Number(saved) || 1);
+      if (sz) setSize(Number(sz) || 26);
       setReady(true);
     })();
   }, []);
 
   const go = (p: number) => {
-    setPage(p);
-    AsyncStorage.setItem('mushaf-page', String(p));
-    list.current?.scrollToIndex({ index: p - 1, animated: false });
+    const n = Math.min(604, Math.max(1, p));
+    setPage(n);
+    AsyncStorage.setItem('mushaf-page', String(n));
   };
+  const goRef = useRef(go); goRef.current = go;
+  const resize = (d: number) => { const n = Math.min(40, Math.max(18, size + d)); setSize(n); AsyncStorage.setItem('mushaf-size', String(n)); };
+
+  // swipe like turning a book: right = next page (Arabic order), left = previous
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6,
+    onPanResponderRelease: (_e, g) => {
+      if (g.dx > 60) goRef.current(pageRef.current + 1);
+      else if (g.dx < -60) goRef.current(pageRef.current - 1);
+    },
+  })).current;
 
   if (!ready) return <View style={{ flex: 1 }} />;
   return (
-    <LinearGradient colors={colors.light ? ['#FBF8EE', '#F4EEDC'] : ['#0C1411', '#080D0B']} style={{ flex: 1, paddingTop: 92 }}>
-      <FlatList
-        ref={list}
-        data={data}
-        horizontal
-        inverted
-        pagingEnabled
-        initialScrollIndex={page - 1}
-        getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-        keyExtractor={(i) => String(i)}
-        windowSize={3}
-        initialNumToRender={1}
-        maxToRenderPerBatch={2}
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={(e) => {
-          const p = Math.round(e.nativeEvent.contentOffset.x / width) + 1;
-          // inverted horizontal lists report offsets from the right edge, which matches item order
-          if (p >= 1 && p <= 604) { setPage(p); AsyncStorage.setItem('mushaf-page', String(p)); }
-        }}
-        renderItem={({ item }) => <Page page={item} width={width} />}
-      />
+    <View style={{ flex: 1, paddingTop: 92, backgroundColor: colors.light ? '#FBF8EE' : '#0A0E1E' }} {...pan.panHandlers}>
+      <Page page={page} size={size} />
       <View style={s.bottom}>
-        <TouchableOpacity onPress={() => setIdx(true)} style={s.btn}><Text style={s.btnTxt}>☰ فهرس السور</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => go(Math.max(1, page - 1))} style={s.btn}><Text style={s.btnTxt}>›</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setIdx(true)} style={s.btn}><Icon name="menu" size={18} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => resize(2)} style={s.btn}><Icon name="plus" size={18} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => resize(-2)} style={s.btn}><Icon name="minus" size={18} /></TouchableOpacity>
+        <View style={{ flex: 1 }} />
+        <TouchableOpacity onPress={() => go(page - 1)} style={s.btn}><Icon name="chevR" size={18} /></TouchableOpacity>
         <Text style={s.btnTxt}>{toAr(page)} / ٦٠٤</Text>
-        <TouchableOpacity onPress={() => go(Math.min(604, page + 1))} style={s.btn}><Text style={s.btnTxt}>‹</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => go(page + 1)} style={s.btn}><Icon name="chevL" size={18} /></TouchableOpacity>
       </View>
       <Modal visible={idx} animationType="slide" onRequestClose={() => setIdx(false)} transparent>
         <View style={s.modalWrap}>
@@ -126,7 +123,7 @@ export default function MushafView({ initialPage }: { initialPage?: number; onPi
           </View>
         </View>
       </Modal>
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -136,13 +133,13 @@ const s = lazyStyles(() => {
     pageHead: { flexDirection: 'row-reverse', justifyContent: 'space-between', paddingHorizontal: 22, paddingBottom: 6 },
     headTxt: { color: colors.gold, fontSize: 15 },
     pageBody: { paddingHorizontal: 18, paddingBottom: 160 },
-    ayahs: { color: ink, fontSize: 25, lineHeight: 50, textAlign: 'justify', writingDirection: 'rtl' },
+    ayahs: { color: ink, textAlign: 'right', writingDirection: 'rtl' },
     surahBanner: { alignItems: 'center', marginVertical: 10, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: colors.gold + '99', backgroundColor: colors.gold + '18' },
     surahName: { color: colors.gold, fontSize: 24 },
     basmala: { color: ink, fontSize: 21, marginTop: 6 },
-    pageNo: { position: 'absolute', bottom: 70, alignSelf: 'center', color: colors.muted, fontSize: 14 },
-    bottom: { position: 'absolute', bottom: 96, left: 14, right: 14, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
-    btn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
+    pageNo: { textAlign: 'center', color: colors.muted, fontSize: 14, marginTop: 16 },
+    bottom: { position: 'absolute', bottom: 96, left: 14, right: 14, flexDirection: 'row-reverse', alignItems: 'center', gap: 8 },
+    btn: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, backgroundColor: 'rgba(22,27,60,0.85)', borderWidth: 1, borderColor: colors.glassBorder },
     btnTxt: { color: colors.text, fontSize: 15 },
     modalWrap: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
     modal: { maxHeight: '80%', backgroundColor: colors.bgMid, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16 },
