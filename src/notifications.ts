@@ -57,7 +57,7 @@ function resolveSound(id: string, s: Settings): string {
 
 type Ev = { t: number; title: string; body: string; sound: string };
 
-function buildEvents(c: Coords, s: Settings, fardDone: number) {
+function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<string, boolean>) {
   const entries: any[] = [];
   const events: Ev[] = [];
   const now = Date.now();
@@ -112,8 +112,27 @@ function buildEvents(c: Coords, s: Settings, fardDone: number) {
       }
     }
   }
+  // repeat a reminder every 5 minutes after a fard until it is confirmed or the next prayer starts
+  if (s.alertsOn && s.nudge !== false) {
+    const fard = entries.filter((e) => e.k !== 'sunrise').sort((a, b) => a.t - b.t);
+    const nowD = new Date();
+    const todayKey = `${nowD.getFullYear()}-${pad(nowD.getMonth() + 1)}-${pad(nowD.getDate())}`;
+    const tmr = new Date(nowD.getTime() + 86400000);
+    const tomorrowKey = `${tmr.getFullYear()}-${pad(tmr.getMonth() + 1)}-${pad(tmr.getDate())}`;
+    for (let i = 0; i < fard.length; i++) {
+      const cur = fard[i];
+      if (cur.day !== todayKey && cur.day !== tomorrowKey) continue;
+      const nextT = i + 1 < fard.length ? fard[i + 1].t : cur.t + 6 * 3600 * 1000;
+      if (doneMap[`${cur.day}-${cur.k}`]) continue;
+      for (let m = 5; m <= 30; m += 5) {
+        const when = cur.t + m * 60000;
+        if (when >= nextT) break;
+        push(new Date(when), `هل صلّيت ${PRAYER_NAMES[cur.k]}؟`, 'لسه ما سجّلتهاش. افتح التطبيق وعلّم عليها عشان سلسلتك تكمل.', 'default');
+      }
+    }
+  }
   events.sort((a, b) => a.t - b.t);
-  return { entries, events: events.slice(0, 450) };
+  return { entries, events: events.slice(0, 520) };
 }
 
 /** Computes everything offline and hands it to the native alarm/notification/widget layer. */
@@ -131,7 +150,7 @@ export async function schedulePrayerAlerts(coords: Coords): Promise<boolean> {
     const nowD = new Date();
     const dk = `${nowD.getFullYear()}-${pad(nowD.getMonth() + 1)}-${pad(nowD.getDate())}`;
     const fardDone = PRAYER_KEYS.filter((k) => k !== 'sunrise' && doneMap[`${dk}-${k}`]).length;
-    const { entries, events } = buildEvents(coords, s, fardDone);
+    const { entries, events } = buildEvents(coords, s, fardDone, doneMap);
     let streak = { cur: 0, best: 0, done: 0 };
     try {
       const raw = await AsyncStorage.getItem('prayer-done');
@@ -152,4 +171,4 @@ export async function reschedule() {
     try { const raw = await AsyncStorage.getItem(COORD_KEY); if (raw) c = JSON.parse(raw); } catch {}
   }
   return schedulePrayerAlerts(c || { latitude: 30.0444, longitude: 31.2357 });
-}
+        }
