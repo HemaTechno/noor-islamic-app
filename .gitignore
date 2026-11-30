@@ -1,4 +1,14 @@
 node_modules/
 .expo/
 dist/
+android/
+ios/
 *.log
+# generated at build time by scripts/
+src/data/quran.json
+assets/sounds/
+assets/icon.png
+assets/adaptive-*.png
+assets/splash-icon.png
+assets/notification-icon.png
+assets/widget-preview.png
