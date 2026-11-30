@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import { Alert } from 'react-native';
@@ -11,7 +11,8 @@ import { useSettings } from '../useSettings';
 import { PRAYER_KEYS, PrayerKey } from '../settings';
 import { THEMES, colors, lazyStyles } from '../theme';
 import { METHODS, PRAYER_NAMES } from '../prayer';
-import { SOUNDS } from '../notifications';
+import { SOUNDS, reschedule } from '../notifications';
+import * as FileSystem from 'expo-file-system/legacy';
 import { PREVIEW } from '../sounds';
 import { canScheduleExact, openExactAlarmSettings, nativeImportSound } from '../native';
 
@@ -47,6 +48,21 @@ export default function SettingsScreen() {
       commit((x) => { x.customSounds = [...(x.customSounds || []), { id, label, uri }]; });
     } catch { Alert.alert('تعذّر إضافة الملف'); }
   };
+  const pickWidgetPhoto = async () => {
+    try {
+      const r = await DocumentPicker.getDocumentAsync({ type: 'image/*', copyToCacheDirectory: true });
+      if (r.canceled || !r.assets?.[0]) return;
+      const dest = (FileSystem.documentDirectory || '') + 'widget-bg.jpg';
+      try { await FileSystem.deleteAsync(dest, { idempotent: true }); } catch {}
+      await FileSystem.copyAsync({ from: r.assets[0].uri, to: dest });
+      commit((x) => { x.widget.photo = dest; });
+      reschedule();
+    } catch { Alert.alert('تعذّر اختيار الصورة', 'جرّب صورة تانية من المعرض.'); }
+  };
+  const clearWidgetPhoto = () => {
+    commit((x) => { x.widget.photo = null; });
+    reschedule();
+  };
   const removeSound = (id: string) => commit((x) => {
     x.customSounds = (x.customSounds || []).filter((c) => c.id !== id);
     PRAYER_KEYS.forEach((k) => { if (x.sound[k] === id) x.sound[k] = 'adhan_1'; });
@@ -77,13 +93,21 @@ export default function SettingsScreen() {
 
         <Section icon="grid">الويدجت (شاشة الجهاز الرئيسية)</Section>
         <Card>
-          <View style={[s.preview, { backgroundColor: w.bg, opacity: Math.max(0.25, w.alpha / 255), borderRadius: w.radius }]} />
+          {w.photo
+            ? <Image source={{ uri: w.photo }} style={[s.preview, { borderRadius: w.radius }]} />
+            : <View style={[s.preview, { backgroundColor: w.bg, opacity: Math.max(0.25, w.alpha / 255), borderRadius: w.radius }]} />}
           <View style={[s.previewTxt]} pointerEvents="none">
             <Text style={{ color: w.accent, fontSize: 14, fontWeight: '700' }}>العشاء خلال</Text>
             <Text style={{ color: w.text, fontSize: 34, fontWeight: '300' }}>1:23:45</Text>
             <Text style={{ color: w.text, opacity: 0.7, fontSize: 12 }}>{[w.showCity ? 'القاهرة' : '', w.showHijri ? '٢٠ جمادى الآخرة' : ''].filter(Boolean).join('  •  ')}</Text>
           </View>
           <View style={{ height: 8 }} />
+          <Text style={s.lbl}>صورة خلفية للويدجت</Text>
+          <View style={s.wrap}>
+            <Chip label={w.photo ? 'تغيير الصورة' : 'اختيار صورة من الجوال'} on onPress={pickWidgetPhoto} />
+            {!!w.photo && <Chip label="إزالة الصورة" onPress={clearWidgetPhoto} />}
+          </View>
+          {!!w.photo && <Text style={s.hint}>الصورة بتتظلل شوية عشان الأرقام والوقت يفضلوا واضحين.</Text>}
           <Text style={s.lbl}>لون الخلفية</Text>
           <ColorPicker value={w.bg} presets={BG} onChange={(c) => commit((x) => { x.widget.bg = c; })} />
           <Text style={s.lbl}>لون الخط</Text>
