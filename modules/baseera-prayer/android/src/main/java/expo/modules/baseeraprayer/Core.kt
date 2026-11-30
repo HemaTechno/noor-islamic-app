@@ -33,6 +33,19 @@ object Core {
   val KEYS = listOf("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")
 
   class Entry(val k: String, val n: String, val t: Long, val alert: Boolean, val day: String, val hijri: String)
+  class Event(val t: Long, val title: String, val body: String, val sound: String)
+
+  fun events(o: JSONObject): List<Event> {
+    val a = o.optJSONArray("events") ?: JSONArray()
+    val out = ArrayList<Event>()
+    for (i in 0 until a.length()) {
+      val e = a.getJSONObject(i)
+      out.add(Event(e.getLong("t"), e.optString("title"), e.optString("body"), e.optString("sound", "default")))
+    }
+    return out.sortedBy { it.t }
+  }
+
+  fun parseColor(s: String?, def: Int): Int = try { android.graphics.Color.parseColor(s) } catch (e: Exception) { def }
 
   fun save(ctx: Context, json: String) {
     ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, json).apply()
@@ -70,16 +83,20 @@ object Core {
     return PendingIntent.getBroadcast(ctx, 1, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   }
 
-  fun scheduleNext(ctx: Context, list: List<Entry>) {
+  fun scheduleNext(ctx: Context, list: List<Entry>, evs: List<Event>) {
     val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val pi = alarmIntent(ctx)
     am.cancel(pi)
-    val next = list.firstOrNull { it.t > System.currentTimeMillis() + 500 } ?: return
+    val lim = System.currentTimeMillis() + 500
+    val cand = ArrayList<Long>()
+    list.firstOrNull { it.t > lim }?.let { cand.add(it.t) }
+    evs.firstOrNull { it.t > lim }?.let { cand.add(it.t) }
+    val at = cand.minOrNull() ?: return
     try {
-      if (canExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.t, pi)
-      else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.t, pi)
+      if (canExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+      else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
     } catch (e: SecurityException) {
-      am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.t, pi)
+      am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
     }
   }
 
@@ -87,9 +104,10 @@ object Core {
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val id = "baseera_alert_$sound"
     if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(id) == null) {
-      val ch = NotificationChannel(id, "مواقيت الصلاة ($sound)", NotificationManager.IMPORTANCE_HIGH)
+      val ch = NotificationChannel(id, "تنبيهات بصيرة ($sound)", if (sound == "none") NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_HIGH)
       val rid = ctx.resources.getIdentifier(sound, "raw", ctx.packageName)
-      if (rid != 0 && sound != "default") {
+      if (sound == "none") ch.setSound(null, null)
+      else if (rid != 0 && sound != "default") {
         ch.setSound(
           Uri.parse("android.resource://${ctx.packageName}/$rid"),
           AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
@@ -103,23 +121,24 @@ object Core {
     return id
   }
 
-  fun postAlert(ctx: Context, e: Entry, sound: String) {
+  fun postEvent(ctx: Context, e: Event) {
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    val ch = alertChannel(ctx, sound)
+    val ch = alertChannel(ctx, e.sound)
     val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, ch) else Notification.Builder(ctx)
     b.setSmallIcon(R.drawable.baseera_ic_moon)
-      .setContentTitle("حان الآن موعد صلاة ${e.n}")
-      .setContentText("حيّ على الصلاة")
+      .setContentTitle(e.title)
+      .setContentText(e.body)
+      .setStyle(Notification.BigTextStyle().bigText(e.body))
       .setContentIntent(launchIntent(ctx))
       .setAutoCancel(true)
-      .setCategory(Notification.CATEGORY_ALARM)
+      .setCategory(Notification.CATEGORY_REMINDER)
       .setVisibility(Notification.VISIBILITY_PUBLIC)
     if (Build.VERSION.SDK_INT < 26) {
       b.setPriority(Notification.PRIORITY_MAX)
-      val rid = ctx.resources.getIdentifier(sound, "raw", ctx.packageName)
-      if (rid != 0 && sound != "default") b.setSound(Uri.parse("android.resource://${ctx.packageName}/$rid"))
+      val rid = ctx.resources.getIdentifier(e.sound, "raw", ctx.packageName)
+      if (rid != 0 && e.sound != "default" && e.sound != "none") b.setSound(Uri.parse("android.resource://${ctx.packageName}/$rid"))
     }
-    nm.notify(ALERT_BASE_ID + KEYS.indexOf(e.k), b.build())
+    nm.notify(ALERT_BASE_ID + (("${e.t}${e.title}").hashCode() and 0xFFFFF), b.build())
   }
 
   fun updateStatus(ctx: Context, next: Entry?) {
@@ -151,45 +170,96 @@ object Core {
     return PendingIntent.getBroadcast(ctx, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   }
 
-  fun updateWidgets(ctx: Context, data: JSONObject?, list: List<Entry>) {
-    val mgr = AppWidgetManager.getInstance(ctx)
-    val ids = mgr.getAppWidgetIds(ComponentName(ctx, PrayerWidgetProvider::class.java))
-    if (ids.isEmpty()) return
-    val rv = RemoteViews(ctx.packageName, R.layout.baseera_widget)
+  private fun styleBg(rv: RemoteViews, w: JSONObject?) {
+    val bg = parseColor(w?.optString("bg", "#0F1D3A"), 0xFF0F1D3A.toInt())
+    val alpha = (w?.optInt("alpha", 235) ?: 235).coerceIn(0, 255)
+    val radius = w?.optInt("radius", 28) ?: 28
+    val res = when {
+      radius <= 0 -> R.drawable.baseera_bg_r0
+      radius <= 16 -> R.drawable.baseera_bg_r16
+      radius <= 28 -> R.drawable.baseera_bg_r28
+      else -> R.drawable.baseera_bg_r44
+    }
+    rv.setImageViewResource(R.id.bg, res)
+    rv.setInt(R.id.bg, "setColorFilter", bg)
+    rv.setInt(R.id.bg, "setImageAlpha", alpha)
+  }
+
+  private fun render(ctx: Context, layout: Int, kind: Int, data: JSONObject?, list: List<Entry>): RemoteViews {
+    val rv = RemoteViews(ctx.packageName, layout)
+    val w = data?.optJSONObject("widget")
+    val textC = parseColor(w?.optString("text", "#FFFFFF"), -1)
+    val accent = parseColor(w?.optString("accent", "#4FE3BF"), 0xFF4FE3BF.toInt())
+    val soft = (textC and 0x00FFFFFF) or 0xB3000000.toInt()
+    val showCity = w?.optBoolean("showCity", true) ?: true
+    val showHijri = w?.optBoolean("showHijri", true) ?: true
     val now = System.currentTimeMillis()
     val next = list.firstOrNull { it.t > now }
+    styleBg(rv, w)
     rv.setOnClickPendingIntent(R.id.root, launchIntent(ctx))
-    rv.setOnClickPendingIntent(R.id.btn_refresh, selfPi(ctx, ACTION_REFRESH, 2))
-    rv.setOnClickPendingIntent(R.id.btn_alarm, selfPi(ctx, ACTION_TOGGLE, 3))
-    val enabled = data?.optBoolean("enabled", true) ?: true
-    rv.setInt(R.id.btn_alarm, "setAlpha", if (enabled) 255 else 90)
-    rv.setTextViewText(R.id.city, data?.optString("city", "") ?: "")
+    rv.setTextColor(R.id.next_label, accent)
+    rv.setTextColor(R.id.countdown, textC)
+    if (kind == 0) {
+      rv.setOnClickPendingIntent(R.id.btn_refresh, selfPi(ctx, ACTION_REFRESH, 2))
+      rv.setOnClickPendingIntent(R.id.btn_alarm, selfPi(ctx, ACTION_TOGGLE, 3))
+      val enabled = data?.optBoolean("enabled", true) ?: true
+      rv.setInt(R.id.btn_alarm, "setAlpha", if (enabled) 255 else 90)
+      rv.setTextViewText(R.id.city, if (showCity) (data?.optString("city", "") ?: "") else "")
+      rv.setTextColor(R.id.city, textC)
+      rv.setTextColor(R.id.hijri, soft)
+    } else if (kind == 2) {
+      rv.setTextColor(R.id.hijri, soft)
+    }
+    rv.setTextColor(R.id.tm0, soft)
     if (next == null) {
       rv.setTextViewText(R.id.next_label, "افتح التطبيق للتحديث")
-      rv.setTextViewText(R.id.hijri, "")
       rv.setViewVisibility(R.id.countdown, View.GONE)
-    } else {
-      rv.setViewVisibility(R.id.countdown, View.VISIBLE)
-      rv.setTextViewText(R.id.next_label, "${next.n} خلال")
-      rv.setTextViewText(R.id.hijri, next.hijri)
-      val base = SystemClock.elapsedRealtime() + (next.t - now)
-      rv.setChronometer(R.id.countdown, base, null, true)
-      if (Build.VERSION.SDK_INT >= 24) rv.setChronometerCountDown(R.id.countdown, true)
-      val day = list.filter { it.day == next.day }
-      val nmIds = intArrayOf(R.id.nm0, R.id.nm1, R.id.nm2, R.id.nm3, R.id.nm4, R.id.nm5)
-      val tmIds = intArrayOf(R.id.tm0, R.id.tm1, R.id.tm2, R.id.tm3, R.id.tm4, R.id.tm5)
-      val icIds = intArrayOf(R.id.ic0, R.id.ic1, R.id.ic2, R.id.ic3, R.id.ic4, R.id.ic5)
-      val colIds = intArrayOf(R.id.col0, R.id.col1, R.id.col2, R.id.col3, R.id.col4, R.id.col5)
-      val icons = intArrayOf(R.drawable.baseera_ic_fajr, R.drawable.baseera_ic_sunrise, R.drawable.baseera_ic_sun, R.drawable.baseera_ic_sun, R.drawable.baseera_ic_sunset, R.drawable.baseera_ic_moon)
-      for (i in 0 until 6) {
-        val e = day.firstOrNull { it.k == KEYS[i] }
-        rv.setTextViewText(nmIds[i], e?.n ?: "")
-        rv.setTextViewText(tmIds[i], if (e != null) hm(e.t) else "")
-        rv.setImageViewResource(icIds[i], icons[i])
-        rv.setInt(colIds[i], "setBackgroundResource", if (e != null && e.k == next.k) R.drawable.baseera_active_bg else 0)
-      }
+      return rv
     }
-    for (id in ids) mgr.updateAppWidget(id, rv)
+    rv.setViewVisibility(R.id.countdown, View.VISIBLE)
+    rv.setTextViewText(R.id.next_label, "${next.n} خلال")
+    if (kind != 1) rv.setTextViewText(R.id.hijri, if (showHijri) next.hijri else "")
+    val base = SystemClock.elapsedRealtime() + (next.t - now)
+    rv.setChronometer(R.id.countdown, base, null, true)
+    if (Build.VERSION.SDK_INT >= 24) rv.setChronometerCountDown(R.id.countdown, true)
+    val icons = intArrayOf(R.drawable.baseera_ic_fajr, R.drawable.baseera_ic_sunrise, R.drawable.baseera_ic_sun, R.drawable.baseera_ic_sun, R.drawable.baseera_ic_sunset, R.drawable.baseera_ic_moon)
+    if (kind != 0) {
+      rv.setTextViewText(R.id.tm0, "الساعة ${hm(next.t)}")
+      rv.setImageViewResource(R.id.ic0, icons[KEYS.indexOf(next.k).coerceAtLeast(0)])
+      rv.setInt(R.id.ic0, "setColorFilter", accent)
+      return rv
+    }
+    val day = list.filter { it.day == next.day }
+    val nmIds = intArrayOf(R.id.nm0, R.id.nm1, R.id.nm2, R.id.nm3, R.id.nm4, R.id.nm5)
+    val tmIds = intArrayOf(R.id.tm0, R.id.tm1, R.id.tm2, R.id.tm3, R.id.tm4, R.id.tm5)
+    val icIds = intArrayOf(R.id.ic0, R.id.ic1, R.id.ic2, R.id.ic3, R.id.ic4, R.id.ic5)
+    val colIds = intArrayOf(R.id.col0, R.id.col1, R.id.col2, R.id.col3, R.id.col4, R.id.col5)
+    for (i in 0 until 6) {
+      val e = day.firstOrNull { it.k == KEYS[i] }
+      rv.setTextViewText(nmIds[i], e?.n ?: "")
+      rv.setTextViewText(tmIds[i], if (e != null) hm(e.t) else "")
+      rv.setTextColor(nmIds[i], soft)
+      rv.setTextColor(tmIds[i], textC)
+      rv.setImageViewResource(icIds[i], icons[i])
+      rv.setInt(icIds[i], "setColorFilter", if (e != null && e.k == next.k) accent else textC)
+      rv.setInt(colIds[i], "setBackgroundResource", if (e != null && e.k == next.k) R.drawable.baseera_active_bg else 0)
+    }
+    return rv
+  }
+
+  fun updateWidgets(ctx: Context, data: JSONObject?, list: List<Entry>) {
+    val mgr = AppWidgetManager.getInstance(ctx)
+    val defs = listOf(
+      Triple(PrayerWidgetProvider::class.java, R.layout.baseera_widget, 0),
+      Triple(CompactWidgetProvider::class.java, R.layout.baseera_widget_compact, 1),
+      Triple(MiniWidgetProvider::class.java, R.layout.baseera_widget_mini, 2),
+    )
+    for ((cls, layout, kind) in defs) {
+      val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls))
+      if (ids.isEmpty()) continue
+      val rv = render(ctx, layout, kind, data, list)
+      for (id in ids) mgr.updateAppWidget(id, rv)
+    }
   }
 
   /** Re-render notification + widget and arm the next alarm. */
@@ -199,8 +269,8 @@ object Core {
     val list = entries(data)
     val enabled = data.optBoolean("enabled", true)
     val next = list.firstOrNull { it.t > System.currentTimeMillis() }
-    updateStatus(ctx, if (enabled || true) next else null)
+    updateStatus(ctx, if (data.optBoolean("statusNotif", true)) next else null)
     updateWidgets(ctx, data, list)
-    scheduleNext(ctx, list)
+    scheduleNext(ctx, list, events(data))
   }
 }
