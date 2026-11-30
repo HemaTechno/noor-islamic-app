@@ -5,6 +5,7 @@ import { Coordinates, Qibla } from 'adhan';
 import { Screen, Glass } from '../components/Glass';
 import { getCoords } from '../location';
 import { colors, lazyStyles } from '../theme';
+import { Icon, IconName, hasIcon } from '../components/Icon';
 
 export default function QiblaScreen() {
   const [qibla, setQibla] = useState<number | null>(null);
@@ -33,12 +34,13 @@ export default function QiblaScreen() {
       <Text style={s.title}>اتجاه القبلة</Text>
       <Glass strong style={[s.dial, aligned && { borderColor: colors.primary }]}>
         <View style={{ transform: [{ rotate: `${rotation}deg` }], alignItems: 'center' }}>
-          <Text style={s.arrow}>▲</Text>
-          <Text style={s.kaaba}>🕋</Text>
+          <Icon name="chevR" size={0} />
+          <View style={{ transform: [{ rotate: '-90deg' }] }}><Icon name="chevR" size={34} color={colors.primary} stroke={2.4} /></View>
+          <View style={{ marginTop: 6 }}><Icon name="cube" size={64} color={colors.gold} /></View>
         </View>
       </Glass>
       <Text style={s.deg}>{qibla === null ? '...' : `${Math.round(qibla)}° من الشمال`}</Text>
-      {aligned && <Text style={s.ok}>أنت في اتجاه القبلة ✓</Text>}
+      {aligned && <Text style={s.ok}>أنت في اتجاه القبلة</Text>}
       {!!msg && <Text style={s.muted}>{msg}</Text>}
       <Text style={s.muted}>أمسك الهاتف بشكل أفقي وبعيدًا عن المعادن</Text>
     </View></Screen>
