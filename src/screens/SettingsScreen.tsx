@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image, AppState } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
-import { Alert } from 'react-native';
+import { showDialog } from '../components/Dialog';
 import { ColorPicker, Slider } from '../components/ColorPicker';
 import { Icon, IconName } from '../components/Icon';
 import { Screen } from '../components/Glass';
@@ -60,10 +60,10 @@ export default function SettingsScreen() {
       const a = r.assets[0];
       const label = (a.name || 'أذان').replace(/\.[^.]+$/, '').slice(0, 28);
       const uri = nativeImportSound(a.uri, label);
-      if (!uri) { Alert.alert('تعذّر إضافة الملف', 'جرّب ملف صوت آخر (mp3 أو m4a).'); return; }
+      if (!uri) { showDialog({ title: 'تعذّر إضافة الملف', body: 'جرّب ملف صوت تاني (mp3 أو m4a).', icon: 'info' }); return; }
       const id = 'custom_' + Date.now();
       commit((x) => { x.customSounds = [...(x.customSounds || []), { id, label, uri }]; });
-    } catch { Alert.alert('تعذّر إضافة الملف'); }
+    } catch { showDialog({ title: 'تعذّر إضافة الملف', icon: 'info' }); }
   };
   const pickWidgetPhoto = async () => {
     try {
@@ -71,7 +71,7 @@ export default function SettingsScreen() {
       if (r.canceled || !r.assets?.[0]) return;
       const src = r.assets[0].uri;
       const dir = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
-      if (!dir) { Alert.alert('تعذّر حفظ الصورة', 'مفيش مساحة تخزين متاحة للتطبيق.'); return; }
+      if (!dir) { showDialog({ title: 'تعذّر حفظ الصورة', body: 'مفيش مساحة تخزين متاحة للتطبيق.', icon: 'info' }); return; }
       const dest = dir + 'widget-bg.jpg';
       try { await FileSystem.deleteAsync(dest, { idempotent: true }); } catch {}
       let saved = false;
@@ -83,10 +83,10 @@ export default function SettingsScreen() {
           saved = true;
         } catch {}
       }
-      if (!saved) { Alert.alert('تعذّر حفظ الصورة', 'جرّب صورة تانية من معرض الصور.'); return; }
+      if (!saved) { showDialog({ title: 'تعذّر حفظ الصورة', body: 'جرّب صورة تانية من معرض الصور.', icon: 'info' }); return; }
       commit((x) => { x.widget.photo = dest; });
       reschedule();
-    } catch { Alert.alert('تعذّر اختيار الصورة', 'جرّب صورة تانية من المعرض.'); }
+    } catch { showDialog({ title: 'تعذّر اختيار الصورة', body: 'جرّب صورة تانية من المعرض.', icon: 'info' }); }
   };
   const clearWidgetPhoto = () => {
     commit((x) => { x.widget.photo = null; });
