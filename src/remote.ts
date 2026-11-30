@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 
 // Public repo that holds only config.json (banners, announcements, welcome message, latest version).
-export const CONFIG_URL = 'https://raw.githubusercontent.com/HemaTechno/baseera-config/main/config.json';
+export const CONFIG_URL = 'https://baseera-config.vercel.app/config.json';
+export const CONFIG_FALLBACK = 'https://raw.githubusercontent.com/HemaTechno/baseera-config/main/config.json';
 const CACHE = 'remote-config';
 const SEEN = 'seen-announcements';
 const WELCOMED = 'welcome-seen';
@@ -31,18 +32,24 @@ export async function cachedConfig(): Promise<RemoteConfig> {
   try { const raw = await AsyncStorage.getItem(CACHE); return raw ? JSON.parse(raw) : {}; } catch { return {}; }
 }
 
-/** Downloads the latest config when online. Silent on failure (offline is normal). */
-export async function refreshConfig(): Promise<RemoteConfig | null> {
+/** One GET with a short timeout; null on any failure (offline is normal). */
+async function getJson(url: string): Promise<RemoteConfig | null> {
   try {
     const ctl = new AbortController();
     const to = setTimeout(() => ctl.abort(), 8000);
-    const res = await fetch(`${CONFIG_URL}?t=${Date.now()}`, { signal: ctl.signal, headers: { 'Cache-Control': 'no-cache' } });
+    const res = await fetch(`${url}?t=${Date.now()}`, { signal: ctl.signal, headers: { 'Cache-Control': 'no-cache' } });
     clearTimeout(to);
     if (!res.ok) return null;
-    const cfg = (await res.json()) as RemoteConfig;
-    await AsyncStorage.setItem(CACHE, JSON.stringify(cfg));
-    return cfg;
+    return (await res.json()) as RemoteConfig;
   } catch { return null; }
+}
+
+/** Downloads the latest config when online: admin site first, raw GitHub as fallback. */
+export async function refreshConfig(): Promise<RemoteConfig | null> {
+  const cfg = (await getJson(CONFIG_URL)) || (await getJson(CONFIG_FALLBACK));
+  if (!cfg) return null;
+  try { await AsyncStorage.setItem(CACHE, JSON.stringify(cfg)); } catch {}
+  return cfg;
 }
 
 export async function seenIds(): Promise<string[]> {
