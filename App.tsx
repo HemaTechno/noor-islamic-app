@@ -15,9 +15,9 @@ const icon = (e: string) => () => <Text style={{ fontSize: 20 }}>{e}</Text>;
 
 export default function App() {
   return (
-    <NavigationContainer theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, background: colors.bg, card: colors.card, primary: colors.gold } }}>
+    <NavigationContainer theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, background: colors.bgTop, card: '#0B2B3A', primary: colors.gold } }}>
       <StatusBar style="light" />
-      <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.gold, tabBarInactiveTintColor: colors.muted }}>
+      <Tab.Navigator screenOptions={{ headerShown: false, tabBarStyle: { position: 'absolute', backgroundColor: 'rgba(11,43,58,0.85)', borderTopColor: 'rgba(255,255,255,0.15)', height: 64, paddingBottom: 8 }, tabBarActiveTintColor: colors.gold, tabBarInactiveTintColor: colors.muted }}>
         <Tab.Screen name="Prayer" component={PrayerScreen} options={{ title: 'الصلاة', tabBarIcon: icon('🕌') }} />
         <Tab.Screen name="Quran" component={QuranScreen} options={{ title: 'القرآن', tabBarIcon: icon('📖') }} />
         <Tab.Screen name="Azkar" component={AzkarScreen} options={{ title: 'الأذكار', tabBarIcon: icon('🤲') }} />
