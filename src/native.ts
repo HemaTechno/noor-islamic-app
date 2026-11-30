@@ -11,6 +11,8 @@ type Native = {
   hasDndAccess(): boolean;
   openDndSettings(): void;
   testLock(): void;
+  previewSound(name: string): boolean;
+  stopPreview(): void;
 };
 const mod: Native | null = Platform.OS === 'android' ? requireOptionalNativeModule<Native>('BaseeraPrayer') : null;
 
@@ -23,3 +25,5 @@ export const openOverlaySettings = () => { try { mod?.openOverlaySettings(); } c
 export const hasDndAccess = (): boolean => { try { return mod ? mod.hasDndAccess() : false; } catch { return false; } };
 export const openDndSettings = () => { try { mod?.openDndSettings(); } catch {} };
 export const testLock = () => { try { mod?.testLock(); } catch {} };
+export const previewSound = (name: string): boolean => { try { return mod ? mod.previewSound(name) : false; } catch { return false; } };
+export const stopPreview = () => { try { mod?.stopPreview(); } catch {} };
