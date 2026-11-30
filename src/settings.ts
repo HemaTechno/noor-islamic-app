@@ -41,6 +41,7 @@ export type Settings = {
   alertsOn: boolean;
   lock: boolean;
   dhikrAudio: DhikrAudioItem[];
+  nudge: boolean; // repeat a reminder every 5 min after the adhan until the prayer is confirmed
   widget: WidgetCfg;
   reminders: Reminders;
 };
@@ -60,6 +61,7 @@ export const DEFAULTS: Settings = {
   alertsOn: true,
   lock: false,
   dhikrAudio: DHIKR_CLIPS.map((c) => ({ id: c.id, on: false, everyMin: 60, loud: false })),
+  nudge: true,
   widget: { bg: '#0F1D3A', alpha: 235, radius: 28, text: '#FFFFFF', accent: '#4FE3BF', showCity: true, showHijri: true },
   reminders: {
     salawat: { on: false, everyMin: 60, from: 8, to: 22 },
