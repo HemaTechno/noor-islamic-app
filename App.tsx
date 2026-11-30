@@ -31,7 +31,7 @@ function Dock({ state, descriptors, navigation }: any) {
             <TouchableOpacity key={r.key} activeOpacity={0.8} style={[ds.item, on && { backgroundColor: 'rgba(255,255,255,0.16)' }]}
               onPress={() => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!on && !e.defaultPrevented) navigation.navigate(r.name); }}>
               <Icon name={ICONS[r.name] || 'star'} size={22} color={on ? colors.text : colors.muted} />
-              <Text style={{ color: on ? colors.text : colors.muted, fontSize: 10, marginTop: 2 }} numberOfLines={1}>{label}</Text>
+              <Text style={{ color: on ? colors.text : colors.muted, fontSize: 10, marginTop: 2 }} numberOfLines={1} maxFontSizeMultiplier={1.1}>{label}</Text>
             </TouchableOpacity>
           );
         })}
