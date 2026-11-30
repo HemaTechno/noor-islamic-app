@@ -61,9 +61,9 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={s.container}>
-        <Title>الإعدادات</Title>
+        <Title icon="settings">الإعدادات</Title>
 
-        <Section>المظهر</Section>
+        <Section icon="palette">المظهر</Section>
         <Card>
           <View style={s.wrap}>
             {THEMES.map((t) => (
@@ -75,7 +75,7 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
-        <Section>الويدجت (شاشة الجهاز الرئيسية)</Section>
+        <Section icon="grid">الويدجت (شاشة الجهاز الرئيسية)</Section>
         <Card>
           <View style={[s.preview, { backgroundColor: w.bg, opacity: Math.max(0.25, w.alpha / 255), borderRadius: w.radius }]} />
           <View style={[s.previewTxt]} pointerEvents="none">
@@ -99,7 +99,7 @@ export default function SettingsScreen() {
           <Text style={s.hint}>أضف الويدجت من قائمة ويدجت الجهاز: «بصيرة» (بطاقة كاملة)، «شريط مصغّر»، أو «مربّع». التغييرات تُطبّق على الثلاثة فوراً.</Text>
         </Card>
 
-        <Section>التنبيهات والأذان</Section>
+        <Section icon="volume">التنبيهات والأذان</Section>
         <Card>
           <ToggleRow label="تنبيهات الأذان" sub="تعمل بدون إنترنت" value={st.alertsOn} onChange={(v) => commit((x) => { x.alertsOn = v; })} />
           <ToggleRow label="عدّاد الصلاة القادمة في الإشعارات" sub="إشعار ثابت بعدّاد حي" value={st.statusNotif} onChange={(v) => commit((x) => { x.statusNotif = v; })} />
@@ -129,7 +129,7 @@ export default function SettingsScreen() {
           <Stepper label="الإقامة بعد الأذان (دقيقة، 0 = إيقاف)" value={st.iqamaMin} min={0} max={45} step={5} onChange={(v) => commit((x) => { x.iqamaMin = v; })} />
         </Card>
 
-        <Section>حساب المواقيت</Section>
+        <Section icon="clock">حساب المواقيت</Section>
         <Card>
           <Text style={s.lbl}>طريقة الحساب</Text>
           <View style={s.wrap}>{METHODS.map((m) => <Chip key={m.id} label={m.label} on={st.method === m.id} onPress={() => commit((x) => { x.method = m.id; })} />)}</View>
@@ -144,7 +144,7 @@ export default function SettingsScreen() {
           ))}
         </Card>
 
-        <Section>معلومات</Section>
+        <Section icon="info">معلومات</Section>
         <Card>
           <Text style={s.hint}>كل شيء يعمل بدون إنترنت: المواقيت تُحسب على الجهاز، والقرآن والأذكار مضمّنة. الإنترنت يُستخدم فقط لاسم المدينة إن توفّر.</Text>
           <Text style={s.hint}>نص القرآن: Tanzil.net (رسم عثماني) — خط المصحف: Amiri Quran (SIL OFL).</Text>
