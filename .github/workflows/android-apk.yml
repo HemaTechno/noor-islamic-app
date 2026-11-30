@@ -2,11 +2,13 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 permissions:
   contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -21,18 +23,24 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm install
+      - name: Generate icons, Quran text (offline) and adhan sounds
+        run: |
+          node scripts/make-icons.mjs
+          node scripts/fetch-quran.mjs
+          node scripts/fetch-sounds.mjs
+      - run: npx tsc --noEmit
       - run: npx expo prebuild --platform android --no-install
-      - name: Build release APK
-        run: cd android && ./gradlew assembleRelease --no-daemon
+      - name: Build release APK (arm64)
+        run: cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk Noor.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk Baseera.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Noor-apk
-          path: Noor.apk
+          name: Baseera-apk
+          path: Baseera.apk
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
-          name: Noor APK (latest)
-          files: Noor.apk
+          name: Baseera APK (latest)
+          files: Baseera.apk
