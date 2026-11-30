@@ -1,144 +1,193 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Switch, ScrollView } from 'react-native';
-import { Coordinates, CalculationMethod, PrayerTimes } from 'adhan';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, ActivityIndicator, ScrollView, TouchableOpacity } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Screen, Glass } from '../components/Glass';
 import { getCoords, Coords } from '../location';
-import { useAudioPlayer } from 'expo-audio';
-import { PRAYER_NAMES, SOUNDS, alertsEnabled, getSoundId, schedulePrayerAlerts, setAlertsEnabled, setSoundId } from '../notifications';
-import { colors } from '../theme';
-import { canScheduleExact, openExactAlarmSettings } from '../native';
+import { schedulePrayerAlerts, reschedule, setLastCoords } from '../notifications';
+import { computeDay, fmtTime, hijriText, PRAYER_NAMES, Day } from '../prayer';
+import { loadSettings, onSettings, PRAYER_KEYS, PrayerKey, Settings, updateSettings } from '../settings';
+import { colors, lazyStyles } from '../theme';
+import { BannerBoard, InboxModal, useRemote } from '../components/RemoteUI';
 
-const PREVIEW: Record<string, any> = {
-  adhan_1: require('../../assets/sounds/adhan_1.ogg'),
-  adhan_2: require('../../assets/sounds/adhan_2.ogg'),
-  adhan_3: require('../../assets/sounds/adhan_3.ogg'),
-  adhan_4: require('../../assets/sounds/adhan_4.mp3'),
-};
+const QURAN: { n: number; name: string; ayahs: string[] }[] = require('../data/quran.json');
+const ICONS: Record<PrayerKey, string> = { fajr: '🌅', sunrise: '☀️', dhuhr: '🌞', asr: '🌤️', maghrib: '🌇', isha: '🌙' };
+const toAr = (n: number) => n.toLocaleString('ar-EG');
 
-function hijri(d: Date) {
-  try {
-    return new Intl.DateTimeFormat('ar-SA-u-ca-islamic', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
-  } catch { return ''; }
+function dailyAyah() {
+  const d = new Date();
+  let seed = d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate();
+  for (let i = 0; i < 400; i++) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    const s = QURAN[seed % QURAN.length];
+    const a = (seed >> 3) % s.ayahs.length;
+    const t = s.ayahs[a];
+    if (t.length > 25 && t.length < 170) return { text: t.replace('\ufeff', ''), ref: `${s.name.replace('سُورَةُ ', '')} ﴿${toAr(a + 1)}﴾` };
+  }
+  return { text: QURAN[0].ayahs[1], ref: 'الفاتحة' };
 }
+
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
 export default function PrayerScreen() {
   const [coords, setCoords] = useState<Coords | null>(null);
-  const [times, setTimes] = useState<PrayerTimes | null>(null);
   const [source, setSource] = useState('');
-  const [alerts, setAlerts] = useState(true);
-  const [soundId, setSound] = useState('adhan_1');
-  const [previewing, setPreviewing] = useState<string | null>(null);
-  const player = useAudioPlayer(previewing ? PREVIEW[previewing] : null);
+  const [st, setSt] = useState<Settings | null>(null);
   const [now, setNow] = useState(new Date());
+  const [done, setDone] = useState<Record<string, boolean>>({});
+  const [streak, setStreak] = useState(0);
+  const ayah = useMemo(dailyAyah, []);
+  const { cfg, unseen, clearUnseen } = useRemote();
+  const [inbox, setInbox] = useState(false);
 
   useEffect(() => {
     (async () => {
       const { coords: c, source: src } = await getCoords();
-      setCoords(c); setSource(src);
-      setTimes(new PrayerTimes(new Coordinates(c.latitude, c.longitude), new Date(), CalculationMethod.Egyptian()));
-      setAlerts(await alertsEnabled());
-      setSound(await getSoundId());
+      setCoords(c); setLastCoords(c); setSource(src);
+      setSt(await loadSettings());
       await schedulePrayerAlerts(c);
+      const raw = await AsyncStorage.getItem('prayer-done');
+      if (raw) setDone(JSON.parse(raw));
     })();
+    const off = onSettings(setSt);
     const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
+    return () => { clearInterval(t); off(); };
   }, []);
 
   useEffect(() => {
-    if (previewing) { player.seekTo(0); player.play(); }
-  }, [previewing]);
+    // consecutive days where all five prayers were ticked
+    let n = 0;
+    const d = new Date();
+    if (!PRAYER_KEYS.filter((k) => k !== 'sunrise').every((k) => done[`${dayKey(d)}-${k}`])) d.setDate(d.getDate() - 1);
+    while (PRAYER_KEYS.filter((k) => k !== 'sunrise').every((k) => done[`${dayKey(d)}-${k}`])) { n++; d.setDate(d.getDate() - 1); }
+    setStreak(n);
+  }, [done]);
 
-  if (!times || !coords) return <Screen><View style={s.center}><ActivityIndicator color={colors.gold} size="large" /></View></Screen>;
+  if (!coords || !st) return <Screen><View style={s.center}><ActivityIndicator color={colors.gold} size="large" /></View></Screen>;
 
-  // after Isha the next prayer is tomorrow's Fajr
-  let next = times.nextPrayer();
-  let nextTime: Date | null = next === 'none' ? null : times.timeForPrayer(next);
-  if (!nextTime) {
+  const today = computeDay(coords, now, st);
+  let next: PrayerKey | null = PRAYER_KEYS.find((k) => today[k].getTime() > now.getTime()) || null;
+  let nextTime: Date;
+  let prevTime: Date;
+  if (next) {
+    nextTime = today[next];
+    const i = PRAYER_KEYS.indexOf(next);
+    if (i > 0) prevTime = today[PRAYER_KEYS[i - 1]];
+    else { const y = new Date(now); y.setDate(y.getDate() - 1); prevTime = computeDay(coords, y, st).isha; }
+  } else {
     const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
-    const tt = new PrayerTimes(new Coordinates(coords.latitude, coords.longitude), tomorrow, CalculationMethod.Egyptian());
-    next = 'fajr'; nextTime = tt.fajr;
+    nextTime = computeDay(coords, tomorrow, st).fajr;
+    next = 'fajr';
+    prevTime = today.isha;
   }
   const diff = Math.max(0, nextTime.getTime() - now.getTime());
   const p = (n: number) => String(n).padStart(2, '0');
   const countdown = `${p(Math.floor(diff / 3600000))}:${p(Math.floor((diff % 3600000) / 60000))}:${p(Math.floor((diff % 60000) / 1000))}`;
-  const prevT = (() => {
-    const all: number[] = [];
-    for (const k of ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as const) all.push(times[k].getTime());
-    const before = all.filter((x) => x <= now.getTime());
-    return before.length ? before[before.length - 1] : nextTime.getTime() - 6 * 3600000;
-  })();
-  const progress = Math.min(1, Math.max(0, (now.getTime() - prevT) / Math.max(1, nextTime.getTime() - prevT)));
-  const fmt = (d: Date) => d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  const progress = Math.min(1, Math.max(0, (now.getTime() - prevTime.getTime()) / Math.max(1, nextTime.getTime() - prevTime.getTime())));
+  const city = '';
+
+  const toggleAlert = async (k: PrayerKey) => {
+    await updateSettings((x) => { x.alert[k] = !x.alert[k]; });
+    reschedule();
+  };
+  const toggleDone = async (k: PrayerKey) => {
+    const key = `${dayKey(now)}-${k}`;
+    const nd = { ...done, [key]: !done[key] };
+    setDone(nd);
+    AsyncStorage.setItem('prayer-done', JSON.stringify(nd));
+  };
+
+  const doneCount = PRAYER_KEYS.filter((k) => k !== 'sunrise' && done[`${dayKey(now)}-${k}`]).length;
+
+  const Row = ({ k }: { k: PrayerKey }) => {
+    const isNext = next === k;
+    const isDone = !!done[`${dayKey(now)}-${k}`];
+    return (
+      <View style={[s.row, isNext && { backgroundColor: colors.primary + '30', borderRadius: 18 }]}>
+        <TouchableOpacity onPress={() => toggleAlert(k)} hitSlop={10} style={s.bell}>
+          <Text style={{ fontSize: 20, opacity: st.alert[k] && st.alertsOn ? 1 : 0.3 }}>{st.alert[k] && st.alertsOn ? '🔔' : '🔕'}</Text>
+        </TouchableOpacity>
+        <Text style={s.time}>{fmtTime(today[k])}</Text>
+        <View style={{ flex: 1 }} />
+        {k !== 'sunrise' && (
+          <TouchableOpacity onPress={() => toggleDone(k)} hitSlop={10} style={[s.check, isDone && { backgroundColor: colors.primary, borderColor: colors.primary }]}>
+            {isDone && <Text style={{ color: '#fff', fontWeight: '700' }}>✓</Text>}
+          </TouchableOpacity>
+        )}
+        <Text style={[s.name, isNext && { color: colors.gold }]}>{PRAYER_NAMES[k]}</Text>
+        <Text style={{ fontSize: 22, marginLeft: 8 }}>{ICONS[k]}</Text>
+      </View>
+    );
+  };
 
   return (
     <Screen>
       <ScrollView contentContainerStyle={s.container}>
-        <Text style={s.brand}>بصيرة</Text>
-        <Text style={s.date}>{hijri(now)}</Text>
+        <View style={{ flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={s.next}>{PRAYER_NAMES[next]} خلال</Text>
+          <TouchableOpacity onPress={() => { setInbox(true); clearUnseen(); }} hitSlop={10}>
+            <Text style={{ fontSize: 26 }}>🔔</Text>
+            {unseen.length > 0 && <View style={s.dot}><Text style={{ color: '#fff', fontSize: 10 }}>{unseen.length}</Text></View>}
+          </TouchableOpacity>
+        </View>
+        <Text style={s.countdown}>{countdown}</Text>
+        <View style={s.bar}><View style={[s.barFill, { width: `${Math.round(progress * 100)}%` }]} /></View>
+        <Text style={s.date}>{hijriText(now, true)}  •  {now.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
         {source !== 'gps' && <Text style={s.muted}>{source === 'saved' ? 'آخر موقع محفوظ' : 'الموقع غير متاح، تم استخدام القاهرة'}</Text>}
-        <Glass strong style={s.hero}>
-          <Text style={s.muted}>الصلاة القادمة</Text>
-          <Text style={s.heroName}>{PRAYER_NAMES[next]}</Text>
-          <Text style={s.countdown}>{countdown}</Text>
-          <View style={s.bar}><View style={[s.barFill, { width: `${Math.round(progress * 100)}%` }]} /></View>
+
+        <View style={{ height: 14 }} />
+        <BannerBoard banners={cfg.banners || []} />
+        <Glass style={{ marginBottom: 12, paddingVertical: 8 }}>
+          {(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as PrayerKey[]).map((k, i) => (<React.Fragment key={k}>{i > 0 && <View style={s.sep} />}<Row k={k} /></React.Fragment>))}
         </Glass>
-        {(['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((k) => (
-          <Glass key={k} style={[s.row, next === k && s.rowActive]}>
-            <Text style={s.time}>{fmt(times[k])}</Text>
-            <Text style={[s.name, next === k && { color: colors.gold }]}>{PRAYER_NAMES[k]}</Text>
-          </Glass>
-        ))}
-        <Glass style={{ marginBottom: 10 }}>
-          <Text style={[s.name, { textAlign: 'right', marginBottom: 10 }]}>صوت الأذان</Text>
-          <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
-            {SOUNDS.map((o) => (
-              <Text key={o.id}
-                onPress={async () => { setSound(o.id); await setSoundId(o.id, coords); if (o.file) { setPreviewing(null); setTimeout(() => setPreviewing(o.id), 50); } else { player.pause(); } }}
-                style={[s.chip, soundId === o.id && s.chipOn]}>
-                {o.label}
-              </Text>
-            ))}
+        <Glass style={{ marginBottom: 12, paddingVertical: 8 }}>
+          <Row k="sunrise" />
+          <View style={s.sep} />
+          <View style={s.night}>
+            <View style={s.nightItem}><Text style={s.muted2}>الثلث الأخير</Text><Text style={s.nightTime}>{fmtTime(today.lastThird)}</Text></View>
+            <View style={s.nightItem}><Text style={s.muted2}>منتصف الليل</Text><Text style={s.nightTime}>{fmtTime(today.midnight)}</Text></View>
           </View>
         </Glass>
-        {!canScheduleExact() && (
-          <Glass style={{ marginBottom: 10 }}>
-            <Text style={[s.muted, { marginBottom: 8 }]}>لضبط الأذان على الدقيقة، اسمح بالمنبهات الدقيقة</Text>
-            <Text onPress={openExactAlarmSettings} style={[s.chip, s.chipOn, { alignSelf: 'center' }]}>فتح الإعدادات</Text>
-          </Glass>
-        )}
-        <Glass style={s.row}>
-          <Switch
-            value={alerts}
-            trackColor={{ true: colors.primary, false: 'rgba(255,255,255,0.2)' }}
-            thumbColor="#fff"
-            onValueChange={async (v) => { setAlerts(v); await setAlertsEnabled(v, coords); }}
-          />
-          <Text style={s.name}>تنبيه وقت الصلاة</Text>
+
+        <Glass style={{ marginBottom: 12 }}>
+          <View style={{ flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={s.cardTitle}>متابعة الصلوات اليوم</Text>
+            <Text style={{ color: colors.gold, fontSize: 18 }}>{toAr(doneCount)} / ٥</Text>
+          </View>
+          <View style={[s.bar, { marginTop: 10 }]}><View style={[s.barFill, { width: `${(doneCount / 5) * 100}%` }]} /></View>
+          <Text style={[s.muted2, { marginTop: 8 }]}>{streak > 0 ? `🔥 ${toAr(streak)} ${streak === 1 ? 'يوم' : 'أيام'} متتالية، أكملت فيها الصلوات الخمس` : 'علّم على كل صلاة بعد ما تصلّيها لتبدأ سلسلة الأيام المتتالية'}</Text>
         </Glass>
-        <Text style={s.credit}>
-          الأذان: Aishatu98 و Adam-synagda (CC0)، Andrewler و Aaqib Azeez/Atcovi (CC BY-SA 4.0) عبر Wikimedia Commons
-        </Text>
+
+        <Glass strong style={{ marginBottom: 12 }}>
+          <Text style={s.cardTitle}>آية اليوم</Text>
+          <Text style={s.ayah}>{ayah.text}</Text>
+          <Text style={[s.muted2, { textAlign: 'center' }]}>{ayah.ref}</Text>
+        </Glass>
       </ScrollView>
+      <InboxModal visible={inbox} onClose={() => setInbox(false)} items={cfg.announcements || []} />
     </Screen>
   );
 }
 
-const s = StyleSheet.create({
-  container: { padding: 20, paddingTop: 64, paddingBottom: 40 },
+const s = lazyStyles(() => StyleSheet.create({
+  container: { padding: 20, paddingTop: 56, paddingBottom: 120 },
+  dot: { position: 'absolute', top: -4, right: -6, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: '#E5484D', alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, justifyContent: 'center' },
-  brand: { color: colors.gold, fontSize: 34, textAlign: 'center', fontWeight: '700' },
-  date: { color: colors.text, textAlign: 'center', marginTop: 2, fontSize: 16 },
-  muted: { color: colors.muted, textAlign: 'center', marginTop: 4 },
-  hero: { alignItems: 'center', marginVertical: 18, paddingVertical: 24 },
-  heroName: { color: colors.gold, fontSize: 30, marginTop: 4 },
-  countdown: { color: colors.text, fontSize: 48, fontVariant: ['tabular-nums'], marginTop: 4 },
-  row: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, paddingVertical: 14 },
-  bar: { height: 6, alignSelf: 'stretch', marginTop: 14, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.15)', overflow: 'hidden' },
-  barFill: { height: 6, backgroundColor: colors.primary },
-  rowActive: { borderColor: colors.gold },
-  name: { color: colors.text, fontSize: 19 },
-  time: { color: colors.gold, fontSize: 19 },
-  chip: { color: colors.text, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', overflow: 'hidden', fontSize: 15 },
-  chipOn: { backgroundColor: 'rgba(47,191,155,0.45)', borderColor: colors.primary },
-  credit: { color: colors.muted, fontSize: 11, textAlign: 'center', marginTop: 8 },
-});
+  next: { color: colors.text, fontSize: 30, fontWeight: '700', textAlign: 'right' },
+  countdown: { color: colors.text, fontSize: 56, fontWeight: '300', textAlign: 'right', fontVariant: ['tabular-nums'], marginTop: 2 },
+  date: { color: colors.muted, textAlign: 'right', marginTop: 10, fontSize: 14 },
+  muted: { color: colors.muted, textAlign: 'right', marginTop: 4 },
+  muted2: { color: colors.muted, fontSize: 13, textAlign: 'right' },
+  bar: { height: 6, alignSelf: 'stretch', marginTop: 12, borderRadius: 3, backgroundColor: 'rgba(128,128,128,0.25)', overflow: 'hidden' },
+  barFill: { height: 6, backgroundColor: colors.primary, alignSelf: 'flex-end' },
+  row: { flexDirection: 'row-reverse', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 10 },
+  sep: { height: 1, backgroundColor: 'rgba(128,128,128,0.2)', marginHorizontal: 10 },
+  name: { color: colors.text, fontSize: 19, marginRight: 4 },
+  time: { color: colors.text, fontSize: 17, minWidth: 90, textAlign: 'left', fontVariant: ['tabular-nums'] },
+  bell: { paddingRight: 12 },
+  check: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: 'rgba(128,128,128,0.5)', alignItems: 'center', justifyContent: 'center', marginLeft: 12 },
+  night: { flexDirection: 'row-reverse', paddingVertical: 12, paddingHorizontal: 10 },
+  nightItem: { flex: 1, alignItems: 'center' },
+  nightTime: { color: colors.gold, fontSize: 17, marginTop: 4 },
+  cardTitle: { color: colors.text, fontSize: 17, textAlign: 'right', fontWeight: '600', marginBottom: 6 },
+  ayah: { color: colors.text, fontSize: 22, lineHeight: 40, textAlign: 'center', marginVertical: 10 },
+}));
