@@ -91,8 +91,6 @@ export default function TasbihScreen() {
 
   return (
     <Screen><ScrollView contentContainerStyle={s.container}>
-      <Text style={s.title}>السبحة</Text>
-
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
         {PHRASES.map((p, i) => (
           <TouchableOpacity key={p.id} onPress={() => { setIdx(i); Haptics.selectionAsync(); }}
@@ -152,7 +150,7 @@ export default function TasbihScreen() {
 }
 
 const s = lazyStyles(() => StyleSheet.create({
-  container: { alignItems: 'center', paddingTop: 52, paddingBottom: 140 },
+  container: { alignItems: 'center', paddingTop: 4, paddingBottom: 140 },
   title: { color: colors.text, fontSize: 26, fontWeight: '700', marginBottom: 14 },
   chips: { flexDirection: 'row-reverse', gap: 8, paddingHorizontal: 20, paddingVertical: 4 },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
