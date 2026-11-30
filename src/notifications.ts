@@ -3,7 +3,7 @@ import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Coords } from './location';
 import { nativeSchedule } from './native';
-import { computeDay, hijriText, PRAYER_NAMES } from './prayer';
+import { computeDay, hijriText, PRAYER_NAMES, streakStats } from './prayer';
 import { loadSettings, PRAYER_KEYS, Settings } from './settings';
 
 export { PRAYER_NAMES };
@@ -115,7 +115,13 @@ export async function schedulePrayerAlerts(coords: Coords): Promise<boolean> {
     }
     const city = await resolveCity(coords);
     const { entries, events } = buildEvents(coords, s);
-    nativeSchedule(JSON.stringify({ enabled: s.alertsOn, city, statusNotif: s.statusNotif, widget: s.widget, entries, events }));
+    let streak = { cur: 0, best: 0, done: 0 };
+    try {
+      const raw = await AsyncStorage.getItem('prayer-done');
+      const st = streakStats(raw ? JSON.parse(raw) : {});
+      streak = { cur: st.cur, best: st.best, done: st.doneToday };
+    } catch {}
+    nativeSchedule(JSON.stringify({ enabled: s.alertsOn, city, statusNotif: s.statusNotif, widget: s.widget, streak, entries, events }));
     return true;
   } catch {
     return false;
