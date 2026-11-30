@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Coords } from './location';
 import { nativeSchedule } from './native';
 import { computeDay, hijriText, PRAYER_NAMES, streakStats } from './prayer';
-import { loadSettings, PRAYER_KEYS, Settings } from './settings';
+import { DHIKR_CLIPS, loadSettings, PRAYER_KEYS, Settings } from './settings';
 
 export { PRAYER_NAMES };
 
@@ -91,6 +91,14 @@ function buildEvents(c: Coords, s: Settings, fardDone: number) {
     if (r.kahf.on && dow === 5) push(at(day, r.kahf.hour, r.kahf.minute), 'يوم الجمعة', 'لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ', 'default');
     if (r.khatma.on) push(at(day, r.khatma.hour, r.khatma.minute), 'وردك من القرآن', 'حان وقت وردك اليومي من القرآن الكريم', 'default');
     if (r.sunnahFast.on && (dow === 0 || dow === 3)) push(at(day, 20, 0), 'صيام سنّة', dow === 0 ? 'غداً الاثنين، يُستحب صيامه' : 'غداً الخميس، يُستحب صيامه', 'default');
+    // recorded dhikr audio: each clip on its own interval, offline, from the bundled files
+    for (const it of (s.dhikrAudio || [])) {
+      const clip = DHIKR_CLIPS.find((c) => c.id === it.id);
+      if (!it.on || !clip || d > 2) continue;
+      for (let m = 7 * 60; m <= 22 * 60; m += Math.max(5, it.everyMin)) {
+        push(at(day, Math.floor(m / 60), m % 60), 'ذكر', clip.text, it.loud ? clip.clip : 'none');
+      }
+    }
     if (d < 4 && r.salawat.on) {
       let i = 0;
       for (let m = r.salawat.from * 60; m <= r.salawat.to * 60; m += Math.max(5, r.salawat.everyMin)) {
