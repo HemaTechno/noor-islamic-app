@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Screen, Glass } from '../components/Glass';
 import { getCoords, Coords } from '../location';
@@ -92,9 +92,20 @@ export default function PrayerScreen() {
   };
   const toggleDone = async (k: PrayerKey) => {
     const key = `${dayKey(now)}-${k}`;
-    const nd = { ...done, [key]: !done[key] };
-    setDone(nd);
-    AsyncStorage.setItem('prayer-done', JSON.stringify(nd));
+    const apply = () => {
+      const nd = { ...done, [key]: !done[key] };
+      setDone(nd);
+      AsyncStorage.setItem('prayer-done', JSON.stringify(nd));
+    };
+    if (done[key]) { apply(); return; }
+    if (Date.now() < today[k].getTime()) {
+      Alert.alert('لم يحن وقت الصلاة بعد', `يمكنك تأكيد صلاة ${PRAYER_NAMES[k]} بعد الأذان (${fmtTime(today[k])}).`);
+      return;
+    }
+    Alert.alert(`صلاة ${PRAYER_NAMES[k]}`, 'هل صلّيتها فعلاً؟', [
+      { text: 'لا', style: 'cancel' },
+      { text: 'نعم، صلّيتها', onPress: apply },
+    ]);
   };
 
   const doneCount = PRAYER_KEYS.filter((k) => k !== 'sunrise' && done[`${dayKey(now)}-${k}`]).length;
@@ -102,6 +113,7 @@ export default function PrayerScreen() {
   const Row = ({ k }: { k: PrayerKey }) => {
     const isNext = next === k;
     const isDone = !!done[`${dayKey(now)}-${k}`];
+    const locked = !isDone && Date.now() < today[k].getTime();
     return (
       <View style={[s.row, isNext && { backgroundColor: colors.primary + '30', borderRadius: 18 }]}>
         <TouchableOpacity onPress={() => toggleAlert(k)} hitSlop={10} style={s.bell}>
@@ -110,11 +122,12 @@ export default function PrayerScreen() {
         <Text style={s.time}>{fmtTime(today[k])}</Text>
         <View style={{ flex: 1 }} />
         {k !== 'sunrise' && (
-          <TouchableOpacity onPress={() => toggleDone(k)} hitSlop={10} style={[s.check, isDone && { backgroundColor: colors.primary, borderColor: colors.primary }]}>
-            {isDone && <Icon name="check" size={16} color="#fff" stroke={2.4} />}
+          <TouchableOpacity onPress={() => toggleDone(k)} hitSlop={10}
+            style={[s.check, isDone && { backgroundColor: colors.primary, borderColor: colors.primary }, locked && { borderColor: 'rgba(128,128,128,0.28)', opacity: 0.7 }]}>
+            {isDone ? <Icon name="check" size={16} color="#fff" stroke={2.4} /> : (locked ? <Icon name="lock" size={13} color={colors.muted} /> : null)}
           </TouchableOpacity>
         )}
-        <Text style={[s.name, isNext && { color: colors.gold }]}>{PRAYER_NAMES[k]}</Text>
+        <Text style={[s.name, isNext && { color: colors.gold }, locked && !isNext && { color: colors.muted }]}>{PRAYER_NAMES[k]}</Text>
         <View style={{ marginLeft: 8 }}><Icon name={ICONS[k]} size={22} color={isNext ? colors.gold : colors.muted} /></View>
       </View>
     );
@@ -151,7 +164,10 @@ export default function PrayerScreen() {
 
         <Glass style={{ marginBottom: 12 }}>
           <View style={{ flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={s.cardTitle}>متابعة الصلوات اليوم</Text>
+            <View style={s.cardHead}>
+              <Icon name="checkCircle" size={18} color={colors.gold} />
+              <Text style={[s.cardTitle, { marginBottom: 0 }]}>متابعة الصلوات اليوم</Text>
+            </View>
             <Text style={{ color: colors.gold, fontSize: 18 }}>{toAr(doneCount)} / ٥</Text>
           </View>
           <View style={[s.bar, { marginTop: 10 }]}><View style={[s.barFill, { width: `${(doneCount / 5) * 100}%` }]} /></View>
@@ -159,7 +175,10 @@ export default function PrayerScreen() {
         </Glass>
 
         <Glass strong style={{ marginBottom: 12 }}>
-          <Text style={s.cardTitle}>آية اليوم</Text>
+          <View style={s.cardHead}>
+            <Icon name="book" size={18} color={colors.gold} />
+            <Text style={[s.cardTitle, { marginBottom: 0 }]}>آية اليوم</Text>
+          </View>
           <Text style={s.ayah}>{ayah.text}</Text>
           <Text style={[s.muted2, { textAlign: 'center' }]}>{ayah.ref}</Text>
         </Glass>
@@ -170,7 +189,7 @@ export default function PrayerScreen() {
 }
 
 const s = lazyStyles(() => StyleSheet.create({
-  container: { padding: 20, paddingTop: 56, paddingBottom: 120 },
+  container: { padding: 20, paddingTop: 56, paddingBottom: 150 },
   dot: { position: 'absolute', top: -4, right: -6, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: '#E5484D', alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, justifyContent: 'center' },
   next: { color: colors.text, fontSize: 30, fontWeight: '700', textAlign: 'right' },
@@ -190,5 +209,6 @@ const s = lazyStyles(() => StyleSheet.create({
   nightItem: { flex: 1, alignItems: 'center' },
   nightTime: { color: colors.gold, fontSize: 17, marginTop: 4 },
   cardTitle: { color: colors.text, fontSize: 17, textAlign: 'right', fontWeight: '600', marginBottom: 6 },
+  cardHead: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginBottom: 8 },
   ayah: { color: colors.text, fontSize: 22, lineHeight: 40, textAlign: 'center', marginVertical: 10 },
 }));
