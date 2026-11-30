@@ -49,3 +49,44 @@ export function hijriText(d: Date, withYear = false) {
     return new Intl.DateTimeFormat('ar-SA-u-ca-islamic', { day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}) }).format(d);
   } catch { return ''; }
 }
+
+export type StreakStats = { cur: number; best: number; doneToday: number; week: { label: string; count: number; full: boolean; today: boolean }[] };
+
+/** Streak over the saved "prayer-done" map: a day counts when all five fard prayers were confirmed. */
+export function streakStats(done: Record<string, boolean>): StreakStats {
+  const fard = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  const counts: Record<string, number> = {};
+  for (const key of Object.keys(done || {})) {
+    const m = key.match(/^(\d+)-(\d+)-(\d+)-(.+)$/);
+    if (!m || m[4] === 'sunrise') continue;
+    const dk = `${m[1]}-${m[2]}-${m[3]}`;
+    counts[dk] = (counts[dk] || 0) + (done[key] ? 1 : 0);
+  }
+  const full = new Set(Object.keys(counts).filter((dk) => counts[dk] >= fard.length));
+  const toDate = (dk: string) => { const [y, mo, da] = dk.split('-').map(Number); return new Date(y, mo - 1, da); };
+  const keyOf = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  const step = (dk: string, n: number) => { const d = toDate(dk); d.setDate(d.getDate() + n); return keyOf(d); };
+
+  let cur = 0;
+  let cursor = keyOf(new Date());
+  if (!full.has(cursor)) cursor = step(cursor, -1);
+  while (full.has(cursor)) { cur++; cursor = step(cursor, -1); }
+
+  let best = 0;
+  full.forEach((dk) => {
+    if (full.has(step(dk, -1))) return;
+    let n = 0, x = dk;
+    while (full.has(x)) { n++; x = step(x, 1); }
+    if (n > best) best = n;
+  });
+
+  const week: StreakStats['week'] = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const dk = keyOf(d);
+    week.push({ label: d.toLocaleDateString('ar-EG', { weekday: 'narrow' }), count: counts[dk] || 0, full: full.has(dk), today: i === 0 });
+  }
+  const todayKey = keyOf(new Date());
+  return { cur, best: Math.max(best, cur), doneToday: counts[todayKey] || 0, week };
+}
