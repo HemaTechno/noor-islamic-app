@@ -26,3 +26,6 @@ Bundle id / package: `com.hematechno.noor` (change in app.json before publishing
 
 ## Roadmap
 Adhan notifications, more azkar, Quran audio and bookmarks, Hijri calendar, widgets, Arabic/English toggle.
+
+## Before publishing
+Icons are not included yet. Add `assets/icon.png` (1024x1024), `assets/adaptive-icon.png` and a splash image, then reference them in `app.json` (`icon`, `android.adaptiveIcon`, `splash`).
