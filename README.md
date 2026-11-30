@@ -1,31 +1,33 @@
-# Noor - Islamic mobile app
+# بصيرة (Baseera) - Islamic mobile app
 
-React Native (Expo, TypeScript). One codebase for iOS (App Store) and Android (Google Play).
+React Native (Expo, TypeScript). One codebase for Android and iOS.
 
 ## Features
-- Prayer times (Egyptian method, auto location, live countdown) using `adhan`
-- Quran (all surahs, Uthmani text from alquran.cloud, cached offline after first read)
-- Azkar (morning, evening, after prayer, sleep) with counters
-- Qibla compass (magnetometer + location)
-- Tasbih counter with haptics
+- Prayer times (Egyptian method, GPS, Hijri date, live countdown), all offline
+- Prayer alerts with adhan sound (4 muezzin recordings to choose from, with preview)
+- Status-bar notification with the next prayer
+- Android home-screen widget (next prayer and the 5 times)
+- Full Quran bundled in the app (works with no internet), reading bookmark
+- Azkar with counters, Qibla compass, Tasbih
+- Liquid glass design
 
-## Run
+## Build the APK (no computer needed)
+GitHub > Actions > "Build Android APK" > Run workflow. The APK is published under Releases (apk-latest).
+Icons, Quran text and adhan sounds are generated/downloaded by `scripts/` during the build.
+
+## Run locally
 ```
 npm install
+node scripts/make-icons.mjs && node scripts/fetch-quran.mjs && node scripts/fetch-sounds.mjs
 npx expo start
 ```
-Scan the QR with Expo Go.
+(The widget and notification sounds need a real build, not Expo Go.)
 
-## Build for the stores
-```
-npm i -g eas-cli
-eas build --platform android   # .aab for Google Play
-eas build --platform ios       # needs Apple Developer account
-```
-Bundle id / package: `com.hematechno.noor` (change in app.json before publishing).
+## Adhan audio credits (Wikimedia Commons)
+- adhan 1: Aishatu98, CC0
+- adhan 2: Adam-synagda, CC0
+- adhan 3: Andrewler, CC BY-SA 4.0
+- adhan 4: Aaqib Azeez (uploaded by Atcovi), CC BY-SA 4.0
 
-## Roadmap
-Adhan notifications, more azkar, Quran audio and bookmarks, Hijri calendar, widgets, Arabic/English toggle.
-
-## Before publishing
-Icons are not included yet. Add `assets/icon.png` (1024x1024), `assets/adaptive-icon.png` and a splash image, then reference them in `app.json` (`icon`, `android.adaptiveIcon`, `splash`).
+## Before the stores
+Needs a signed release build (EAS or your own keystore), store listing, privacy policy. Package: com.hematechno.baseera.
