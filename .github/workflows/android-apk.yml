@@ -29,6 +29,7 @@ jobs:
           node scripts/fetch-quran.mjs
           node scripts/fetch-sounds.mjs
           node scripts/assemble-sounds.mjs
+          node scripts/fetch-dhikr.mjs
           node scripts/fetch-fonts.mjs
       - run: npx tsc --noEmit
       - name: Set version code
