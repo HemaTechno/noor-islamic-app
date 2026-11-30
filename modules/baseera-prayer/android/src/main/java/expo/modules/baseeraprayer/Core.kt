@@ -7,6 +7,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.ContentValues
+import android.provider.MediaStore
+import android.os.Environment
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
@@ -100,14 +103,49 @@ object Core {
     }
   }
 
+  /** Copies a user-picked audio file into the system sound store so notification channels can play it. */
+  fun importSound(ctx: Context, src: String, title: String): String {
+    val cr = ctx.contentResolver
+    val input = cr.openInputStream(Uri.parse(src)) ?: throw IllegalStateException("cannot open file")
+    val mime = cr.getType(Uri.parse(src)) ?: when {
+      src.endsWith(".ogg", true) -> "audio/ogg"
+      src.endsWith(".m4a", true) || src.endsWith(".aac", true) -> "audio/mp4"
+      src.endsWith(".wav", true) -> "audio/x-wav"
+      else -> "audio/mpeg"
+    }
+    val ext = when (mime) { "audio/ogg" -> "ogg"; "audio/mp4" -> "m4a"; "audio/x-wav" -> "wav"; else -> "mp3" }
+    val name = "baseera_" + System.currentTimeMillis() + "." + ext
+    if (Build.VERSION.SDK_INT >= 29) {
+      val v = ContentValues()
+      v.put(MediaStore.Audio.Media.DISPLAY_NAME, name)
+      v.put(MediaStore.Audio.Media.TITLE, title)
+      v.put(MediaStore.Audio.Media.MIME_TYPE, mime)
+      v.put(MediaStore.Audio.Media.RELATIVE_PATH, "Notifications/Baseera")
+      v.put(MediaStore.Audio.Media.IS_NOTIFICATION, 1)
+      val uri = cr.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, v) ?: throw IllegalStateException("insert failed")
+      cr.openOutputStream(uri)!!.use { o -> input.use { it.copyTo(o) } }
+      return uri.toString()
+    }
+    val dir = ctx.getExternalFilesDir(Environment.DIRECTORY_NOTIFICATIONS) ?: ctx.filesDir
+    val f = java.io.File(dir, name)
+    f.outputStream().use { o -> input.use { it.copyTo(o) } }
+    return Uri.fromFile(f).toString()
+  }
+
   fun alertChannel(ctx: Context, sound: String): String {
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    val id = "baseera_alert_$sound"
+    val isUri = sound.startsWith("uri:")
+    val id = if (isUri) "baseera_alert_u" + (sound.hashCode().toLong() and 0xFFFFFFFFL) else "baseera_alert_$sound"
     if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(id) == null) {
       val ch = NotificationChannel(id, "تنبيهات بصيرة ($sound)", if (sound == "none") NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_HIGH)
       val rid = ctx.resources.getIdentifier(sound, "raw", ctx.packageName)
       if (sound == "none") ch.setSound(null, null)
-      else if (rid != 0 && sound != "default") {
+      else if (isUri) {
+        ch.setSound(
+          Uri.parse(sound.substring(4)),
+          AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        )
+      } else if (rid != 0 && sound != "default") {
         ch.setSound(
           Uri.parse("android.resource://${ctx.packageName}/$rid"),
           AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
@@ -136,7 +174,8 @@ object Core {
     if (Build.VERSION.SDK_INT < 26) {
       b.setPriority(Notification.PRIORITY_MAX)
       val rid = ctx.resources.getIdentifier(e.sound, "raw", ctx.packageName)
-      if (rid != 0 && e.sound != "default" && e.sound != "none") b.setSound(Uri.parse("android.resource://${ctx.packageName}/$rid"))
+      if (e.sound.startsWith("uri:")) b.setSound(Uri.parse(e.sound.substring(4)))
+      else if (rid != 0 && e.sound != "default" && e.sound != "none") b.setSound(Uri.parse("android.resource://${ctx.packageName}/$rid"))
     }
     nm.notify(ALERT_BASE_ID + (("${e.t}${e.title}").hashCode() and 0xFFFFF), b.build())
   }
