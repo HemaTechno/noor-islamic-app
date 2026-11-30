@@ -12,9 +12,8 @@ class PrayerReceiver : BroadcastReceiver() {
       Core.ACTION_ALARM -> {
         if (data != null && data.optBoolean("enabled", true)) {
           val now = System.currentTimeMillis()
-          val sound = data.optString("sound", "adhan_1")
-          // alert for any prayer that is due now (within the last 3 minutes)
-          Core.entries(data).filter { it.alert && it.t <= now + 1000 && it.t > now - 180000 }.forEach { Core.postAlert(context, it, sound) }
+          // fire every event that is due now (within the last 3 minutes)
+          Core.events(data).filter { it.t <= now + 1000 && it.t > now - 180000 }.forEach { Core.postEvent(context, it) }
         }
       }
       Core.ACTION_TOGGLE -> {
@@ -41,4 +40,14 @@ class PrayerWidgetProvider : android.appwidget.AppWidgetProvider() {
   override fun onEnabled(context: Context) {
     Core.refresh(context)
   }
+}
+
+class CompactWidgetProvider : android.appwidget.AppWidgetProvider() {
+  override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) { Core.refresh(context) }
+  override fun onEnabled(context: Context) { Core.refresh(context) }
+}
+
+class MiniWidgetProvider : android.appwidget.AppWidgetProvider() {
+  override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) { Core.refresh(context) }
+  override fun onEnabled(context: Context) { Core.refresh(context) }
 }
