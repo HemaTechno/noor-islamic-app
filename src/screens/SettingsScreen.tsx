@@ -172,6 +172,7 @@ export default function SettingsScreen() {
         <Card>
           <ToggleRow label="تنبيهات الأذان" sub="تعمل بدون إنترنت" value={st.alertsOn} onChange={(v) => commit((x) => { x.alertsOn = v; })} />
           <ToggleRow label="عدّاد الصلاة القادمة في الإشعارات" sub="إشعار ثابت بعدّاد حي" value={st.statusNotif} onChange={(v) => commit((x) => { x.statusNotif = v; })} />
+          <ToggleRow label="تذكير كل ٥ دقائق لحد ما تسجّل الصلاة" sub="بعد الأذان، وبيقف لوحده عند دخول الوقت اللي بعده" value={st.nudge !== false} onChange={(v) => commit((x) => { x.nudge = v; })} />
           <ToggleRow label="قفل الشاشة عند دخول الوقت" sub="يسألك: هل صلّيتها؟ ويقفل التطبيقات لحد ما تجاوب" value={!!st.lock} onChange={(v) => commit((x) => { x.lock = v; })} />
           {!!st.lock && !overlayOk && (
             <View style={{ marginTop: 4 }}>
