@@ -29,6 +29,7 @@ export type Settings = {
   iqamaMin: number; // 0 = off
   statusNotif: boolean;
   alertsOn: boolean;
+  lock: boolean;
   widget: WidgetCfg;
   reminders: Reminders;
 };
@@ -46,6 +47,7 @@ export const DEFAULTS: Settings = {
   iqamaMin: 0,
   statusNotif: true,
   alertsOn: true,
+  lock: false,
   widget: { bg: '#0F1D3A', alpha: 235, radius: 28, text: '#FFFFFF', accent: '#4FE3BF', showCity: true, showHijri: true },
   reminders: {
     salawat: { on: false, everyMin: 60, from: 8, to: 22 },
