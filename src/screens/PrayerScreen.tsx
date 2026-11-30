@@ -35,7 +35,6 @@ export default function PrayerScreen() {
   const [st, setSt] = useState<Settings | null>(null);
   const [now, setNow] = useState(new Date());
   const [done, setDone] = useState<Record<string, boolean>>({});
-  const [streak, setStreak] = useState(0);
   const ayah = useMemo(dailyAyah, []);
   const { cfg, unseen, clearUnseen } = useRemote();
   const [inbox, setInbox] = useState(false);
@@ -54,13 +53,42 @@ export default function PrayerScreen() {
     return () => { clearInterval(t); off(); };
   }, []);
 
-  useEffect(() => {
-    // consecutive days where all five prayers were ticked
-    let n = 0;
-    const d = new Date();
-    if (!PRAYER_KEYS.filter((k) => k !== 'sunrise').every((k) => done[`${dayKey(d)}-${k}`])) d.setDate(d.getDate() - 1);
-    while (PRAYER_KEYS.filter((k) => k !== 'sunrise').every((k) => done[`${dayKey(d)}-${k}`])) { n++; d.setDate(d.getDate() - 1); }
-    setStreak(n);
+  // streak: a day counts when all five fard prayers were confirmed done
+  const streakInfo = useMemo(() => {
+    const fard = PRAYER_KEYS.filter((k) => k !== 'sunrise');
+    const counts: Record<string, number> = {};
+    for (const key of Object.keys(done)) {
+      const m = key.match(/^(\d+)-(\d+)-(\d+)-(.+)$/);
+      if (!m || m[4] === 'sunrise') continue;
+      const dk = `${m[1]}-${m[2]}-${m[3]}`;
+      counts[dk] = (counts[dk] || 0) + (done[key] ? 1 : 0);
+    }
+    const full = new Set(Object.keys(counts).filter((dk) => counts[dk] >= fard.length));
+    const toDate = (dk: string) => { const [y, mo, da] = dk.split('-').map(Number); return new Date(y, mo - 1, da); };
+    const keyOf = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    const step = (dk: string, n: number) => { const d = toDate(dk); d.setDate(d.getDate() + n); return keyOf(d); };
+
+    let cur = 0;
+    let cursor = keyOf(new Date());
+    if (!full.has(cursor)) cursor = step(cursor, -1);
+    while (full.has(cursor)) { cur++; cursor = step(cursor, -1); }
+
+    let best = 0;
+    full.forEach((dk) => {
+      if (full.has(step(dk, -1))) return;
+      let n = 0, x = dk;
+      while (full.has(x)) { n++; x = step(x, 1); }
+      if (n > best) best = n;
+    });
+
+    const week: { label: string; count: number; full: boolean; today: boolean }[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const dk = keyOf(d);
+      week.push({ label: d.toLocaleDateString('ar-EG', { weekday: 'narrow' }), count: counts[dk] || 0, full: full.has(dk), today: i === 0 });
+    }
+    return { cur, best: Math.max(best, cur), week };
   }, [done]);
 
   if (!coords || !st) return <Screen><View style={s.center}><ActivityIndicator color={colors.gold} size="large" /></View></Screen>;
@@ -162,16 +190,49 @@ export default function PrayerScreen() {
           </View>
         </Glass>
 
-        <Glass style={{ marginBottom: 12 }}>
-          <View style={{ flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' }}>
-            <View style={s.cardHead}>
-              <Icon name="checkCircle" size={18} color={colors.gold} />
-              <Text style={[s.cardTitle, { marginBottom: 0 }]}>متابعة الصلوات اليوم</Text>
-            </View>
-            <Text style={{ color: colors.gold, fontSize: 18 }}>{toAr(doneCount)} / ٥</Text>
+        <Glass strong style={{ marginBottom: 12 }}>
+          <View style={s.cardHead}>
+            <Icon name="flame" size={18} color={colors.gold} />
+            <Text style={[s.cardTitle, { marginBottom: 0 }]}>سلسلة الصلوات</Text>
           </View>
-          <View style={[s.bar, { marginTop: 10 }]}><View style={[s.barFill, { width: `${(doneCount / 5) * 100}%` }]} /></View>
-          <Text style={[s.muted2, { marginTop: 8 }]}>{streak > 0 ? `${toAr(streak)} ${streak === 1 ? 'يوم' : 'أيام'} متتالية، أكملت فيها الصلوات الخمس` : 'علّم على كل صلاة بعد ما تصلّيها لتبدأ سلسلة الأيام المتتالية'}</Text>
+          <View style={s.streakRow}>
+            <View style={s.streakBox}>
+              <View style={s.streakTop}>
+                <Icon name="flame" size={22} color={streakInfo.cur > 0 ? colors.gold : colors.muted} />
+                <Text style={[s.streakNum, { color: streakInfo.cur > 0 ? colors.gold : colors.muted }]}>{toAr(streakInfo.cur)}</Text>
+              </View>
+              <Text style={s.streakLbl}>يوم متتالي</Text>
+            </View>
+            <View style={s.streakDivider} />
+            <View style={s.streakBox}>
+              <View style={s.streakTop}>
+                <Icon name="star" size={20} color={colors.text} />
+                <Text style={[s.streakNum, { color: colors.text }]}>{toAr(streakInfo.best)}</Text>
+              </View>
+              <Text style={s.streakLbl}>أفضل سلسلة</Text>
+            </View>
+            <View style={s.streakDivider} />
+            <View style={s.streakBox}>
+              <View style={s.streakTop}>
+                <Icon name="checkCircle" size={20} color={colors.text} />
+                <Text style={[s.streakNum, { color: colors.text }]}>{toAr(doneCount)}/٥</Text>
+              </View>
+              <Text style={s.streakLbl}>صلوات اليوم</Text>
+            </View>
+          </View>
+          <View style={s.week}>
+            {streakInfo.week.map((d, i) => (
+              <View key={i} style={s.weekItem}>
+                <View style={[s.weekDot, d.full && { backgroundColor: colors.primary, borderColor: colors.primary }, !d.full && d.count > 0 && { borderColor: colors.gold }, d.today && { borderWidth: 2 }]}>
+                  {d.full
+                    ? <Icon name="check" size={12} color="#fff" stroke={2.6} />
+                    : <Text style={{ color: d.count > 0 ? colors.gold : colors.muted, fontSize: 10 }}>{toAr(d.count)}</Text>}
+                </View>
+                <Text style={[s.weekLbl, d.today && { color: colors.text }]} maxFontSizeMultiplier={1.1}>{d.label}</Text>
+              </View>
+            ))}
+          </View>
+          <Text style={[s.muted2, { marginTop: 10 }]}>{streakInfo.cur > 0 ? `كمّل ${toAr(5 - doneCount)} كمان النهاردة عشان السلسلة تكمل` : 'علّم على الصلوات الخمس بعد ما تصلّيها عشان تبدأ سلسلتك'}</Text>
         </Glass>
 
         <Glass strong style={{ marginBottom: 12 }}>
@@ -210,5 +271,15 @@ const s = lazyStyles(() => StyleSheet.create({
   nightTime: { color: colors.gold, fontSize: 17, marginTop: 4 },
   cardTitle: { color: colors.text, fontSize: 17, textAlign: 'right', fontWeight: '600', marginBottom: 6 },
   cardHead: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginBottom: 8 },
+  streakRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
+  streakBox: { flex: 1, alignItems: 'center' },
+  streakTop: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
+  streakNum: { fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  streakLbl: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  streakDivider: { width: 1, height: 34, backgroundColor: 'rgba(128,128,128,0.22)' },
+  week: { flexDirection: 'row-reverse', justifyContent: 'space-between', marginTop: 14, paddingHorizontal: 4 },
+  weekItem: { alignItems: 'center', gap: 4 },
+  weekDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(128,128,128,0.28)', alignItems: 'center', justifyContent: 'center' },
+  weekLbl: { color: colors.muted, fontSize: 11 },
   ayah: { color: colors.text, fontSize: 22, lineHeight: 40, textAlign: 'center', marginVertical: 10 },
 }));
