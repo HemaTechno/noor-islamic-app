@@ -5,6 +5,7 @@ import { Screen, Glass } from '../components/Glass';
 import { colors, lazyStyles } from '../theme';
 import { Segmented, Title } from '../components/ui';
 import MushafView from './MushafView';
+import QuranAudioScreen from './QuranAudioScreen';
 import { Icon } from '../components/Icon';
 
 type Surah = { n: number; name: string; en: string; ayahs: string[]; pages?: number[] };
@@ -107,9 +108,15 @@ export default function QuranScreen() {
   return (
     <View style={{ flex: 1 }}>
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5, paddingTop: 44, paddingHorizontal: 20 }} pointerEvents="box-none">
-        <Segmented items={[{ id: 'mushaf', label: 'المصحف', icon: 'book' }, { id: 'list', label: 'السور', icon: 'list' }]} value={mode} onChange={setMode} />
+        <Segmented items={[{ id: 'mushaf', label: 'المصحف', icon: 'book' }, { id: 'list', label: 'السور', icon: 'list' }, { id: 'audio', label: 'تلاوة', icon: 'volume' }]} value={mode} onChange={setMode} />
       </View>
-      {mode === 'mushaf' ? <MushafView initialPage={jump} onPickSurahList={() => setMode('list')} /> : <View style={{ flex: 1, paddingTop: 56 }}><SurahList /></View>}
+      {mode === 'mushaf' ? (
+        <MushafView initialPage={jump} onPickSurahList={() => setMode('list')} />
+      ) : mode === 'list' ? (
+        <View style={{ flex: 1, paddingTop: 56 }}><SurahList /></View>
+      ) : (
+        <View style={{ flex: 1, paddingTop: 56 }}><QuranAudioScreen /></View>
+      )}
     </View>
   );
 }
