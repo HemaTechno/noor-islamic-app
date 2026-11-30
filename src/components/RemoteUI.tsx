@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { showDialog } from './Dialog';
 import { View, Text, Modal, TouchableOpacity, ScrollView, StyleSheet, Linking, ActivityIndicator, Alert } from 'react-native';
 import { Glass } from './Glass';
 import { colors, lazyStyles } from '../theme';
@@ -63,7 +64,7 @@ export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
   const start = async () => {
     if (!u) return;
     try { setProg(0); await downloadAndInstall(u.apkUrl, setProg); setProg(null); }
-    catch { setProg(null); Alert.alert('تعذّر التحميل', 'تأكد من الاتصال بالإنترنت وحاول مرة أخرى.'); }
+    catch { setProg(null); showDialog({ title: 'تعذّر التحميل', body: 'تأكد من الاتصال بالإنترنت وحاول تاني.', icon: 'download' }); }
   };
 
   return (
