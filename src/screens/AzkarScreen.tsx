@@ -4,8 +4,9 @@ import * as Haptics from 'expo-haptics';
 import { azkar, Category } from '../data/azkar';
 import { Screen, Glass } from '../components/Glass';
 import { colors, lazyStyles } from '../theme';
+import { Icon, IconName, hasIcon } from '../components/Icon';
 
-const ICON: Record<string, string> = { morning: '🌅', evening: '🌇', 'after-prayer': '🕌', sleep: '🌙', wake: '⏰', salawat: 'ﷺ', istighfar: '🤲', food: '🍽️', home: '🏠', mosque: '🕋', travel: '🧳', distress: '🕊️' };
+const ICON: Record<string, IconName> = { morning: 'sunrise', evening: 'sunset', 'after-prayer': 'mosque', sleep: 'moon', wake: 'clock', salawat: 'sparkles', istighfar: 'heart', food: 'utensils', home: 'star', mosque: 'cube', travel: 'location', distress: 'leaf' };
 
 export default function AzkarScreen() {
   const [cat, setCat] = useState<Category | null>(null);
@@ -19,7 +20,7 @@ export default function AzkarScreen() {
           <View style={s.grid}>
             {azkar.map((c) => (
               <Glass key={c.id} style={s.tile} onPress={() => { setCat(c); setCounts({}); }}>
-                <Text style={{ fontSize: 34, textAlign: 'center' }}>{ICON[c.id] || '🤲'}</Text>
+                <View style={{ alignItems: 'center' }}><Icon name={ICON[c.id] || 'heart'} size={34} color={colors.gold} /></View>
                 <Text style={s.tileText}>{c.title}</Text>
                 <Text style={s.tileSub}>{c.items.length} ذكر</Text>
               </Glass>
@@ -41,7 +42,7 @@ export default function AzkarScreen() {
             <Glass key={key} style={[{ marginBottom: 12 }, left <= 0 && { opacity: 0.45 }]} disabled={left <= 0}
               onPress={() => { Haptics.selectionAsync(); setCounts({ ...counts, [key]: (counts[key] || 0) + 1 }); }}>
               <Text style={s.text}>{d.text}</Text>
-              <Text style={s.count}>{left > 0 ? `المتبقي: ${left}` : 'تم ✓'}</Text>
+              <Text style={s.count}>{left > 0 ? `المتبقي: ${left}` : 'تم'}</Text>
             </Glass>
           );
         })}
