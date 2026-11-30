@@ -10,7 +10,7 @@ const out = json.data.surahs.map((s) => {
   if (s.number !== 1 && s.number !== 9 && ayahs[0].startsWith(BASMALA)) {
     ayahs[0] = ayahs[0].slice(BASMALA.length).trim();
   }
-  return { n: s.number, name: s.name, en: s.englishName, ayahs };
+  return { n: s.number, name: s.name, en: s.englishName, ayahs, pages: s.ayahs.map((a) => a.page), juz: s.ayahs.map((a) => a.juz) };
 });
 if (out.length !== 114) throw new Error('Unexpected surah count: ' + out.length);
 mkdirSync('src/data', { recursive: true });
