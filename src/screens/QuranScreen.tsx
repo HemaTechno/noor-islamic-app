@@ -2,15 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Screen, Glass } from '../components/Glass';
-import { colors } from '../theme';
+import { colors, lazyStyles } from '../theme';
+import { Segmented } from '../components/ui';
+import MushafView from './MushafView';
 
-type Surah = { n: number; name: string; en: string; ayahs: string[] };
+type Surah = { n: number; name: string; en: string; ayahs: string[]; pages?: number[] };
 // bundled at build time (scripts/fetch-quran.mjs), so no internet is needed
 const QURAN: Surah[] = require('../data/quran.json');
 const BASMALA = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
 const toAr = (n: number) => n.toLocaleString('ar-EG');
 
-export default function QuranScreen() {
+function SurahList() {
   const [open, setOpen] = useState<Surah | null>(null);
   const [mark, setMark] = useState<{ n: number; a: number } | null>(null);
 
@@ -77,7 +79,7 @@ export default function QuranScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const s = lazyStyles(() => StyleSheet.create({
   container: { flex: 1, padding: 16, paddingTop: 64 },
   title: { color: colors.gold, fontSize: 30, textAlign: 'center', marginBottom: 14, fontWeight: '700' },
   back: { color: colors.gold, fontSize: 16, marginBottom: 4 },
@@ -90,4 +92,17 @@ const s = StyleSheet.create({
   ayah: { color: colors.text, fontSize: 27, lineHeight: 54, textAlign: 'right', marginBottom: 6 },
   marked: { color: colors.gold },
   hint: { color: colors.muted, textAlign: 'center', fontSize: 12, paddingVertical: 6 },
-});
+}));
+
+export default function QuranScreen() {
+  const [mode, setMode] = useState('mushaf');
+  const [jump, setJump] = useState<number | undefined>(undefined);
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5, paddingTop: 44, paddingHorizontal: 20 }} pointerEvents="box-none">
+        <Segmented items={[{ id: 'mushaf', label: 'المصحف' }, { id: 'list', label: 'السور' }]} value={mode} onChange={setMode} />
+      </View>
+      {mode === 'mushaf' ? <MushafView initialPage={jump} onPickSurahList={() => setMode('list')} /> : <View style={{ flex: 1, paddingTop: 56 }}><SurahList /></View>}
+    </View>
+  );
+}
