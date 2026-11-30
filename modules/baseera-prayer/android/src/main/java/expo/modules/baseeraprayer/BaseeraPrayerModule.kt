@@ -9,6 +9,27 @@ import expo.modules.kotlin.modules.ModuleDefinition
 
 class BaseeraPrayerModule : Module() {
   private val ctx get() = appContext.reactContext ?: throw IllegalStateException("no context")
+  private var preview: android.media.MediaPlayer? = null
+
+  private fun stopPreview() {
+    try { preview?.stop() } catch (e: Throwable) {}
+    try { preview?.release() } catch (e: Throwable) {}
+    preview = null
+  }
+
+  /** Plays a bundled res/raw sound once, for in-app previews (adhan, dhikr, success). */
+  private fun playRaw(name: String): Boolean {
+    stopPreview()
+    return try {
+      val id = ctx.resources.getIdentifier(name, "raw", ctx.packageName)
+      if (id == 0) return false
+      val mp = android.media.MediaPlayer.create(ctx, id) ?: return false
+      mp.setOnCompletionListener { stopPreview() }
+      mp.start()
+      preview = mp
+      true
+    } catch (e: Throwable) { false }
+  }
 
   override fun definition() = ModuleDefinition {
     Name("BaseeraPrayer")
@@ -49,6 +70,10 @@ class BaseeraPrayerModule : Module() {
         ctx.startActivity(i)
       } catch (e: Throwable) {}
     }
+
+    Function("previewSound") { name: String -> playRaw(name) }
+
+    Function("stopPreview") { stopPreview() }
 
     Function("testLock") {
       LockOverlay.show(ctx, "الفجر")
