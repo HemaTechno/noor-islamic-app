@@ -28,10 +28,10 @@ export default function RemindersScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={s.container}>
-        <Title>المنبهات</Title>
+        <Title icon="bell">المنبهات</Title>
         <Text style={s.note}>كل التذكيرات تعمل بدون إنترنت وتُجدول على الجهاز مباشرة.</Text>
 
-        <Section>الصلاة على النبي ﷺ</Section>
+        <Section icon="sparkles">الصلاة على النبي ﷺ</Section>
         <Card>
           <ToggleRow label="تذكير بالصلاة على النبي" icon="sparkles" sub="إشعار متكرر خلال اليوم" value={r.salawat.on} onChange={(v) => commit((x) => { x.reminders.salawat.on = v; })} />
           {r.salawat.on && (
@@ -47,14 +47,14 @@ export default function RemindersScreen() {
           {r.istighfar.on && <Stepper label="كل (دقيقة)" value={r.istighfar.everyMin} min={30} max={480} step={30} onChange={(v) => commit((x) => { x.reminders.istighfar.everyMin = v; })} />}
         </Card>
 
-        <Section>الأذكار والقرآن</Section>
+        <Section icon="book">الأذكار والقرآن</Section>
         {timed('morning', 'sunrise', 'أذكار الصباح', 'كل يوم')}
         {timed('evening', 'sunset', 'أذكار المساء', 'كل يوم')}
         {timed('sleep', 'moon', 'أذكار النوم', 'كل يوم')}
         {timed('khatma', 'book', 'الورد اليومي من القرآن', 'كل يوم')}
         {timed('kahf', 'mosque', 'سورة الكهف', 'كل يوم جمعة')}
 
-        <Section>السنن</Section>
+        <Section icon="leaf">السنن</Section>
         <Card>
           <ToggleRow label="صيام الاثنين والخميس" icon="leaf" sub="تذكير مساء الأحد والأربعاء" value={r.sunnahFast.on} onChange={(v) => commit((x) => { x.reminders.sunnahFast.on = v; })} />
         </Card>
