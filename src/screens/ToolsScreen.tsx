@@ -34,7 +34,7 @@ export default function ToolsScreen() {
   return (
     <View style={{ flex: 1 }}>
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5, paddingTop: 44, paddingHorizontal: 20 }}>
-        <Segmented items={[{ id: 'qibla', label: 'القبلة' }, { id: 'tasbih', label: 'السبحة' }, { id: 'salawat', label: 'الصلاة على النبي' }]} value={tab} onChange={setTab} />
+        <Segmented items={[{ id: 'qibla', label: 'القبلة', icon: 'qibla' }, { id: 'tasbih', label: 'السبحة', icon: 'tasbih' }, { id: 'salawat', label: 'الصلاة على النبي', icon: 'sparkles' }]} value={tab} onChange={setTab} />
       </View>
       {tab === 'qibla' && <QiblaScreen />}
       {tab === 'tasbih' && <TasbihScreen />}
