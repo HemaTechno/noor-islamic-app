@@ -15,6 +15,7 @@ import { colors, applyThemeLive } from './src/theme';
 import { loadSettings, onSettings } from './src/settings';
 import { WelcomeAndUpdate, useRemote } from './src/components/RemoteUI';
 import { DialogHost } from './src/components/Dialog';
+import { OnboardingGate } from './src/components/Onboarding';
 
 const Tab = createBottomTabNavigator();
 const ICONS: Record<string, IconName> = { Prayer: 'mosque', Quran: 'book', Azkar: 'heart', Tools: 'compass', Reminders: 'bell', Settings: 'settings' };
@@ -77,6 +78,7 @@ export default function App() {
       </Tab.Navigator>
       <WelcomeAndUpdate cfg={cfg} />
       <DialogHost />
+      <OnboardingGate />
     </NavigationContainer>
   );
 }
