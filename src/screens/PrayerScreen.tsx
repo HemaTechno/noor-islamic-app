@@ -29,6 +29,42 @@ function dailyAyah() {
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
+/** Live countdown with its own clock, so the rest of the screen is not re-rendered every second. */
+function Countdown({ target }: { target: Date }) {
+  const [left, setLeft] = useState(() => Math.max(0, target.getTime() - Date.now()));
+  useEffect(() => {
+    setLeft(Math.max(0, target.getTime() - Date.now()));
+    const t = setInterval(() => setLeft(Math.max(0, target.getTime() - Date.now())), 1000);
+    return () => clearInterval(t);
+  }, [target]);
+  const p = (n: number) => String(n).padStart(2, '0');
+  const cells = [
+    { v: p(Math.floor(left / 3600000)), l: 'ساعة' },
+    { v: p(Math.floor((left % 3600000) / 60000)), l: 'دقيقة' },
+    { v: p(Math.floor((left % 60000) / 1000)), l: 'ثانية' },
+  ];
+  return (
+    <View style={cd.row}>
+      {cells.map((c, i) => (
+        <React.Fragment key={c.l}>
+          {i > 0 && <Text style={cd.sep}>:</Text>}
+          <View style={cd.cell}>
+            <Text style={cd.num} maxFontSizeMultiplier={1.1}>{c.v}</Text>
+            <Text style={cd.lbl} maxFontSizeMultiplier={1.1}>{c.l}</Text>
+          </View>
+        </React.Fragment>
+      ))}
+    </View>
+  );
+}
+const cd = StyleSheet.create({
+  row: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', marginTop: 14, gap: 2 },
+  cell: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 18, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder },
+  num: { color: colors.text, fontSize: 34, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  lbl: { color: colors.muted, fontSize: 11, marginTop: 2 },
+  sep: { color: colors.muted, fontSize: 22, fontWeight: '700', marginHorizontal: 4 },
+});
+
 export default function PrayerScreen() {
   const [coords, setCoords] = useState<Coords | null>(null);
   const [source, setSource] = useState('');
@@ -49,7 +85,7 @@ export default function PrayerScreen() {
       if (raw) setDone(JSON.parse(raw));
     })();
     const off = onSettings(setSt);
-    const t = setInterval(() => setNow(new Date()), 1000);
+    const t = setInterval(() => setNow(new Date()), 30000);
     return () => { clearInterval(t); off(); };
   }, []);
 
@@ -72,9 +108,6 @@ export default function PrayerScreen() {
     next = 'fajr';
     prevTime = today.isha;
   }
-  const diff = Math.max(0, nextTime.getTime() - now.getTime());
-  const p = (n: number) => String(n).padStart(2, '0');
-  const countdown = `${p(Math.floor(diff / 3600000))}:${p(Math.floor((diff % 3600000) / 60000))}:${p(Math.floor((diff % 60000) / 1000))}`;
   const progress = Math.min(1, Math.max(0, (now.getTime() - prevTime.getTime()) / Math.max(1, nextTime.getTime() - prevTime.getTime())));
   const city = '';
 
@@ -128,14 +161,18 @@ export default function PrayerScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={s.container}>
-        <View style={{ flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={s.next}>{PRAYER_NAMES[next]} خلال</Text>
-          <TouchableOpacity onPress={() => { setInbox(true); clearUnseen(); }} hitSlop={10}>
-            <Icon name="bell" size={26} />
+        <View style={s.headRow}>
+          <View style={{ flex: 1, alignItems: 'flex-end' }}>
+            <Text style={s.headLbl}>الصلاة القادمة</Text>
+            <Text style={s.headName} maxFontSizeMultiplier={1.15}>{PRAYER_NAMES[next]}</Text>
+          </View>
+          <TouchableOpacity onPress={() => { setInbox(true); clearUnseen(); }} hitSlop={10} style={s.bellBtn}>
+            <Icon name="bell" size={22} />
             {unseen.length > 0 && <View style={s.dot}><Text style={{ color: '#fff', fontSize: 10 }}>{unseen.length}</Text></View>}
           </TouchableOpacity>
         </View>
-        <Text style={s.countdown}>{countdown}</Text>
+        <Countdown target={nextTime} />
+        <Text style={s.cdAt}>الأذان {fmtTime(nextTime)}</Text>
         <View style={s.bar}><View style={[s.barFill, { width: `${Math.round(progress * 100)}%` }]} /></View>
         <Text style={s.date}>{hijriText(now, true)}  •  {now.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
         {source !== 'gps' && <Text style={s.muted}>{source === 'saved' ? 'آخر موقع محفوظ' : 'الموقع غير متاح، تم استخدام القاهرة'}</Text>}
@@ -217,8 +254,11 @@ const s = lazyStyles(() => StyleSheet.create({
   container: { padding: 20, paddingTop: 56, paddingBottom: 150 },
   dot: { position: 'absolute', top: -4, right: -6, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: '#E5484D', alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, justifyContent: 'center' },
-  next: { color: colors.text, fontSize: 30, fontWeight: '700', textAlign: 'right' },
-  countdown: { color: colors.text, fontSize: 56, fontWeight: '300', textAlign: 'right', fontVariant: ['tabular-nums'], marginTop: 2 },
+  headRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  headLbl: { color: colors.muted, fontSize: 13, textAlign: 'right' },
+  headName: { color: colors.text, fontSize: 30, fontWeight: '700', textAlign: 'right', marginTop: 2 },
+  bellBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder },
+  cdAt: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: 10 },
   date: { color: colors.muted, textAlign: 'right', marginTop: 10, fontSize: 14 },
   muted: { color: colors.muted, textAlign: 'right', marginTop: 4 },
   muted2: { color: colors.muted, fontSize: 13, textAlign: 'right' },
