@@ -121,6 +121,7 @@ export default function PrayerScreen() {
       const nd = { ...done, [key]: !done[key] };
       setDone(nd);
       AsyncStorage.setItem('prayer-done', JSON.stringify(nd));
+      reschedule();
     };
     if (done[key]) { apply(); return; }
     if (Date.now() < today[k].getTime()) {
