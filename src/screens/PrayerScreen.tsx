@@ -8,9 +8,10 @@ import { computeDay, fmtTime, hijriText, PRAYER_NAMES, Day } from '../prayer';
 import { loadSettings, onSettings, PRAYER_KEYS, PrayerKey, Settings, updateSettings } from '../settings';
 import { colors, lazyStyles } from '../theme';
 import { BannerBoard, InboxModal, useRemote } from '../components/RemoteUI';
+import { Icon, IconName, hasIcon } from '../components/Icon';
 
 const QURAN: { n: number; name: string; ayahs: string[] }[] = require('../data/quran.json');
-const ICONS: Record<PrayerKey, string> = { fajr: '🌅', sunrise: '☀️', dhuhr: '🌞', asr: '🌤️', maghrib: '🌇', isha: '🌙' };
+const ICONS: Record<PrayerKey, IconName> = { fajr: 'sunrise', sunrise: 'sun', dhuhr: 'sun', asr: 'cloudSun', maghrib: 'sunset', isha: 'moon' };
 const toAr = (n: number) => n.toLocaleString('ar-EG');
 
 function dailyAyah() {
@@ -104,17 +105,17 @@ export default function PrayerScreen() {
     return (
       <View style={[s.row, isNext && { backgroundColor: colors.primary + '30', borderRadius: 18 }]}>
         <TouchableOpacity onPress={() => toggleAlert(k)} hitSlop={10} style={s.bell}>
-          <Text style={{ fontSize: 20, opacity: st.alert[k] && st.alertsOn ? 1 : 0.3 }}>{st.alert[k] && st.alertsOn ? '🔔' : '🔕'}</Text>
+          <Icon name={st.alert[k] && st.alertsOn ? 'bell' : 'bellOff'} size={21} color={st.alert[k] && st.alertsOn ? colors.text : colors.muted} />
         </TouchableOpacity>
         <Text style={s.time}>{fmtTime(today[k])}</Text>
         <View style={{ flex: 1 }} />
         {k !== 'sunrise' && (
           <TouchableOpacity onPress={() => toggleDone(k)} hitSlop={10} style={[s.check, isDone && { backgroundColor: colors.primary, borderColor: colors.primary }]}>
-            {isDone && <Text style={{ color: '#fff', fontWeight: '700' }}>✓</Text>}
+            {isDone && <Icon name="check" size={16} color="#fff" stroke={2.4} />}
           </TouchableOpacity>
         )}
         <Text style={[s.name, isNext && { color: colors.gold }]}>{PRAYER_NAMES[k]}</Text>
-        <Text style={{ fontSize: 22, marginLeft: 8 }}>{ICONS[k]}</Text>
+        <View style={{ marginLeft: 8 }}><Icon name={ICONS[k]} size={22} color={isNext ? colors.gold : colors.muted} /></View>
       </View>
     );
   };
@@ -125,7 +126,7 @@ export default function PrayerScreen() {
         <View style={{ flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' }}>
           <Text style={s.next}>{PRAYER_NAMES[next]} خلال</Text>
           <TouchableOpacity onPress={() => { setInbox(true); clearUnseen(); }} hitSlop={10}>
-            <Text style={{ fontSize: 26 }}>🔔</Text>
+            <Icon name="bell" size={26} />
             {unseen.length > 0 && <View style={s.dot}><Text style={{ color: '#fff', fontSize: 10 }}>{unseen.length}</Text></View>}
           </TouchableOpacity>
         </View>
@@ -154,7 +155,7 @@ export default function PrayerScreen() {
             <Text style={{ color: colors.gold, fontSize: 18 }}>{toAr(doneCount)} / ٥</Text>
           </View>
           <View style={[s.bar, { marginTop: 10 }]}><View style={[s.barFill, { width: `${(doneCount / 5) * 100}%` }]} /></View>
-          <Text style={[s.muted2, { marginTop: 8 }]}>{streak > 0 ? `🔥 ${toAr(streak)} ${streak === 1 ? 'يوم' : 'أيام'} متتالية، أكملت فيها الصلوات الخمس` : 'علّم على كل صلاة بعد ما تصلّيها لتبدأ سلسلة الأيام المتتالية'}</Text>
+          <Text style={[s.muted2, { marginTop: 8 }]}>{streak > 0 ? `${toAr(streak)} ${streak === 1 ? 'يوم' : 'أيام'} متتالية، أكملت فيها الصلوات الخمس` : 'علّم على كل صلاة بعد ما تصلّيها لتبدأ سلسلة الأيام المتتالية'}</Text>
         </Glass>
 
         <Glass strong style={{ marginBottom: 12 }}>
