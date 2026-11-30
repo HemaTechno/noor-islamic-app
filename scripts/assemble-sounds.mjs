@@ -14,3 +14,14 @@ for (const [name, parts] of Object.entries(groups)) {
   writeFileSync(`assets/sounds/${name}.mp3`, buf);
   console.log(name, buf.length, 'bytes');
 }
+
+// Register the rebuilt files so expo-notifications copies them into res/raw.
+const app = JSON.parse(readFileSync('app.json', 'utf8'));
+const plugin = app.expo.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-notifications');
+if (plugin) {
+  for (const name of Object.keys(groups)) {
+    const rel = `./assets/sounds/${name}.mp3`;
+    if (!plugin[1].sounds.includes(rel)) plugin[1].sounds.push(rel);
+  }
+  writeFileSync('app.json', JSON.stringify(app, null, 2) + '\n');
+}
