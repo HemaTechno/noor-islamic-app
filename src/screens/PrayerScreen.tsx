@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, ScrollView, TouchableOpacity } from 'react-native';
+import { showDialog } from '../components/Dialog';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Screen, Glass } from '../components/Glass';
 import { getCoords, Coords } from '../location';
@@ -125,13 +126,23 @@ export default function PrayerScreen() {
     };
     if (done[key]) { apply(); return; }
     if (Date.now() < today[k].getTime()) {
-      Alert.alert('لم يحن وقت الصلاة بعد', `يمكنك تأكيد صلاة ${PRAYER_NAMES[k]} بعد الأذان (${fmtTime(today[k])}).`);
+      showDialog({
+        title: 'لم يحن وقت الصلاة بعد',
+        body: `تقدر تأكد صلاة ${PRAYER_NAMES[k]} بعد الأذان الساعة ${fmtTime(today[k])}.`,
+        icon: 'clock',
+        buttons: [{ text: 'تمام', style: 'primary' }],
+      });
       return;
     }
-    Alert.alert(`صلاة ${PRAYER_NAMES[k]}`, 'هل صلّيتها فعلاً؟', [
-      { text: 'لا', style: 'cancel' },
-      { text: 'نعم، صلّيتها', onPress: apply },
-    ]);
+    showDialog({
+      title: `صلاة ${PRAYER_NAMES[k]}`,
+      body: 'هل صلّيتها فعلاً؟ السلسلة بتحسب الصلوات الخمس كاملة.',
+      icon: 'mosque',
+      buttons: [
+        { text: 'نعم، صلّيتها', style: 'primary', onPress: apply },
+        { text: 'لسه', style: 'ghost' },
+      ],
+    });
   };
 
   const doneCount = streakInfo.doneToday;
