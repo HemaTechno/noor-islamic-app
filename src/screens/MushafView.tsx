@@ -33,7 +33,7 @@ function Page({ page, size }: { page: number; size: number }) {
       if (cur) { blocks.push({ text: cur }); cur = ''; }
       blocks.push({ header: it.s, text: '' });
     }
-    cur += `${it.s.ayahs[it.a].replace('\ufeff', '')} \u06DD${toAr(it.a + 1)} `;
+    cur += `${it.s.ayahs[it.a].replace('\ufeff', '')} \uFD3F${toAr(it.a + 1)}\uFD3E `;
   }
   if (cur) blocks.push({ text: cur });
   return (
