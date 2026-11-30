@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Switch, StyleProp, ViewStyle } from 'react-native';
 import { colors } from '../theme';
 import { Glass } from './Glass';
+import { Icon, IconName } from './Icon';
 
 export function Title({ children }: { children: React.ReactNode }) {
   return <Text style={[s.title, { color: colors.text }]}>{children}</Text>;
@@ -25,10 +26,11 @@ export function Swatch({ color, on, onPress }: { color: string; on?: boolean; on
   );
 }
 
-export function ToggleRow({ label, sub, value, onChange }: { label: string; sub?: string; value: boolean; onChange: (v: boolean) => void }) {
+export function ToggleRow({ label, sub, value, onChange, icon }: { label: string; sub?: string; value: boolean; onChange: (v: boolean) => void; icon?: IconName }) {
   return (
     <View style={s.row}>
       <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: 'rgba(128,128,128,0.35)' }} thumbColor="#fff" />
+      {icon && <View style={{ marginLeft: 10 }}><Icon name={icon} size={20} color={colors.gold} /></View>}
       <View style={{ flex: 1, alignItems: 'flex-end', paddingLeft: 12 }}>
         <Text style={[s.label, { color: colors.text }]}>{label}</Text>
         {!!sub && <Text style={[s.sub, { color: colors.muted }]}>{sub}</Text>}
