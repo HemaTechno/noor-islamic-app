@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image, AppState } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import { Alert } from 'react-native';
 import { ColorPicker, Slider } from '../components/ColorPicker';
-import { Icon } from '../components/Icon';
+import { Icon, IconName } from '../components/Icon';
 import { Screen } from '../components/Glass';
 import { Card, Chip, Section, Stepper, Swatch, Title, ToggleRow } from '../components/ui';
 import { useSettings } from '../useSettings';
@@ -14,22 +14,39 @@ import { METHODS, PRAYER_NAMES } from '../prayer';
 import { SOUNDS, reschedule } from '../notifications';
 import * as FileSystem from 'expo-file-system/legacy';
 import { PREVIEW } from '../sounds';
-import { canScheduleExact, openExactAlarmSettings, nativeImportSound } from '../native';
+import { canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock } from '../native';
 
 const BG = ['#10152E', '#0F1D3A', '#0B2B3A', '#1A1245', '#2A1250', '#3A1022', '#1B1405', '#000000', '#FFFFFF', '#0E4D3A', '#1F2937'];
 const TXT = ['#FFFFFF', '#F7F5EC', '#FFD479', '#4FE3BF', '#14231F', '#FFB3C7'];
 const ACC = ['#4FE3BF', '#8B7BFF', '#FFD479', '#FF7A9C', '#5AB0FF', '#B8F36B'];
 const RADII = [{ v: 0, l: 'مربّع' }, { v: 16, l: 'خفيف' }, { v: 28, l: 'متوسط' }, { v: 44, l: 'دائري' }];
+type Tab = 'look' | 'widget' | 'alerts' | 'times' | 'more';
+const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: 'look', label: 'المظهر', icon: 'palette' },
+  { id: 'widget', label: 'الويدجت', icon: 'grid' },
+  { id: 'alerts', label: 'الأذان', icon: 'volume' },
+  { id: 'times', label: 'المواقيت', icon: 'clock' },
+  { id: 'more', label: 'معلومات', icon: 'info' },
+];
 
 export default function SettingsScreen() {
   const [st, commit] = useSettings();
+  const [tab, setTab] = useState<Tab>('look');
   const [prev, setPrev] = useState<string | null>(null);
   const customList = st.customSounds || [];
   const srcFor = (id: string | null) => (id ? (PREVIEW[id] || (customList.find((c) => c.id === id) ? { uri: customList.find((c) => c.id === id)!.uri } : null)) : null);
   const player = useAudioPlayer(srcFor(prev));
   useEffect(() => { if (prev) { player.seekTo(0); player.play(); } }, [prev]);
   const [exact, setExact] = useState(true);
-  useEffect(() => { setExact(canScheduleExact()); }, []);
+  const [overlayOk, setOverlayOk] = useState(true);
+  const [dndOk, setDndOk] = useState(true);
+  useEffect(() => {
+    const check = () => { setOverlayOk(hasOverlayPermission()); setDndOk(hasDndAccess()); };
+    check();
+    setExact(canScheduleExact());
+    const sub = AppState.addEventListener('change', (v) => { if (v === 'active') check(); });
+    return () => sub.remove();
+  }, []);
 
   const w = st.widget;
   const pickSound = (keys: PrayerKey[], id: string) => {
@@ -52,9 +69,21 @@ export default function SettingsScreen() {
     try {
       const r = await DocumentPicker.getDocumentAsync({ type: 'image/*', copyToCacheDirectory: true });
       if (r.canceled || !r.assets?.[0]) return;
-      const dest = (FileSystem.documentDirectory || '') + 'widget-bg.jpg';
+      const src = r.assets[0].uri;
+      const dir = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
+      if (!dir) { Alert.alert('تعذّر حفظ الصورة', 'مفيش مساحة تخزين متاحة للتطبيق.'); return; }
+      const dest = dir + 'widget-bg.jpg';
       try { await FileSystem.deleteAsync(dest, { idempotent: true }); } catch {}
-      await FileSystem.copyAsync({ from: r.assets[0].uri, to: dest });
+      let saved = false;
+      try { await FileSystem.copyAsync({ from: src, to: dest }); saved = true; } catch {}
+      if (!saved) {
+        try {
+          const b64 = await FileSystem.readAsStringAsync(src, { encoding: FileSystem.EncodingType.Base64 });
+          await FileSystem.writeAsStringAsync(dest, b64, { encoding: FileSystem.EncodingType.Base64 });
+          saved = true;
+        } catch {}
+      }
+      if (!saved) { Alert.alert('تعذّر حفظ الصورة', 'جرّب صورة تانية من معرض الصور.'); return; }
       commit((x) => { x.widget.photo = dest; });
       reschedule();
     } catch { Alert.alert('تعذّر اختيار الصورة', 'جرّب صورة تانية من المعرض.'); }
@@ -78,7 +107,17 @@ export default function SettingsScreen() {
     <Screen>
       <ScrollView contentContainerStyle={s.container}>
         <Title icon="settings">الإعدادات</Title>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs} style={{ flexGrow: 0, marginBottom: 4 }}>
+          {TABS.map((t) => (
+            <TouchableOpacity key={t.id} onPress={() => setTab(t.id)} activeOpacity={0.8}
+              style={[s.tab, tab === t.id && { backgroundColor: colors.primary + '55', borderColor: colors.primary }]}>
+              <Icon name={t.icon} size={16} color={tab === t.id ? colors.text : colors.muted} />
+              <Text style={{ color: tab === t.id ? colors.text : colors.muted, fontSize: 14 }} numberOfLines={1} maxFontSizeMultiplier={1.1}>{t.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
 
+        {tab === 'look' && (<>
         <Section icon="palette">المظهر</Section>
         <Card>
           <View style={s.wrap}>
@@ -91,6 +130,9 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
+        </>)}
+
+        {tab === 'widget' && (<>
         <Section icon="grid">الويدجت (شاشة الجهاز الرئيسية)</Section>
         <Card>
           {w.photo
@@ -107,7 +149,7 @@ export default function SettingsScreen() {
             <Chip label={w.photo ? 'تغيير الصورة' : 'اختيار صورة من الجوال'} on onPress={pickWidgetPhoto} />
             {!!w.photo && <Chip label="إزالة الصورة" onPress={clearWidgetPhoto} />}
           </View>
-          {!!w.photo && <Text style={s.hint}>الصورة بتتظلل شوية عشان الأرقام والوقت يفضلوا واضحين.</Text>}
+          <Text style={s.hint}>{w.photo ? 'الصورة محفوظة وجاهزة في الويدجت، وبتتظلل شوية عشان الوقت يفضل واضح.' : 'مفيش صورة، الويدجت بيستخدم لون الخلفية.'}</Text>
           <Text style={s.lbl}>لون الخلفية</Text>
           <ColorPicker value={w.bg} presets={BG} onChange={(c) => commit((x) => { x.widget.bg = c; })} />
           <Text style={s.lbl}>لون الخط</Text>
@@ -123,10 +165,27 @@ export default function SettingsScreen() {
           <Text style={s.hint}>أضف الويدجت من قائمة ويدجت الجهاز: «بصيرة» (بطاقة كاملة)، «شريط مصغّر»، أو «مربّع». التغييرات تُطبّق على الثلاثة فوراً.</Text>
         </Card>
 
+        </>)}
+
+        {tab === 'alerts' && (<>
         <Section icon="volume">التنبيهات والأذان</Section>
         <Card>
           <ToggleRow label="تنبيهات الأذان" sub="تعمل بدون إنترنت" value={st.alertsOn} onChange={(v) => commit((x) => { x.alertsOn = v; })} />
           <ToggleRow label="عدّاد الصلاة القادمة في الإشعارات" sub="إشعار ثابت بعدّاد حي" value={st.statusNotif} onChange={(v) => commit((x) => { x.statusNotif = v; })} />
+          <ToggleRow label="قفل الشاشة عند دخول الوقت" sub="يسألك: هل صلّيتها؟ ويقفل التطبيقات لحد ما تجاوب" value={!!st.lock} onChange={(v) => commit((x) => { x.lock = v; })} />
+          {!!st.lock && !overlayOk && (
+            <View style={{ marginTop: 4 }}>
+              <Text style={s.hint}>محتاج إذن «العرض فوق التطبيقات» عشان يظهر فوق باقي البرامج. من غير الإذن مش هيظهر.</Text>
+              <Chip label="السماح بالعرض فوق التطبيقات" on onPress={openOverlaySettings} style={{ alignSelf: 'flex-end', marginTop: 6 }} />
+            </View>
+          )}
+          {!!st.lock && overlayOk && <Chip label="تجربة القفل" onPress={testLock} style={{ alignSelf: 'flex-end', marginTop: 6 }} />}
+          {!dndOk && (
+            <View style={{ marginTop: 10 }}>
+              <Text style={s.hint}>عشان الأذان يسمع في الوضع الصامت، اسمح للتطبيق بتجاوز «عدم الإزعاج».</Text>
+              <Chip label="السماح بتجاوز الصامت" on onPress={openDndSettings} style={{ alignSelf: 'flex-end', marginTop: 6 }} />
+            </View>
+          )}
           {!exact && (
             <View style={{ marginTop: 6 }}>
               <Text style={s.hint}>لضبط الأذان على الدقيقة، اسمح للتطبيق بـ «المنبهات والتذكيرات».</Text>
@@ -153,6 +212,9 @@ export default function SettingsScreen() {
           <Stepper label="الإقامة بعد الأذان (دقيقة، 0 = إيقاف)" value={st.iqamaMin} min={0} max={45} step={5} onChange={(v) => commit((x) => { x.iqamaMin = v; })} />
         </Card>
 
+        </>)}
+
+        {tab === 'times' && (<>
         <Section icon="clock">حساب المواقيت</Section>
         <Card>
           <Text style={s.lbl}>طريقة الحساب</Text>
@@ -168,19 +230,25 @@ export default function SettingsScreen() {
           ))}
         </Card>
 
+        </>)}
+
+        {tab === 'more' && (<>
         <Section icon="info">معلومات</Section>
         <Card>
           <Text style={s.hint}>كل شيء يعمل بدون إنترنت: المواقيت تُحسب على الجهاز، والقرآن والأذكار مضمّنة. الإنترنت يُستخدم فقط لاسم المدينة إن توفّر.</Text>
           <Text style={s.hint}>نص القرآن: Tanzil.net (رسم عثماني) — خط المصحف: Amiri Quran (SIL OFL).</Text>
           <Text style={s.hint}>الأذان ١ و٢: CC0 (Aishatu98, Adam-synagda). الأذان ٣ و٤: CC BY-SA 4.0 (Andrewler, Aaqib Azeez/Atcovi) عبر Wikimedia Commons. يمكنك إضافة أي ملف أذان من جوالك (يُحفظ على جهازك فقط).</Text>
         </Card>
+        </>)}
       </ScrollView>
     </Screen>
   );
 }
 
 const s = lazyStyles(() => StyleSheet.create({
-  container: { padding: 20, paddingTop: 56, paddingBottom: 130 },
+  container: { padding: 20, paddingTop: 56, paddingBottom: 150 },
+  tabs: { flexDirection: 'row-reverse', gap: 8, paddingVertical: 4 },
+  tab: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
   wrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
   lbl: { color: colors.muted, textAlign: 'right', marginTop: 12, marginBottom: 8, fontSize: 14 },
   hint: { color: colors.muted, textAlign: 'right', fontSize: 12, marginTop: 8, lineHeight: 19 },
