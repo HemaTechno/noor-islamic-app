@@ -11,6 +11,9 @@ export { PRAYER_NAMES };
 export type SoundOption = { id: string; label: string; file: string | null };
 // ids match the files bundled by the expo-notifications plugin (res/raw)
 export const SOUNDS: SoundOption[] = [
+  { id: 'adhan_5', label: 'مشاري العفاسي', file: 'adhan_5.mp3' },
+  { id: 'adhan_6', label: 'أذان مصر', file: 'adhan_6.mp3' },
+  { id: 'adhan_7', label: 'محمد الدمرداش', file: 'adhan_7.mp3' },
   { id: 'adhan_1', label: 'أذان ١', file: 'adhan_1.ogg' },
   { id: 'adhan_2', label: 'أذان ٢', file: 'adhan_2.ogg' },
   { id: 'adhan_3', label: 'أذان ٣', file: 'adhan_3.ogg' },
