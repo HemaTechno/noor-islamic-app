@@ -4,8 +4,9 @@ import { Coordinates, CalculationMethod, PrayerTimes } from 'adhan';
 import { Screen, Glass } from '../components/Glass';
 import { getCoords, Coords } from '../location';
 import { useAudioPlayer } from 'expo-audio';
-import { PRAYER_NAMES, SOUNDS, alertsEnabled, getSoundId, schedulePrayerAlerts, setAlertsEnabled, setSoundId, showNextPrayerStatus } from '../notifications';
+import { PRAYER_NAMES, SOUNDS, alertsEnabled, getSoundId, schedulePrayerAlerts, setAlertsEnabled, setSoundId } from '../notifications';
 import { colors } from '../theme';
+import { canScheduleExact, openExactAlarmSettings } from '../native';
 
 const PREVIEW: Record<string, any> = {
   adhan_1: require('../../assets/sounds/adhan_1.ogg'),
@@ -13,12 +14,6 @@ const PREVIEW: Record<string, any> = {
   adhan_3: require('../../assets/sounds/adhan_3.ogg'),
   adhan_4: require('../../assets/sounds/adhan_4.mp3'),
 };
-
-function NextStatus({ name, time }: { name: string; time: Date }) {
-  const ms = time.getTime();
-  useEffect(() => { showNextPrayerStatus(name, new Date(ms)); }, [name, ms]);
-  return null;
-}
 
 function hijri(d: Date) {
   try {
@@ -66,11 +61,17 @@ export default function PrayerScreen() {
   const diff = Math.max(0, nextTime.getTime() - now.getTime());
   const p = (n: number) => String(n).padStart(2, '0');
   const countdown = `${p(Math.floor(diff / 3600000))}:${p(Math.floor((diff % 3600000) / 60000))}:${p(Math.floor((diff % 60000) / 1000))}`;
+  const prevT = (() => {
+    const all: number[] = [];
+    for (const k of ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as const) all.push(times[k].getTime());
+    const before = all.filter((x) => x <= now.getTime());
+    return before.length ? before[before.length - 1] : nextTime.getTime() - 6 * 3600000;
+  })();
+  const progress = Math.min(1, Math.max(0, (now.getTime() - prevT) / Math.max(1, nextTime.getTime() - prevT)));
   const fmt = (d: Date) => d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
 
   return (
     <Screen>
-      <NextStatus name={PRAYER_NAMES[next]} time={nextTime} />
       <ScrollView contentContainerStyle={s.container}>
         <Text style={s.brand}>بصيرة</Text>
         <Text style={s.date}>{hijri(now)}</Text>
@@ -79,6 +80,7 @@ export default function PrayerScreen() {
           <Text style={s.muted}>الصلاة القادمة</Text>
           <Text style={s.heroName}>{PRAYER_NAMES[next]}</Text>
           <Text style={s.countdown}>{countdown}</Text>
+          <View style={s.bar}><View style={[s.barFill, { width: `${Math.round(progress * 100)}%` }]} /></View>
         </Glass>
         {(['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((k) => (
           <Glass key={k} style={[s.row, next === k && s.rowActive]}>
@@ -98,6 +100,12 @@ export default function PrayerScreen() {
             ))}
           </View>
         </Glass>
+        {!canScheduleExact() && (
+          <Glass style={{ marginBottom: 10 }}>
+            <Text style={[s.muted, { marginBottom: 8 }]}>لضبط الأذان على الدقيقة، اسمح بالمنبهات الدقيقة</Text>
+            <Text onPress={openExactAlarmSettings} style={[s.chip, s.chipOn, { alignSelf: 'center' }]}>فتح الإعدادات</Text>
+          </Glass>
+        )}
         <Glass style={s.row}>
           <Switch
             value={alerts}
@@ -125,6 +133,8 @@ const s = StyleSheet.create({
   heroName: { color: colors.gold, fontSize: 30, marginTop: 4 },
   countdown: { color: colors.text, fontSize: 48, fontVariant: ['tabular-nums'], marginTop: 4 },
   row: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, paddingVertical: 14 },
+  bar: { height: 6, alignSelf: 'stretch', marginTop: 14, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.15)', overflow: 'hidden' },
+  barFill: { height: 6, backgroundColor: colors.primary },
   rowActive: { borderColor: colors.gold },
   name: { color: colors.text, fontSize: 19 },
   time: { color: colors.gold, fontSize: 19 },
