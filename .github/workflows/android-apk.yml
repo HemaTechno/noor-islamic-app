@@ -13,6 +13,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [full, public]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,6 +34,9 @@ jobs:
           node scripts/fetch-sounds.mjs
           node scripts/assemble-sounds.mjs
           node scripts/fetch-fonts.mjs
+      - name: Public variant (no copyrighted adhans)
+        if: matrix.variant == 'public'
+        run: node scripts/variant-public.mjs
       - run: npx tsc --noEmit
       - name: Set version code
         run: node -e "const f=require('fs');const a=JSON.parse(f.readFileSync('app.json'));a.expo.android.versionCode=100+${{ github.run_number }};f.writeFileSync('app.json',JSON.stringify(a,null,2))"
@@ -40,11 +47,25 @@ jobs:
         run: cp android/app/build/outputs/apk/release/app-release.apk Baseera.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Baseera-apk
+          name: Baseera-apk-${{ matrix.variant }}
           path: Baseera.apk
-      - name: Publish release
+      - name: Publish full build (private release)
+        if: matrix.variant == 'full'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
-          name: Baseera APK (latest)
+          name: Baseera APK (latest, full)
           files: Baseera.apk
+      - name: Publish public build and update config
+        if: matrix.variant == 'public'
+        env:
+          GH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+        run: |
+          gh release view apk -R HemaTechno/baseera-config >/dev/null 2>&1 || gh release create apk -R HemaTechno/baseera-config --title "Baseera APK" --notes "Latest public build"
+          gh release upload apk Baseera.apk --clobber -R HemaTechno/baseera-config
+          git clone https://x-access-token:${GH_TOKEN}@github.com/HemaTechno/baseera-config.git cfg
+          cd cfg
+          VC=$((100 + ${{ github.run_number }}))
+          jq --argjson vc "$VC" '.update = {versionCode:$vc, versionName:("1.1."+($vc|tostring)), apkUrl:"https://github.com/HemaTechno/baseera-config/releases/download/apk/Baseera.apk", notes:"تحديث جديد من بصيرة", force:false}' config.json > c.tmp && mv c.tmp config.json
+          git config user.name "baseera-bot"; git config user.email "bot@users.noreply.github.com"
+          git add config.json && git commit -m "update to $VC" && git push
