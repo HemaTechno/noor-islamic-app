@@ -72,9 +72,10 @@ function SurahList() {
           contentContainerStyle={{ paddingBottom: 150 }}
           renderItem={({ item }) => (
             <Glass style={s.row} onPress={() => setOpen(item)}>
-              <Text style={s.count}>{toAr(item.ayahs.length)} آية</Text>
-              <Text style={s.name}>{item.name}</Text>
-              <Text style={s.num}>{toAr(item.n)}</Text>
+              <View style={s.badge}><Text style={s.badgeTxt} maxFontSizeMultiplier={1.1}>{toAr(item.n)}</Text></View>
+              <Text style={s.name} numberOfLines={1} maxFontSizeMultiplier={1.15}>{item.name}</Text>
+              <Text style={s.count} maxFontSizeMultiplier={1.1}>{toAr(item.ayahs.length)} آية</Text>
+              <Icon name="chevL" size={16} color={colors.muted} />
             </Glass>
           )}
         />
@@ -88,10 +89,11 @@ const s = lazyStyles(() => StyleSheet.create({
   title: { color: colors.gold, fontSize: 30, textAlign: 'center', marginBottom: 14, fontWeight: '700' },
   back: { color: colors.gold, fontSize: 16, marginBottom: 4 },
   backRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4, alignSelf: 'flex-end', marginBottom: 2 },
-  row: { flexDirection: 'row-reverse', alignItems: 'center', marginBottom: 8, paddingVertical: 12 },
-  num: { color: colors.gold, width: 40, textAlign: 'center', fontSize: 16 },
-  name: { color: colors.text, fontSize: 21, flex: 1, textAlign: 'right' },
-  count: { color: colors.muted },
+  row: { flexDirection: 'row-reverse', alignItems: 'center', marginBottom: 8, paddingVertical: 12, paddingHorizontal: 14, gap: 12 },
+  badge: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder },
+  badgeTxt: { color: colors.gold, fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  name: { color: colors.text, fontSize: 19, flex: 1, textAlign: 'right' },
+  count: { color: colors.muted, fontSize: 12.5 },
   cont: { color: colors.text, textAlign: 'center', fontSize: 17 },
   basmala: { color: colors.gold, fontSize: 26, textAlign: 'center', marginVertical: 14 },
   ayah: { color: colors.text, fontSize: 27, lineHeight: 54, textAlign: 'right', marginBottom: 6 },
