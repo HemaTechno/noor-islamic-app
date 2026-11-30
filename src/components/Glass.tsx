@@ -6,10 +6,10 @@ import { colors } from '../theme';
 /** Full-screen gradient background with soft glowing orbs, the base of the liquid glass look. */
 export function Screen({ children }: { children: React.ReactNode }) {
   return (
-    <LinearGradient colors={[colors.bgTop, '#0B2B3A', colors.bgBottom]} style={{ flex: 1 }}>
-      <View pointerEvents="none" style={[s.orb, { top: -80, right: -60, backgroundColor: 'rgba(47,191,155,0.35)' }]} />
-      <View pointerEvents="none" style={[s.orb, { bottom: 120, left: -120, backgroundColor: 'rgba(240,207,107,0.16)', width: 320, height: 320 }]} />
-      <View pointerEvents="none" style={[s.orb, { top: 320, right: -140, backgroundColor: 'rgba(90,110,255,0.18)', width: 300, height: 300 }]} />
+    <LinearGradient colors={[colors.bgTop, colors.bgMid, colors.bgBottom]} style={{ flex: 1 }}>
+      <View pointerEvents="none" style={[s.orb, { top: -80, right: -60, backgroundColor: colors.orb1 }]} />
+      <View pointerEvents="none" style={[s.orb, { bottom: 120, left: -120, backgroundColor: colors.orb2, width: 320, height: 320 }]} />
+      <View pointerEvents="none" style={[s.orb, { top: 320, right: -140, backgroundColor: colors.orb3, width: 300, height: 300 }]} />
       {children}
     </LinearGradient>
   );
@@ -26,10 +26,10 @@ type Props = {
 /** Frosted glass card: translucent fill, bright top edge, soft sheen. */
 export function Glass({ children, style, onPress, strong, disabled }: Props) {
   const body = (
-    <View style={[s.card, strong && { backgroundColor: colors.glassStrong }, style]}>
+    <View style={[s.card, { backgroundColor: strong ? colors.glassStrong : colors.glass, borderColor: colors.glassBorder, borderTopColor: colors.glassEdge }, style]}>
       <LinearGradient
         pointerEvents="none"
-        colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0.06)']}
+        colors={colors.light ? ['rgba(255,255,255,0.9)', 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0.6)'] : ['rgba(255,255,255,0.22)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0.06)']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
