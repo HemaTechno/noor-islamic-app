@@ -1,0 +1,44 @@
+package expo.modules.baseeraprayer
+
+import android.appwidget.AppWidgetManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+
+class PrayerReceiver : BroadcastReceiver() {
+  override fun onReceive(context: Context, intent: Intent) {
+    val data = Core.load(context)
+    when (intent.action) {
+      Core.ACTION_ALARM -> {
+        if (data != null && data.optBoolean("enabled", true)) {
+          val now = System.currentTimeMillis()
+          val sound = data.optString("sound", "adhan_1")
+          // alert for any prayer that is due now (within the last 3 minutes)
+          Core.entries(data).filter { it.alert && it.t <= now + 1000 && it.t > now - 180000 }.forEach { Core.postAlert(context, it, sound) }
+        }
+      }
+      Core.ACTION_TOGGLE -> {
+        if (data != null) {
+          data.put("enabled", !data.optBoolean("enabled", true))
+          Core.save(context, data.toString())
+        }
+      }
+    }
+    Core.refresh(context)
+  }
+}
+
+class BootReceiver : BroadcastReceiver() {
+  override fun onReceive(context: Context, intent: Intent) {
+    Core.refresh(context)
+  }
+}
+
+class PrayerWidgetProvider : android.appwidget.AppWidgetProvider() {
+  override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+    Core.refresh(context)
+  }
+  override fun onEnabled(context: Context) {
+    Core.refresh(context)
+  }
+}
