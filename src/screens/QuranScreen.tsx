@@ -3,8 +3,9 @@ import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Screen, Glass } from '../components/Glass';
 import { colors, lazyStyles } from '../theme';
-import { Segmented } from '../components/ui';
+import { Segmented, Title } from '../components/ui';
 import MushafView from './MushafView';
+import { Icon } from '../components/Icon';
 
 type Surah = { n: number; name: string; en: string; ayahs: string[]; pages?: number[] };
 // bundled at build time (scripts/fetch-quran.mjs), so no internet is needed
@@ -30,13 +31,16 @@ function SurahList() {
     return (
       <Screen>
         <View style={s.container}>
-          <TouchableOpacity onPress={() => setOpen(null)}><Text style={s.back}>رجوع ›</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => setOpen(null)} style={s.backRow}>
+            <Icon name="chevR" size={18} color={colors.gold} />
+            <Text style={s.back}>رجوع</Text>
+          </TouchableOpacity>
           <Text style={s.title}>{open.name}</Text>
           <FlatList
             data={open.ayahs}
             keyExtractor={(_, i) => String(i)}
             ListHeaderComponent={<Text style={s.basmala}>{open.n !== 1 && open.n !== 9 ? BASMALA : " "}</Text>}
-            contentContainerStyle={{ paddingBottom: 40 }}
+            contentContainerStyle={{ paddingBottom: 150 }}
             renderItem={({ item, index }) => {
               const marked = mark?.n === open.n && mark.a === index;
               return (
@@ -56,7 +60,7 @@ function SurahList() {
   return (
     <Screen>
       <View style={s.container}>
-        <Text style={s.title}>القرآن الكريم</Text>
+        <Title icon="book">القرآن الكريم</Title>
         {mark && (
           <Glass strong style={{ marginBottom: 10 }} onPress={() => setOpen(QURAN[mark.n - 1])}>
             <Text style={s.cont}>متابعة القراءة: {QURAN[mark.n - 1].name} آية {toAr(mark.a + 1)}</Text>
@@ -65,7 +69,7 @@ function SurahList() {
         <FlatList
           data={QURAN}
           keyExtractor={(x) => String(x.n)}
-          contentContainerStyle={{ paddingBottom: 30 }}
+          contentContainerStyle={{ paddingBottom: 150 }}
           renderItem={({ item }) => (
             <Glass style={s.row} onPress={() => setOpen(item)}>
               <Text style={s.count}>{toAr(item.ayahs.length)} آية</Text>
@@ -83,6 +87,7 @@ const s = lazyStyles(() => StyleSheet.create({
   container: { flex: 1, padding: 16, paddingTop: 64 },
   title: { color: colors.gold, fontSize: 30, textAlign: 'center', marginBottom: 14, fontWeight: '700' },
   back: { color: colors.gold, fontSize: 16, marginBottom: 4 },
+  backRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4, alignSelf: 'flex-end', marginBottom: 2 },
   row: { flexDirection: 'row-reverse', alignItems: 'center', marginBottom: 8, paddingVertical: 12 },
   num: { color: colors.gold, width: 40, textAlign: 'center', fontSize: 16 },
   name: { color: colors.text, fontSize: 21, flex: 1, textAlign: 'right' },
@@ -100,7 +105,7 @@ export default function QuranScreen() {
   return (
     <View style={{ flex: 1 }}>
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5, paddingTop: 44, paddingHorizontal: 20 }} pointerEvents="box-none">
-        <Segmented items={[{ id: 'mushaf', label: 'المصحف' }, { id: 'list', label: 'السور' }]} value={mode} onChange={setMode} />
+        <Segmented items={[{ id: 'mushaf', label: 'المصحف', icon: 'book' }, { id: 'list', label: 'السور', icon: 'list' }]} value={mode} onChange={setMode} />
       </View>
       {mode === 'mushaf' ? <MushafView initialPage={jump} onPickSurahList={() => setMode('list')} /> : <View style={{ flex: 1, paddingTop: 56 }}><SurahList /></View>}
     </View>
