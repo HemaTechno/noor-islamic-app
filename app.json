@@ -49,25 +49,7 @@
           ]
         }
       ],
-      "expo-audio",
-      [
-        "react-native-android-widget",
-        {
-          "widgets": [
-            {
-              "name": "PrayerNext",
-              "label": "بصيرة - الصلاة القادمة",
-              "description": "موعد الصلاة القادمة ومواقيت اليوم",
-              "minWidth": "320dp",
-              "minHeight": "110dp",
-              "targetCellWidth": 4,
-              "targetCellHeight": 2,
-              "previewImage": "./assets/widget-preview.png",
-              "updatePeriodMillis": 1800000
-            }
-          ]
-        }
-      ]
+      "expo-audio"
     ],
     "splash": {
       "image": "./assets/splash-icon.png",
