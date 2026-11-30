@@ -15,9 +15,6 @@ export const SOUNDS: SoundOption[] = [
   { id: 'adhan_2', label: 'أذان ٢', file: 'adhan_2.ogg' },
   { id: 'adhan_3', label: 'أذان ٣', file: 'adhan_3.ogg' },
   { id: 'adhan_4', label: 'أذان ٤', file: 'adhan_4.mp3' },
-  { id: 'adhan_5', label: 'الكويت - مشاري العفاسي', file: 'adhan_5.mp3' },
-  { id: 'adhan_6', label: 'أذان مصر', file: 'adhan_6.mp3' },
-  { id: 'adhan_7', label: 'محمد الدمرداش', file: 'adhan_7.mp3' },
   { id: 'default', label: 'نغمة الجهاز', file: null },
   { id: 'none', label: 'صامت', file: null },
 ];
@@ -49,6 +46,12 @@ async function resolveCity(c: Coords): Promise<string> {
 const pad = (n: number) => String(n).padStart(2, '0');
 const at = (d: Date, h: number, m: number) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
 
+function resolveSound(id: string, s: Settings): string {
+  if (id === 'default' || id === 'none') return id;
+  if (id.startsWith('custom_')) { const c = (s.customSounds || []).find((x) => x.id === id); return c ? 'uri:' + c.uri : 'adhan_1'; }
+  return SOUNDS.some((o) => o.id === id) ? id : 'adhan_1';
+}
+
 type Ev = { t: number; title: string; body: string; sound: string };
 
 function buildEvents(c: Coords, s: Settings) {
@@ -65,7 +68,7 @@ function buildEvents(c: Coords, s: Settings) {
     for (const k of PRAYER_KEYS) {
       entries.push({ k, n: PRAYER_NAMES[k], t: t[k].getTime(), day: dayKey, hijri: h });
       if (s.alertsOn && s.alert[k]) {
-        push(t[k], k === 'sunrise' ? 'حان وقت الشروق' : `حان الآن موعد صلاة ${PRAYER_NAMES[k]}`, k === 'sunrise' ? 'انتهى وقت الفجر' : 'حيّ على الصلاة', s.sound[k]);
+        push(t[k], k === 'sunrise' ? 'حان وقت الشروق' : `حان الآن موعد صلاة ${PRAYER_NAMES[k]}`, k === 'sunrise' ? 'انتهى وقت الفجر' : 'حيّ على الصلاة', resolveSound(s.sound[k], s));
       }
       if (s.alertsOn && k !== 'sunrise') {
         if (s.preMin > 0) push(new Date(t[k].getTime() - s.preMin * 60000), `بقي ${s.preMin} دقيقة على صلاة ${PRAYER_NAMES[k]}`, 'استعدّ للصلاة', 'default');
