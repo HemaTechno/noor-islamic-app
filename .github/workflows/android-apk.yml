@@ -28,7 +28,11 @@ jobs:
           node scripts/make-icons.mjs
           node scripts/fetch-quran.mjs
           node scripts/fetch-sounds.mjs
+          node scripts/assemble-sounds.mjs
+          node scripts/fetch-fonts.mjs
       - run: npx tsc --noEmit
+      - name: Set version code
+        run: node -e "const f=require('fs');const a=JSON.parse(f.readFileSync('app.json'));a.expo.android.versionCode=100+${{ github.run_number }};f.writeFileSync('app.json',JSON.stringify(a,null,2))"
       - run: npx expo prebuild --platform android --no-install
       - name: Build release APK (arm64)
         run: cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
