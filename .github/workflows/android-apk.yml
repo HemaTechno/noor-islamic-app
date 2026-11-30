@@ -13,10 +13,6 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [full, public]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,11 +28,7 @@ jobs:
           node scripts/make-icons.mjs
           node scripts/fetch-quran.mjs
           node scripts/fetch-sounds.mjs
-          node scripts/assemble-sounds.mjs
           node scripts/fetch-fonts.mjs
-      - name: Public variant (no copyrighted adhans)
-        if: matrix.variant == 'public'
-        run: node scripts/variant-public.mjs
       - run: npx tsc --noEmit
       - name: Set version code
         run: node -e "const f=require('fs');const a=JSON.parse(f.readFileSync('app.json'));a.expo.android.versionCode=100+${{ github.run_number }};f.writeFileSync('app.json',JSON.stringify(a,null,2))"
@@ -47,17 +39,15 @@ jobs:
         run: cp android/app/build/outputs/apk/release/app-release.apk Baseera.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Baseera-apk-${{ matrix.variant }}
+          name: Baseera-apk
           path: Baseera.apk
-      - name: Publish full build (private release)
-        if: matrix.variant == 'full'
+      - name: Publish private copy
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
-          name: Baseera APK (latest, full)
+          name: Baseera APK (latest)
           files: Baseera.apk
       - name: Publish public build and update config
-        if: matrix.variant == 'public'
         env:
           GH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
         run: |
