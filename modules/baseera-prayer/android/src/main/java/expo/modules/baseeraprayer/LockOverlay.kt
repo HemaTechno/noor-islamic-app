@@ -11,7 +11,6 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -40,6 +39,15 @@ object LockOverlay {
     overlay = null
   }
 
+  private fun rounded(color: Int, radiusPx: Int, strokeColor: Int = 0, strokePx: Int = 0): GradientDrawable {
+    val d = GradientDrawable()
+    d.shape = GradientDrawable.RECTANGLE
+    d.cornerRadius = radiusPx.toFloat()
+    d.setColor(color)
+    if (strokePx > 0) d.setStroke(strokePx, strokeColor)
+    return d
+  }
+
   fun show(ctx: Context, prayer: String) {
     if (!canDraw(ctx)) return
     hide()
@@ -49,52 +57,91 @@ object LockOverlay {
     val root = LinearLayout(ctx)
     root.orientation = LinearLayout.VERTICAL
     root.gravity = Gravity.CENTER
-    root.setPadding(dp(26), dp(40), dp(26), dp(40))
-    val bg = GradientDrawable()
-    bg.setColor(Color.parseColor("#FC061412"))
+    root.setPadding(dp(24), dp(40), dp(24), dp(40))
+    val bg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(
+      Color.parseColor("#0B1014"), Color.parseColor("#0D1719"), Color.parseColor("#08100F")
+    ))
     root.background = bg
+
+    val brand = TextView(ctx)
+    brand.text = "بصيرة"
+    brand.setTextColor(Color.parseColor("#66E8C9"))
+    brand.textSize = 13f
+    brand.gravity = Gravity.CENTER
+    brand.letterSpacing = 0.12f
+    root.addView(brand)
+
+    // card
+    val card = LinearLayout(ctx)
+    card.orientation = LinearLayout.VERTICAL
+    card.gravity = Gravity.CENTER_HORIZONTAL
+    card.setPadding(dp(22), dp(26), dp(22), dp(20))
+    card.background = rounded(Color.parseColor("#14FFFFFF"), dp(28), Color.parseColor("#33FFFFFF"), dp(1))
+    val cardLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+    cardLp.topMargin = dp(16)
+    root.addView(card, cardLp)
 
     val label = TextView(ctx)
     label.text = "حان الآن موعد صلاة"
-    label.setTextColor(Color.parseColor("#9FE8D6"))
+    label.setTextColor(Color.parseColor("#B3FFFFFF"))
     label.textSize = 15f
     label.gravity = Gravity.CENTER
-    root.addView(label)
+    card.addView(label)
 
     val name = TextView(ctx)
     name.text = prayer
-    name.setTextColor(Color.WHITE)
-    name.textSize = 34f
+    name.setTextColor(Color.parseColor("#F7F5EC"))
+    name.textSize = 40f
     name.setTypeface(null, Typeface.BOLD)
     name.gravity = Gravity.CENTER
-    name.setPadding(0, dp(8), 0, dp(6))
-    root.addView(name)
+    name.setPadding(0, dp(6), 0, dp(10))
+    card.addView(name)
 
     val ask = TextView(ctx)
     ask.text = "هل صلّيتها؟"
-    ask.setTextColor(Color.parseColor("#B3FFFFFF"))
-    ask.textSize = 18f
+    ask.setTextColor(Color.parseColor("#99FFFFFF"))
+    ask.textSize = 16f
     ask.gravity = Gravity.CENTER
-    ask.setPadding(0, 0, 0, dp(26))
-    root.addView(ask)
+    ask.setPadding(0, 0, 0, dp(22))
+    card.addView(ask)
 
-    val done = Button(ctx)
+    val done = TextView(ctx)
     done.text = "صليتها"
     done.textSize = 17f
+    done.setTypeface(null, Typeface.BOLD)
+    done.setTextColor(Color.parseColor("#05221C"))
+    done.gravity = Gravity.CENTER
+    done.background = rounded(Color.parseColor("#3FA98C"), dp(18))
+    done.isClickable = true
     done.setOnClickListener {
       hide()
       Core.launchApp(ctx)
     }
-    root.addView(done, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)))
+    val doneLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(54))
+    card.addView(done, doneLp)
 
-    val snooze = Button(ctx)
+    val snooze = TextView(ctx)
     snooze.text = "بعد ٥ دقائق"
-    snooze.textSize = 16f
+    snooze.textSize = 15f
+    snooze.setTextColor(Color.parseColor("#E6FFFFFF"))
+    snooze.gravity = Gravity.CENTER
+    snooze.background = rounded(Color.parseColor("#1FFFFFFF"), dp(18), Color.parseColor("#33FFFFFF"), dp(1))
+    snooze.isClickable = true
     snooze.setOnClickListener {
       hide()
       Core.snoozeLock(ctx, prayer)
     }
-    root.addView(snooze, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+    val snLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(50))
+    snLp.topMargin = dp(10)
+    card.addView(snooze, snLp)
+
+    val hint = TextView(ctx)
+    hint.text = "لو مش وقته، اضغط بعد ٥ دقائق وهنفكرك تاني"
+    hint.setTextColor(Color.parseColor("#66FFFFFF"))
+    hint.textSize = 11.5f
+    hint.gravity = Gravity.CENTER
+    hint.setPadding(0, dp(14), 0, 0)
+    card.addView(hint)
 
     val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
     val lp = WindowManager.LayoutParams(
