@@ -42,7 +42,7 @@ function SurahList() {
               return (
                 <TouchableOpacity onLongPress={() => save(open.n, index)} activeOpacity={0.8}>
                   <Text style={[s.ayah, marked && s.marked]}>
-                    {item} ﴿{toAr(index + 1)}﴾{marked ? ' 🔖' : ''}
+                    {item} ﴿{toAr(index + 1)}﴾
                   </Text>
                 </TouchableOpacity>
               );
