@@ -1,33 +1,78 @@
 {
   "expo": {
-    "name": "Noor",
-    "slug": "noor-islamic-app",
+    "name": "بصيرة",
+    "slug": "baseera",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.hematechno.noor",
+      "bundleIdentifier": "com.hematechno.baseera",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "نستخدم موقعك لحساب مواقيت الصلاة واتجاه القبلة."
       }
     },
     "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "backgroundImage": "./assets/adaptive-background.png"
+      },
       "predictiveBackGestureEnabled": false,
-      "package": "com.hematechno.noor",
+      "package": "com.hematechno.baseera",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "POST_NOTIFICATIONS",
+        "SCHEDULE_EXACT_ALARM",
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE"
       ]
     },
-    "web": {},
     "plugins": [
       [
         "expo-location",
         {
           "locationWhenInUsePermission": "نستخدم موقعك لحساب مواقيت الصلاة واتجاه القبلة."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#2FBF9B",
+          "sounds": [
+            "./assets/sounds/adhan_1.ogg",
+            "./assets/sounds/adhan_2.ogg",
+            "./assets/sounds/adhan_3.ogg",
+            "./assets/sounds/adhan_4.mp3"
+          ]
+        }
+      ],
+      "expo-audio",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "PrayerNext",
+              "label": "بصيرة - الصلاة القادمة",
+              "description": "موعد الصلاة القادمة ومواقيت اليوم",
+              "minWidth": "320dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "previewImage": "./assets/widget-preview.png",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
       ]
-    ]
+    ],
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#06201C"
+    }
   }
 }
