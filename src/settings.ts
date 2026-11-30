@@ -18,6 +18,8 @@ export type Reminders = {
 
 export type Settings = {
   theme: string;
+  themeV5?: boolean;
+  customSounds: { id: string; label: string; uri: string }[];
   method: string;
   madhab: 'shafi' | 'hanafi';
   adjust: Record<PrayerKey, number>;
@@ -32,12 +34,14 @@ export type Settings = {
 };
 
 export const DEFAULTS: Settings = {
-  theme: 'emerald',
+  theme: 'nest',
+  themeV5: true,
+  customSounds: [],
   method: 'Egyptian',
   madhab: 'shafi',
   adjust: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
   alert: { fajr: true, sunrise: false, dhuhr: true, asr: true, maghrib: true, isha: true },
-  sound: { fajr: 'adhan_5', sunrise: 'default', dhuhr: 'adhan_6', asr: 'adhan_6', maghrib: 'adhan_6', isha: 'adhan_6' },
+  sound: { fajr: 'adhan_1', sunrise: 'default', dhuhr: 'adhan_1', asr: 'adhan_1', maghrib: 'adhan_1', isha: 'adhan_1' },
   preMin: 0,
   iqamaMin: 0,
   statusNotif: true,
@@ -70,7 +74,9 @@ export async function loadSettings(): Promise<Settings> {
   if (cache) return cache;
   try {
     const raw = await AsyncStorage.getItem(KEY);
-    cache = raw ? merge(DEFAULTS, JSON.parse(raw)) : DEFAULTS;
+    const parsed = raw ? JSON.parse(raw) : null;
+    cache = parsed ? merge(DEFAULTS, parsed) : DEFAULTS;
+    if (parsed && !parsed.themeV5) { cache = { ...cache!, theme: 'nest', themeV5: true }; AsyncStorage.setItem(KEY, JSON.stringify(cache)); }
   } catch { cache = DEFAULTS; }
   return cache!;
 }
