@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon';
 import { colors, lazyStyles } from '../theme';
 import { DHIKR_CLIPS, DhikrAudioItem } from '../settings';
 import { useSettings } from '../useSettings';
+import { previewSound } from '../native';
 
 const STEPS = [15, 30, 60, 120, 180, 240];
 
@@ -44,6 +45,9 @@ export default function DhikrAudioScreen() {
                 thumbColor="#fff"
               />
               <Text style={s.title} numberOfLines={2} maxFontSizeMultiplier={1.15}>{c.text}</Text>
+              <TouchableOpacity onPress={() => { previewSound(c.clip); Haptics.selectionAsync(); }} style={s.play} hitSlop={8}>
+                <Icon name="volume" size={17} color={colors.gold} />
+              </TouchableOpacity>
             </View>
 
             {it.on && (
@@ -91,6 +95,7 @@ const s = lazyStyles(() => StyleSheet.create({
   head: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12 },
   title: { flex: 1, color: colors.text, fontSize: 16, textAlign: 'right', lineHeight: 24 },
   row: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, marginTop: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.glassBorder },
+  play: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
   stepBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
   stepTxt: { flex: 1, textAlign: 'center', color: colors.gold, fontSize: 14 },
   sub: { flex: 1, color: colors.muted, fontSize: 12.5, textAlign: 'right' },
