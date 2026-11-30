@@ -12,6 +12,15 @@ import android.provider.MediaStore
 import android.os.Environment
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import java.io.File
 import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
@@ -209,7 +218,40 @@ object Core {
     return PendingIntent.getBroadcast(ctx, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   }
 
-  private fun styleBg(rv: RemoteViews, w: JSONObject?) {
+  /** Draws the photo the user picked as the widget background: scaled, rounded and slightly darkened. */
+  private fun photoBg(ctx: Context, rv: RemoteViews, w: JSONObject?): Boolean {
+    val raw = w?.optString("photo", "") ?: ""
+    if (raw.isEmpty()) return false
+    val path = raw.removePrefix("file://")
+    if (!File(path).exists()) return false
+    return try {
+      val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      BitmapFactory.decodeFile(path, bounds)
+      var sample = 1
+      while (bounds.outWidth / (sample * 2) >= 720) sample *= 2
+      val src = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return false
+      val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+      val canvas = Canvas(out)
+      val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+      fill.shader = BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+      val density = ctx.resources.displayMetrics.density
+      val rad = ((w?.optInt("radius", 28) ?: 28).toFloat()) * density
+      val rect = RectF(0f, 0f, src.width.toFloat(), src.height.toFloat())
+      val shape = Path().apply { addRoundRect(rect, rad, rad, Path.Direction.CW) }
+      canvas.drawPath(shape, fill)
+      val scrim = Paint(Paint.ANTI_ALIAS_FLAG)
+      scrim.color = android.graphics.Color.argb(120, 0, 0, 0)
+      canvas.drawPath(shape, scrim)
+      rv.setImageViewBitmap(R.id.bg, out)
+      src.recycle()
+      true
+    } catch (e: Throwable) {
+      false
+    }
+  }
+
+  private fun styleBg(ctx: Context, rv: RemoteViews, w: JSONObject?) {
+    if (photoBg(ctx, rv, w)) return
     val bg = parseColor(w?.optString("bg", "#0F1D3A"), 0xFF0F1D3A.toInt())
     val alpha = (w?.optInt("alpha", 235) ?: 235).coerceIn(0, 255)
     val radius = w?.optInt("radius", 28) ?: 28
@@ -234,7 +276,14 @@ object Core {
     val showHijri = w?.optBoolean("showHijri", true) ?: true
     val now = System.currentTimeMillis()
     val next = list.firstOrNull { it.t > now }
-    styleBg(rv, w)
+    styleBg(ctx, rv, w)
+    val streakObj = data?.optJSONObject("streak")
+    val curStreak = streakObj?.optInt("cur", 0) ?: 0
+    if (kind == 0 || kind == 1) {
+      rv.setTextViewText(R.id.streak_txt, if (curStreak > 0) "" + curStreak + " يوم متتالي" else if (kind == 0) "ابدأ سلسلتك" else "")
+      rv.setTextColor(R.id.streak_txt, if (curStreak > 0) accent else soft)
+      if (kind == 0) rv.setInt(R.id.streak_ic, "setColorFilter", if (curStreak > 0) accent else soft)
+    }
     rv.setOnClickPendingIntent(R.id.root, launchIntent(ctx))
     rv.setTextColor(R.id.next_label, accent)
     rv.setTextColor(R.id.countdown, textC)
