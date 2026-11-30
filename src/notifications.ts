@@ -121,7 +121,7 @@ export async function schedulePrayerAlerts(coords: Coords): Promise<boolean> {
       const st = streakStats(raw ? JSON.parse(raw) : {});
       streak = { cur: st.cur, best: st.best, done: st.doneToday };
     } catch {}
-    nativeSchedule(JSON.stringify({ enabled: s.alertsOn, city, statusNotif: s.statusNotif, widget: s.widget, streak, entries, events }));
+    nativeSchedule(JSON.stringify({ enabled: s.alertsOn, city, statusNotif: s.statusNotif, lock: !!s.lock, widget: s.widget, streak, entries, events }));
     return true;
   } catch {
     return false;
