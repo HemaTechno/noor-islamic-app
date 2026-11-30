@@ -1,45 +1,40 @@
 import * as Notifications from 'expo-notifications';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Coordinates, CalculationMethod, PrayerTimes } from 'adhan';
 import { Coords } from './location';
 import { nativeSchedule } from './native';
+import { computeDay, hijriText, PRAYER_NAMES } from './prayer';
+import { loadSettings, PRAYER_KEYS, Settings } from './settings';
 
-export const PRAYER_NAMES: Record<string, string> = {
-  fajr: 'الفجر', sunrise: 'الشروق', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء',
-};
-const ALERT_KEY = 'prayer-alerts-enabled';
-const SOUND_KEY = 'adhan-sound';
-const CITY_KEY = 'city-name';
+export { PRAYER_NAMES };
 
 export type SoundOption = { id: string; label: string; file: string | null };
+// ids match the files bundled by the expo-notifications plugin (res/raw)
 export const SOUNDS: SoundOption[] = [
   { id: 'adhan_1', label: 'أذان ١', file: 'adhan_1.ogg' },
   { id: 'adhan_2', label: 'أذان ٢', file: 'adhan_2.ogg' },
   { id: 'adhan_3', label: 'أذان ٣', file: 'adhan_3.ogg' },
   { id: 'adhan_4', label: 'أذان ٤', file: 'adhan_4.mp3' },
-  { id: 'default', label: 'نغمة عادية', file: null },
+  { id: 'adhan_5', label: 'الكويت - مشاري العفاسي', file: 'adhan_5.mp3' },
+  { id: 'adhan_6', label: 'أذان مصر', file: 'adhan_6.mp3' },
+  { id: 'adhan_7', label: 'محمد الدمرداش', file: 'adhan_7.mp3' },
+  { id: 'default', label: 'نغمة الجهاز', file: null },
+  { id: 'none', label: 'صامت', file: null },
 ];
-export async function getSoundId(): Promise<string> {
-  return (await AsyncStorage.getItem(SOUND_KEY)) || 'adhan_1';
-}
-export async function setSoundId(id: string, coords: Coords) {
-  await AsyncStorage.setItem(SOUND_KEY, id);
-  await schedulePrayerAlerts(coords);
-}
-export async function alertsEnabled(): Promise<boolean> {
-  return (await AsyncStorage.getItem(ALERT_KEY)) !== 'off';
-}
-export async function setAlertsEnabled(on: boolean, coords: Coords) {
-  await AsyncStorage.setItem(ALERT_KEY, on ? 'on' : 'off');
-  await schedulePrayerAlerts(coords);
-}
 
-export function hijriText(d: Date) {
-  try {
-    return new Intl.DateTimeFormat('ar-SA-u-ca-islamic', { day: 'numeric', month: 'long' }).format(d);
-  } catch { return ''; }
-}
+const CITY_KEY = 'city-name';
+const COORD_KEY = 'last-coords';
+let lastCoords: Coords | null = null;
+export const setLastCoords = (c: Coords) => { lastCoords = c; };
+
+const SALAWAT = [
+  'اللهم صلِّ وسلِّم على نبينا محمد ﷺ',
+  'صلّوا على النبي ﷺ',
+  'اللهم صلِّ على محمد وعلى آل محمد',
+  'إن الله وملائكته يصلون على النبي، يا أيها الذين آمنوا صلوا عليه وسلموا تسليماً',
+  'من صلى عليّ صلاة صلى الله عليه بها عشراً ﷺ',
+];
+const ISTIGHFAR = ['أستغفر الله العظيم وأتوب إليه', 'سبحان الله وبحمده، سبحان الله العظيم', 'لا إله إلا الله وحده لا شريك له', 'لا حول ولا قوة إلا بالله'];
 
 async function resolveCity(c: Coords): Promise<string> {
   try {
@@ -52,33 +47,80 @@ async function resolveCity(c: Coords): Promise<string> {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
+const at = (d: Date, h: number, m: number) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
 
-/** Computes 7 days of prayer times offline and hands them to the native alarm/notification/widget layer. */
+type Ev = { t: number; title: string; body: string; sound: string };
+
+function buildEvents(c: Coords, s: Settings) {
+  const entries: any[] = [];
+  const events: Ev[] = [];
+  const now = Date.now();
+  const push = (t: Date, title: string, body: string, sound: string) => { if (t.getTime() > now) events.push({ t: t.getTime(), title, body, sound }); };
+  for (let d = 0; d < 8; d++) {
+    const day = new Date();
+    day.setDate(day.getDate() + d);
+    const t = computeDay(c, day, s);
+    const dayKey = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+    const h = hijriText(day);
+    for (const k of PRAYER_KEYS) {
+      entries.push({ k, n: PRAYER_NAMES[k], t: t[k].getTime(), day: dayKey, hijri: h });
+      if (s.alertsOn && s.alert[k]) {
+        push(t[k], k === 'sunrise' ? 'حان وقت الشروق' : `حان الآن موعد صلاة ${PRAYER_NAMES[k]}`, k === 'sunrise' ? 'انتهى وقت الفجر' : 'حيّ على الصلاة', s.sound[k]);
+      }
+      if (s.alertsOn && k !== 'sunrise') {
+        if (s.preMin > 0) push(new Date(t[k].getTime() - s.preMin * 60000), `بقي ${s.preMin} دقيقة على صلاة ${PRAYER_NAMES[k]}`, 'استعدّ للصلاة', 'default');
+        if (s.iqamaMin > 0) push(new Date(t[k].getTime() + s.iqamaMin * 60000), `إقامة صلاة ${PRAYER_NAMES[k]}`, 'قومو إلى صلاتكم', 'default');
+      }
+    }
+    // reminders
+    const r = s.reminders;
+    const dow = day.getDay();
+    if (r.morning.on) push(at(day, r.morning.hour, r.morning.minute), 'أذكار الصباح', 'أصبحنا وأصبح الملك لله. افتح التطبيق لقراءة أذكار الصباح', 'default');
+    if (r.evening.on) push(at(day, r.evening.hour, r.evening.minute), 'أذكار المساء', 'أمسينا وأمسى الملك لله. افتح التطبيق لقراءة أذكار المساء', 'default');
+    if (r.sleep.on) push(at(day, r.sleep.hour, r.sleep.minute), 'أذكار النوم', 'لا تنسَ أذكار النوم قبل أن تنام', 'default');
+    if (r.kahf.on && dow === 5) push(at(day, r.kahf.hour, r.kahf.minute), 'يوم الجمعة', 'لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ', 'default');
+    if (r.khatma.on) push(at(day, r.khatma.hour, r.khatma.minute), 'وردك من القرآن', 'حان وقت وردك اليومي من القرآن الكريم', 'default');
+    if (r.sunnahFast.on && (dow === 0 || dow === 3)) push(at(day, 20, 0), 'صيام سنّة', dow === 0 ? 'غداً الاثنين، يُستحب صيامه' : 'غداً الخميس، يُستحب صيامه', 'default');
+    if (d < 4 && r.salawat.on) {
+      let i = 0;
+      for (let m = r.salawat.from * 60; m <= r.salawat.to * 60; m += Math.max(5, r.salawat.everyMin)) {
+        push(at(day, Math.floor(m / 60), m % 60), 'الصلاة على النبي ﷺ', SALAWAT[(d * 7 + i++) % SALAWAT.length], 'default');
+      }
+    }
+    if (d < 3 && r.istighfar.on) {
+      let i = 0;
+      for (let m = 7 * 60; m <= 23 * 60; m += Math.max(15, r.istighfar.everyMin)) {
+        push(at(day, Math.floor(m / 60), m % 60), 'ذكر', ISTIGHFAR[(d + i++) % ISTIGHFAR.length], 'default');
+      }
+    }
+  }
+  events.sort((a, b) => a.t - b.t);
+  return { entries, events: events.slice(0, 450) };
+}
+
+/** Computes everything offline and hands it to the native alarm/notification/widget layer. */
 export async function schedulePrayerAlerts(coords: Coords): Promise<boolean> {
   try {
-    const enabled = await alertsEnabled();
-    if (enabled) {
+    lastCoords = coords;
+    const s = await loadSettings();
+    if (s.alertsOn) {
       let perm = await Notifications.getPermissionsAsync();
       if (!perm.granted) perm = await Notifications.requestPermissionsAsync();
     }
-    const sound = await getSoundId();
     const city = await resolveCity(coords);
-    const params = CalculationMethod.Egyptian();
-    const c = new Coordinates(coords.latitude, coords.longitude);
-    const entries: any[] = [];
-    for (let d = 0; d < 8; d++) {
-      const day = new Date();
-      day.setDate(day.getDate() + d);
-      const t = new PrayerTimes(c, day, params);
-      const dayKey = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
-      const h = hijriText(day);
-      for (const k of ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as const) {
-        entries.push({ k, n: PRAYER_NAMES[k], t: t[k].getTime(), alert: k !== 'sunrise', day: dayKey, hijri: h });
-      }
-    }
-    nativeSchedule(JSON.stringify({ enabled, sound, city, entries }));
+    const { entries, events } = buildEvents(coords, s);
+    nativeSchedule(JSON.stringify({ enabled: s.alertsOn, city, statusNotif: s.statusNotif, widget: s.widget, entries, events }));
     return true;
   } catch {
     return false;
   }
+}
+
+/** Re-run with the last known place (after a setting changed). */
+export async function reschedule() {
+  let c = lastCoords;
+  if (!c) {
+    try { const raw = await AsyncStorage.getItem(COORD_KEY); if (raw) c = JSON.parse(raw); } catch {}
+  }
+  return schedulePrayerAlerts(c || { latitude: 30.0444, longitude: 31.2357 });
 }
