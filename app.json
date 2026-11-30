@@ -28,7 +28,8 @@
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
         "REQUEST_INSTALL_PACKAGES",
-        "SYSTEM_ALERT_WINDOW"
+        "SYSTEM_ALERT_WINDOW",
+        "ACCESS_NOTIFICATION_POLICY"
       ],
       "versionCode": 4
     },
