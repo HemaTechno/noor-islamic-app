@@ -3,7 +3,9 @@ import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-nati
 import * as Haptics from 'expo-haptics';
 import { azkar, Category } from '../data/azkar';
 import { Screen, Glass } from '../components/Glass';
-import { colors } from '../theme';
+import { colors, lazyStyles } from '../theme';
+
+const ICON: Record<string, string> = { morning: '🌅', evening: '🌇', 'after-prayer': '🕌', sleep: '🌙', wake: '⏰', salawat: 'ﷺ', istighfar: '🤲', food: '🍽️', home: '🏠', mosque: '🕋', travel: '🧳', distress: '🕊️' };
 
 export default function AzkarScreen() {
   const [cat, setCat] = useState<Category | null>(null);
@@ -14,11 +16,15 @@ export default function AzkarScreen() {
       <Screen>
         <ScrollView contentContainerStyle={s.container}>
           <Text style={s.title}>الأذكار</Text>
-          {azkar.map((c) => (
-            <Glass key={c.id} style={{ marginBottom: 12, paddingVertical: 22 }} onPress={() => { setCat(c); setCounts({}); }}>
-              <Text style={s.catText}>{c.title}</Text>
-            </Glass>
-          ))}
+          <View style={s.grid}>
+            {azkar.map((c) => (
+              <Glass key={c.id} style={s.tile} onPress={() => { setCat(c); setCounts({}); }}>
+                <Text style={{ fontSize: 34, textAlign: 'center' }}>{ICON[c.id] || '🤲'}</Text>
+                <Text style={s.tileText}>{c.title}</Text>
+                <Text style={s.tileSub}>{c.items.length} ذكر</Text>
+              </Glass>
+            ))}
+          </View>
         </ScrollView>
       </Screen>
     );
@@ -44,11 +50,15 @@ export default function AzkarScreen() {
   );
 }
 
-const s = StyleSheet.create({
-  container: { padding: 16, paddingTop: 64 },
+const s = lazyStyles(() => StyleSheet.create({
+  container: { padding: 16, paddingTop: 56, paddingBottom: 130 },
   title: { color: colors.gold, fontSize: 30, textAlign: 'center', marginBottom: 14, fontWeight: '700' },
   back: { color: colors.gold, fontSize: 16 },
+  grid: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between' },
+  tile: { width: '48%', marginBottom: 12, paddingVertical: 20, alignItems: 'center' },
+  tileText: { color: colors.text, fontSize: 17, textAlign: 'center', marginTop: 8 },
+  tileSub: { color: colors.muted, fontSize: 12, marginTop: 2 },
   catText: { color: colors.text, fontSize: 22, textAlign: 'right' },
   text: { color: colors.text, fontSize: 22, lineHeight: 40, textAlign: 'right' },
   count: { color: colors.gold, marginTop: 8, textAlign: 'center' },
-});
+}));
