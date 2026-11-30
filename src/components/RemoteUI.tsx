@@ -4,7 +4,7 @@ import { Glass } from './Glass';
 import { colors, lazyStyles } from '../theme';
 import { Banner, Announcement, DEFAULT_WELCOME, RemoteConfig, cachedConfig, refreshConfig, notifyNew, markSeen, seenIds, welcomeSeenId, setWelcomeSeen } from '../remote';
 import { downloadAndInstall, installedVersionCode } from '../update';
-import { FULL } from '../variant';
+import { Icon, hasIcon } from './Icon';
 
 export function useRemote() {
   const [cfg, setCfg] = useState<RemoteConfig>({});
@@ -30,7 +30,7 @@ export function BannerBoard({ banners }: { banners: Banner[] }) {
       {list.map((b) => (
         <TouchableOpacity key={b.id} activeOpacity={0.85} disabled={!b.link} onPress={() => b.link && Linking.openURL(b.link)}
           style={[s.banner, { backgroundColor: b.bg || colors.primary }]}>
-          <Text style={{ fontSize: 28 }}>{b.icon || '🕌'}</Text>
+          {hasIcon(b.icon) ? <Icon name={b.icon} size={28} color={b.fg || '#fff'} /> : <Icon name="star" size={28} color={b.fg || '#fff'} />}
           <View style={{ flex: 1, paddingRight: 10 }}>
             {!!b.title && <Text style={[s.bTitle, { color: b.fg || '#fff' }]}>{b.title}</Text>}
             {!!b.text && <Text style={[s.bText, { color: b.fg || '#fff' }]}>{b.text}</Text>}
@@ -57,7 +57,6 @@ export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
   const u = cfg.update;
   const start = async () => {
     if (!u) return;
-    if (FULL) { Linking.openURL('https://github.com/HemaTechno/noor-islamic-app/releases/tag/apk-latest'); return; }
     try { setProg(0); await downloadAndInstall(u.apkUrl, setProg); setProg(null); }
     catch { setProg(null); Alert.alert('تعذّر التحميل', 'تأكد من الاتصال بالإنترنت وحاول مرة أخرى.'); }
   };
@@ -67,7 +66,7 @@ export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
       <Modal visible={showWelcome && !upd} transparent animationType="fade" onRequestClose={() => {}}>
         <View style={s.wrap}>
           <Glass strong style={[s.dlg, { backgroundColor: colors.bgMid }]}>
-            <Text style={{ fontSize: 44, textAlign: 'center' }}>🕌</Text>
+            <View style={{ alignItems: 'center' }}><Icon name="mosque" size={46} color={colors.gold} /></View>
             <Text style={s.dTitle}>{welcome.title}</Text>
             <Text style={s.dBody}>{welcome.body}</Text>
             <TouchableOpacity style={s.dBtn} onPress={() => { setWelcomeSeen(welcome.id); setShowWelcome(false); }}>
@@ -79,7 +78,7 @@ export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
       <Modal visible={upd} transparent animationType="fade" onRequestClose={() => { if (!u?.force && prog === null) setUpd(false); }}>
         <View style={s.wrap}>
           <Glass strong style={[s.dlg, { backgroundColor: colors.bgMid }]}>
-            <Text style={{ fontSize: 44, textAlign: 'center' }}>⬇️</Text>
+            <View style={{ alignItems: 'center' }}><Icon name="download" size={46} color={colors.gold} /></View>
             <Text style={s.dTitle}>تحديث جديد متوفر</Text>
             <Text style={s.dBody}>{u?.versionName ? `الإصدار ${u.versionName}\n` : ''}{u?.notes || 'تحسينات وميزات جديدة.'}</Text>
             {prog !== null ? (
