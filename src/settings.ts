@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export type PrayerKey = 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 export const PRAYER_KEYS: PrayerKey[] = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
-export type WidgetCfg = { bg: string; alpha: number; radius: number; text: string; accent: string; showCity: boolean; showHijri: boolean };
+export type WidgetCfg = { bg: string; alpha: number; radius: number; text: string; accent: string; showCity: boolean; showHijri: boolean; photo?: string | null };
 
 export type Reminders = {
   salawat: { on: boolean; everyMin: number; from: number; to: number }; // from/to hours (0-23)
