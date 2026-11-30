@@ -57,7 +57,7 @@ function resolveSound(id: string, s: Settings): string {
 
 type Ev = { t: number; title: string; body: string; sound: string };
 
-function buildEvents(c: Coords, s: Settings) {
+function buildEvents(c: Coords, s: Settings, fardDone: number) {
   const entries: any[] = [];
   const events: Ev[] = [];
   const now = Date.now();
@@ -77,6 +77,10 @@ function buildEvents(c: Coords, s: Settings) {
         if (s.preMin > 0) push(new Date(t[k].getTime() - s.preMin * 60000), `بقي ${s.preMin} دقيقة على صلاة ${PRAYER_NAMES[k]}`, 'استعدّ للصلاة', 'default');
         if (s.iqamaMin > 0) push(new Date(t[k].getTime() + s.iqamaMin * 60000), `إقامة صلاة ${PRAYER_NAMES[k]}`, 'قومو إلى صلاتكم', 'default');
       }
+    }
+    // streak reminder: 23:30, only while today's five fards are not all confirmed
+    if (s.alertsOn && (d > 0 || fardDone < 5)) {
+      push(at(day, 23, 30), 'سلسلتك هتضيع', 'فاضل نص ساعة على منتصف الليل ولسه ما سجلتش الخمس صلوات النهاردة. علّم على اللي صليتها عشان سلسلتك تكمل.', 'none');
     }
     // reminders
     const r = s.reminders;
@@ -114,7 +118,12 @@ export async function schedulePrayerAlerts(coords: Coords): Promise<boolean> {
       if (!perm.granted) perm = await Notifications.requestPermissionsAsync();
     }
     const city = await resolveCity(coords);
-    const { entries, events } = buildEvents(coords, s);
+    let doneMap: Record<string, boolean> = {};
+    try { const rawDone = await AsyncStorage.getItem('prayer-done'); doneMap = rawDone ? JSON.parse(rawDone) : {}; } catch {}
+    const nowD = new Date();
+    const dk = `${nowD.getFullYear()}-${pad(nowD.getMonth() + 1)}-${pad(nowD.getDate())}`;
+    const fardDone = PRAYER_KEYS.filter((k) => k !== 'sunrise' && doneMap[`${dk}-${k}`]).length;
+    const { entries, events } = buildEvents(coords, s, fardDone);
     let streak = { cur: 0, best: 0, done: 0 };
     try {
       const raw = await AsyncStorage.getItem('prayer-done');
