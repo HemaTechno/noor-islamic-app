@@ -14,6 +14,7 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import { colors, applyThemeLive } from './src/theme';
 import { loadSettings, onSettings } from './src/settings';
 import { WelcomeAndUpdate, useRemote } from './src/components/RemoteUI';
+import { DialogHost } from './src/components/Dialog';
 
 const Tab = createBottomTabNavigator();
 const ICONS: Record<string, IconName> = { Prayer: 'mosque', Quran: 'book', Azkar: 'heart', Tools: 'compass', Reminders: 'bell', Settings: 'settings' };
@@ -75,6 +76,7 @@ export default function App() {
         <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: 'الإعدادات' }} />
       </Tab.Navigator>
       <WelcomeAndUpdate cfg={cfg} />
+      <DialogHost />
     </NavigationContainer>
   );
 }
