@@ -1,13 +1,13 @@
 export type Theme = {
   id: string; name: string; light?: boolean;
   bgTop: string; bgMid: string; bgBottom: string;
-  glass: string; glassStrong: string; glassBorder: string; glassEdge: string;
+  glass: string; glassStrong: string; glassBorder: string; glassEdge: string; card: string;
   primary: string; gold: string; text: string; muted: string;
   orb1: string; orb2: string; orb3: string; tabBg: string;
 };
 
 const dark = (o: Partial<Theme> & Pick<Theme, 'id' | 'name' | 'bgTop' | 'bgMid' | 'bgBottom' | 'primary' | 'gold' | 'orb1' | 'orb2' | 'orb3' | 'tabBg'>): Theme => ({
-  glass: 'rgba(255,255,255,0.09)', glassStrong: 'rgba(255,255,255,0.16)', glassBorder: 'rgba(255,255,255,0.22)', glassEdge: 'rgba(255,255,255,0.4)',
+  glass: 'rgba(255,255,255,0.09)', glassStrong: 'rgba(255,255,255,0.16)', glassBorder: 'rgba(255,255,255,0.22)', glassEdge: 'rgba(255,255,255,0.4)', card: 'rgba(12,16,18,0.72)',
   text: '#F7F5EC', muted: 'rgba(247,245,236,0.62)', ...o,
 });
 
@@ -22,7 +22,7 @@ export const THEMES: Theme[] = [
   {
     id: 'light', name: 'فاتح', light: true,
     bgTop: '#F4F1E8', bgMid: '#EAF3EF', bgBottom: '#E3ECF5',
-    glass: 'rgba(255,255,255,0.7)', glassStrong: 'rgba(255,255,255,0.9)', glassBorder: 'rgba(0,0,0,0.08)', glassEdge: 'rgba(255,255,255,1)',
+    glass: 'rgba(255,255,255,0.7)', glassStrong: 'rgba(255,255,255,0.9)', glassBorder: 'rgba(0,0,0,0.08)', glassEdge: 'rgba(255,255,255,1)', card: 'rgba(255,255,255,0.82)',
     primary: '#17936F', gold: '#9A6B00', text: '#14231F', muted: 'rgba(20,35,31,0.6)',
     orb1: 'rgba(47,191,155,0.25)', orb2: 'rgba(240,207,107,0.3)', orb3: 'rgba(90,110,255,0.12)', tabBg: 'rgba(255,255,255,0.95)',
   },
