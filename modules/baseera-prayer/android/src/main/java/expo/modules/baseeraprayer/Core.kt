@@ -37,6 +37,7 @@ object Core {
   const val PREFS = "baseera_prayer"
   const val KEY = "data"
   const val ACTION_ALARM = "expo.modules.baseeraprayer.ALARM"
+  const val ACTION_LOCK = "expo.modules.baseeraprayer.LOCK"
   const val ACTION_REFRESH = "expo.modules.baseeraprayer.REFRESH"
   const val ACTION_TOGGLE = "expo.modules.baseeraprayer.TOGGLE"
   const val STATUS_CHANNEL = "baseera_next_prayer"
@@ -148,17 +149,15 @@ object Core {
     if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(id) == null) {
       val ch = NotificationChannel(id, "تنبيهات بصيرة ($sound)", if (sound == "none") NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_HIGH)
       val rid = ctx.resources.getIdentifier(sound, "raw", ctx.packageName)
+      val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
       if (sound == "none") ch.setSound(null, null)
       else if (isUri) {
-        ch.setSound(
-          Uri.parse(sound.substring(4)),
-          AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-        )
+        ch.setSound(Uri.parse(sound.substring(4)), attrs)
       } else if (rid != 0 && sound != "default") {
-        ch.setSound(
-          Uri.parse("android.resource://${ctx.packageName}/$rid"),
-          AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-        )
+        ch.setSound(Uri.parse("android.resource://${ctx.packageName}/$rid"), attrs)
+      }
+      if (sound != "none") {
+        try { ch.setBypassDnd(true) } catch (e: Throwable) {}
       }
       ch.enableVibration(true)
       ch.vibrationPattern = longArrayOf(0, 400, 200, 400)
@@ -348,6 +347,26 @@ object Core {
       val rv = render(ctx, layout, kind, data, list)
       for (id in ids) mgr.updateAppWidget(id, rv)
     }
+  }
+
+  fun launchApp(ctx: Context) {
+    try {
+      val i = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName) ?: return
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      ctx.startActivity(i)
+    } catch (e: Throwable) {}
+  }
+
+  /** Re-asks the prayer question five minutes later. */
+  fun snoozeLock(ctx: Context, prayer: String) {
+    try {
+      val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+      val i = Intent(ctx, PrayerReceiver::class.java).setAction(ACTION_LOCK).putExtra("prayer", prayer)
+      val pi = PendingIntent.getBroadcast(ctx, 7711, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      val at = System.currentTimeMillis() + 5 * 60 * 1000
+      if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+      else am.setExact(AlarmManager.RTC_WAKEUP, at, pi)
+    } catch (e: Throwable) {}
   }
 
   /** Re-render notification + widget and arm the next alarm. */
