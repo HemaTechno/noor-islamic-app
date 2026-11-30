@@ -18,6 +18,10 @@ class BaseeraPrayerModule : Module() {
       Core.refresh(ctx)
     }
 
+    Function("importSound") { src: String, title: String ->
+      Core.importSound(ctx, src, title)
+    }
+
     Function("canScheduleExact") {
       Core.canExact(ctx)
     }
