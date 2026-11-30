@@ -4,7 +4,7 @@ import { Magnetometer } from 'expo-sensors';
 import { Coordinates, Qibla } from 'adhan';
 import { Screen, Glass } from '../components/Glass';
 import { getCoords } from '../location';
-import { colors } from '../theme';
+import { colors, lazyStyles } from '../theme';
 
 export default function QiblaScreen() {
   const [qibla, setQibla] = useState<number | null>(null);
@@ -45,7 +45,7 @@ export default function QiblaScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const s = lazyStyles(() => StyleSheet.create({
   container: { flex: 1, padding: 20, paddingTop: 60, alignItems: 'center' },
   title: { color: colors.gold, fontSize: 28, marginBottom: 30 },
   dial: { width: 260, height: 260, borderRadius: 130, borderWidth: 3, borderColor: colors.gold, justifyContent: 'center', alignItems: 'center', padding: 0 },
@@ -54,4 +54,4 @@ const s = StyleSheet.create({
   deg: { color: colors.text, fontSize: 22, marginTop: 24 },
   ok: { color: colors.primary, fontSize: 18, marginTop: 8 },
   muted: { color: colors.muted, marginTop: 10, textAlign: 'center' },
-});
+}));
