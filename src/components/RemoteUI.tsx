@@ -4,6 +4,7 @@ import { Glass } from './Glass';
 import { colors, lazyStyles } from '../theme';
 import { Banner, Announcement, DEFAULT_WELCOME, RemoteConfig, cachedConfig, refreshConfig, notifyNew, markSeen, seenIds, welcomeSeenId, setWelcomeSeen } from '../remote';
 import { downloadAndInstall, installedVersionCode } from '../update';
+import { FULL } from '../variant';
 
 export function useRemote() {
   const [cfg, setCfg] = useState<RemoteConfig>({});
@@ -56,6 +57,7 @@ export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
   const u = cfg.update;
   const start = async () => {
     if (!u) return;
+    if (FULL) { Linking.openURL('https://github.com/HemaTechno/noor-islamic-app/releases/tag/apk-latest'); return; }
     try { setProg(0); await downloadAndInstall(u.apkUrl, setProg); setProg(null); }
     catch { setProg(null); Alert.alert('تعذّر التحميل', 'تأكد من الاتصال بالإنترنت وحاول مرة أخرى.'); }
   };
