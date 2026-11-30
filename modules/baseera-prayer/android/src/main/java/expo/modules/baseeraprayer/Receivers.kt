@@ -13,8 +13,25 @@ class PrayerReceiver : BroadcastReceiver() {
         if (data != null && data.optBoolean("enabled", true)) {
           val now = System.currentTimeMillis()
           // fire every event that is due now (within the last 3 minutes)
-          Core.events(data).filter { it.t <= now + 1000 && it.t > now - 180000 }.forEach { Core.postEvent(context, it) }
+          val due = Core.events(data).filter { it.t <= now + 1000 && it.t > now - 180000 }
+          due.forEach { Core.postEvent(context, it) }
+          if (data.optBoolean("lock", false)) {
+            val hit = due.firstOrNull { it.title.startsWith("حان الآن موعد صلاة") }
+            if (hit != null) {
+              val prayer = hit.title.replace("حان الآن موعد صلاة", "").trim()
+              val prefs = context.getSharedPreferences(Core.PREFS, Context.MODE_PRIVATE)
+              val dayKey = "lock-" + (hit.t / 86400000L) + "-" + prayer
+              if (!prefs.getBoolean(dayKey, false)) {
+                prefs.edit().putBoolean(dayKey, true).apply()
+                LockOverlay.show(context, prayer)
+              }
+            }
+          }
         }
+      }
+      Core.ACTION_LOCK -> {
+        val prayer = intent.getStringExtra("prayer") ?: ""
+        if (prayer.isNotEmpty() && data != null && data.optBoolean("lock", false)) LockOverlay.show(context, prayer)
       }
       Core.ACTION_TOGGLE -> {
         if (data != null) {
