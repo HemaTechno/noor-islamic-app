@@ -55,7 +55,14 @@ export default function App() {
     return onSettings((s) => { if (s.theme !== colors.id) { applyThemeLive(s.theme); setKey((k) => k + 1); } });
   }, []);
 
-  if (!ready) return <View style={{ flex: 1, backgroundColor: '#06201C' }} />;
+  if (!ready) return (
+    <View style={{ flex: 1, backgroundColor: '#06201C', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 74, height: 74, borderRadius: 37, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(79,227,191,0.10)', borderWidth: 1, borderColor: 'rgba(79,227,191,0.35)' }}>
+        <Icon name="mosque" size={38} color="#4FE3BF" />
+      </View>
+      <Text style={{ color: '#9FE8D6', fontSize: 15, marginTop: 14, letterSpacing: 1 }}>بصيرة</Text>
+    </View>
+  );
   return (
     <NavigationContainer key={key} theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, background: colors.bgTop, card: colors.tabBg, primary: colors.gold, text: colors.text } }}>
       <StatusBar style={colors.light ? 'dark' : 'light'} />
