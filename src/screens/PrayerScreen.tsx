@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Screen, Glass } from '../components/Glass';
 import { getCoords, Coords } from '../location';
 import { schedulePrayerAlerts, reschedule, setLastCoords } from '../notifications';
-import { computeDay, fmtTime, hijriText, PRAYER_NAMES, Day } from '../prayer';
+import { computeDay, fmtTime, hijriText, PRAYER_NAMES, Day, streakStats } from '../prayer';
 import { loadSettings, onSettings, PRAYER_KEYS, PrayerKey, Settings, updateSettings } from '../settings';
 import { colors, lazyStyles } from '../theme';
 import { BannerBoard, InboxModal, useRemote } from '../components/RemoteUI';
@@ -53,43 +53,7 @@ export default function PrayerScreen() {
     return () => { clearInterval(t); off(); };
   }, []);
 
-  // streak: a day counts when all five fard prayers were confirmed done
-  const streakInfo = useMemo(() => {
-    const fard = PRAYER_KEYS.filter((k) => k !== 'sunrise');
-    const counts: Record<string, number> = {};
-    for (const key of Object.keys(done)) {
-      const m = key.match(/^(\d+)-(\d+)-(\d+)-(.+)$/);
-      if (!m || m[4] === 'sunrise') continue;
-      const dk = `${m[1]}-${m[2]}-${m[3]}`;
-      counts[dk] = (counts[dk] || 0) + (done[key] ? 1 : 0);
-    }
-    const full = new Set(Object.keys(counts).filter((dk) => counts[dk] >= fard.length));
-    const toDate = (dk: string) => { const [y, mo, da] = dk.split('-').map(Number); return new Date(y, mo - 1, da); };
-    const keyOf = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-    const step = (dk: string, n: number) => { const d = toDate(dk); d.setDate(d.getDate() + n); return keyOf(d); };
-
-    let cur = 0;
-    let cursor = keyOf(new Date());
-    if (!full.has(cursor)) cursor = step(cursor, -1);
-    while (full.has(cursor)) { cur++; cursor = step(cursor, -1); }
-
-    let best = 0;
-    full.forEach((dk) => {
-      if (full.has(step(dk, -1))) return;
-      let n = 0, x = dk;
-      while (full.has(x)) { n++; x = step(x, 1); }
-      if (n > best) best = n;
-    });
-
-    const week: { label: string; count: number; full: boolean; today: boolean }[] = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const dk = keyOf(d);
-      week.push({ label: d.toLocaleDateString('ar-EG', { weekday: 'narrow' }), count: counts[dk] || 0, full: full.has(dk), today: i === 0 });
-    }
-    return { cur, best: Math.max(best, cur), week };
-  }, [done]);
+  const streakInfo = useMemo(() => streakStats(done), [done]);
 
   if (!coords || !st) return <Screen><View style={s.center}><ActivityIndicator color={colors.gold} size="large" /></View></Screen>;
 
@@ -136,7 +100,7 @@ export default function PrayerScreen() {
     ]);
   };
 
-  const doneCount = PRAYER_KEYS.filter((k) => k !== 'sunrise' && done[`${dayKey(now)}-${k}`]).length;
+  const doneCount = streakInfo.doneToday;
 
   const Row = ({ k }: { k: PrayerKey }) => {
     const isNext = next === k;
