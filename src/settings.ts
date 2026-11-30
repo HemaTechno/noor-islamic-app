@@ -16,6 +16,16 @@ export type Reminders = {
   sunnahFast: { on: boolean };
 };
 
+export type DhikrAudioItem = { id: string; on: boolean; everyMin: number; loud: boolean };
+export const DHIKR_CLIPS: { id: string; text: string; clip: string }[] = [
+  { id: 'tahlil', text: 'لا إله إلا الله محمد رسول الله', clip: 'dhikr_1' },
+  { id: 'subhan', text: 'سبحان الله وبحمده، سبحان الله العظيم', clip: 'dhikr_2' },
+  { id: 'salli', text: 'صلِّ على محمد', clip: 'dhikr_3' },
+  { id: 'sallam', text: 'صلى الله عليه وسلم', clip: 'dhikr_4' },
+  { id: 'zikr', text: 'لا تنسَ ذكر الله', clip: 'dhikr_5' },
+  { id: 'huwa', text: 'الله هو', clip: 'dhikr_6' },
+];
+
 export type Settings = {
   theme: string;
   themeV5?: boolean;
@@ -30,6 +40,7 @@ export type Settings = {
   statusNotif: boolean;
   alertsOn: boolean;
   lock: boolean;
+  dhikrAudio: DhikrAudioItem[];
   widget: WidgetCfg;
   reminders: Reminders;
 };
@@ -48,6 +59,7 @@ export const DEFAULTS: Settings = {
   statusNotif: true,
   alertsOn: true,
   lock: false,
+  dhikrAudio: DHIKR_CLIPS.map((c) => ({ id: c.id, on: false, everyMin: 60, loud: false })),
   widget: { bg: '#0F1D3A', alpha: 235, radius: 28, text: '#FFFFFF', accent: '#4FE3BF', showCity: true, showHijri: true },
   reminders: {
     salawat: { on: false, everyMin: 60, from: 8, to: 22 },
