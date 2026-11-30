@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text, View, TouchableOpacity, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Icon, IconName } from './src/components/Icon';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer, DarkTheme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -14,7 +16,34 @@ import { loadSettings, onSettings } from './src/settings';
 import { WelcomeAndUpdate, useRemote } from './src/components/RemoteUI';
 
 const Tab = createBottomTabNavigator();
-const icon = (e: string) => ({ focused }: { focused: boolean }) => <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.6 }}>{e}</Text>;
+const ICONS: Record<string, IconName> = { Prayer: 'mosque', Quran: 'book', Azkar: 'heart', Tools: 'compass', Reminders: 'bell', Settings: 'settings' };
+
+/** Floating pill dock, same shape as the ScriptNest bottom bar. */
+function Dock({ state, descriptors, navigation }: any) {
+  const ins = useSafeAreaInsets();
+  return (
+    <View pointerEvents="box-none" style={[ds.wrap, { bottom: Math.max(12, ins.bottom + 4) }]}>
+      <View style={[ds.pill, { backgroundColor: colors.tabBg, borderColor: colors.glassBorder }]}>
+        {state.routes.map((r: any, i: number) => {
+          const on = state.index === i;
+          const label = descriptors[r.key].options.title || r.name;
+          return (
+            <TouchableOpacity key={r.key} activeOpacity={0.8} style={[ds.item, on && { backgroundColor: 'rgba(255,255,255,0.16)' }]}
+              onPress={() => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!on && !e.defaultPrevented) navigation.navigate(r.name); }}>
+              <Icon name={ICONS[r.name] || 'star'} size={22} color={on ? colors.text : colors.muted} />
+              <Text style={{ color: on ? colors.text : colors.muted, fontSize: 10, marginTop: 2 }} numberOfLines={1}>{label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+const ds = StyleSheet.create({
+  wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  pill: { flexDirection: 'row-reverse', width: '92%', maxWidth: 440, padding: 5, borderRadius: 30, borderWidth: 1, elevation: 12 },
+  item: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 24 },
+});
 
 export default function App() {
   const [ready, setReady] = useState(false);
@@ -30,19 +59,13 @@ export default function App() {
   return (
     <NavigationContainer key={key} theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, background: colors.bgTop, card: colors.tabBg, primary: colors.gold, text: colors.text } }}>
       <StatusBar style={colors.light ? 'dark' : 'light'} />
-      <Tab.Navigator screenOptions={{
-        headerShown: false,
-        tabBarStyle: { position: 'absolute', left: 10, right: 10, bottom: 12, height: 66, paddingBottom: 8, paddingTop: 6, borderRadius: 26, backgroundColor: colors.tabBg, borderTopWidth: 0, elevation: 10 },
-        tabBarLabelStyle: { fontSize: 11 },
-        tabBarActiveTintColor: colors.gold,
-        tabBarInactiveTintColor: colors.muted,
-      }}>
-        <Tab.Screen name="Prayer" component={PrayerScreen} options={{ title: 'الصلوات', tabBarIcon: icon('🕌') }} />
-        <Tab.Screen name="Quran" component={QuranScreen} options={{ title: 'القرآن', tabBarIcon: icon('📖') }} />
-        <Tab.Screen name="Azkar" component={AzkarScreen} options={{ title: 'الأذكار', tabBarIcon: icon('🤲') }} />
-        <Tab.Screen name="Tools" component={ToolsScreen} options={{ title: 'أدوات', tabBarIcon: icon('🧭') }} />
-        <Tab.Screen name="Reminders" component={RemindersScreen} options={{ title: 'المنبهات', tabBarIcon: icon('⏰') }} />
-        <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: 'الإعدادات', tabBarIcon: icon('⚙️') }} />
+      <Tab.Navigator tabBar={(p) => <Dock {...p} />} screenOptions={{ headerShown: false }}>
+        <Tab.Screen name="Prayer" component={PrayerScreen} options={{ title: 'الصلوات' }} />
+        <Tab.Screen name="Quran" component={QuranScreen} options={{ title: 'القرآن' }} />
+        <Tab.Screen name="Azkar" component={AzkarScreen} options={{ title: 'الأذكار' }} />
+        <Tab.Screen name="Tools" component={ToolsScreen} options={{ title: 'أدوات' }} />
+        <Tab.Screen name="Reminders" component={RemindersScreen} options={{ title: 'المنبهات' }} />
+        <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: 'الإعدادات' }} />
       </Tab.Navigator>
       <WelcomeAndUpdate cfg={cfg} />
     </NavigationContainer>
