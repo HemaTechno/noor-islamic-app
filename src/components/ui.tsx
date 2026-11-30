@@ -7,7 +7,7 @@ import { Icon, IconName } from './Icon';
 export function Title({ children, icon }: { children: React.ReactNode; icon?: IconName }) {
   return (
     <View style={s.titleRow}>
-      <Text style={[s.title, { color: colors.text, marginBottom: 0 }]}>{children}</Text>
+      <Text style={[s.title, { color: colors.text, marginBottom: 0 }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>{children}</Text>
       {icon && <View style={[s.titleIcon, { backgroundColor: colors.glass, borderColor: colors.glassBorder }]}><Icon name={icon} size={22} color={colors.gold} /></View>}
     </View>
   );
