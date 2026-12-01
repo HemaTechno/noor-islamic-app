@@ -198,7 +198,7 @@ object Core {
     nm.notify(ALERT_BASE_ID + (("${e.t}${e.title}").hashCode() and 0xFFFFF), b.build())
   }
 
-  fun updateStatus(ctx: Context, next: Entry?) {
+  fun updateStatus(ctx: Context, next: Entry?, data: JSONObject? = null, list: List<Entry> = emptyList()) {
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (next == null) { nm.cancel(STATUS_ID); return }
     if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(STATUS_CHANNEL) == null) {
@@ -211,8 +211,7 @@ object Core {
     b.setSmallIcon(R.drawable.baseera_ic_moon)
       .setContentTitle("${next.n} بعد")
       .setContentText("الساعة ${hm(next.t)}")
-      .setStyle(Notification.DecoratedCustomViewStyle())
-      .setCustomContentView(statusViews(ctx, next))
+      .setCustomContentView(try { render(ctx, R.layout.baseera_widget_compact, 1, data, list) } catch (e: Throwable) { statusViews(ctx, next) })
       .setContentIntent(launchIntent(ctx))
       .setOngoing(true)
       .setOnlyAlertOnce(true)
@@ -399,7 +398,7 @@ object Core {
     val list = entries(data)
     val enabled = data.optBoolean("enabled", true)
     val next = list.firstOrNull { it.t > System.currentTimeMillis() }
-    updateStatus(ctx, if (data.optBoolean("statusNotif", true)) next else null)
+    updateStatus(ctx, if (data.optBoolean("statusNotif", true)) next else null, data, list)
     updateWidgets(ctx, data, list)
     scheduleNext(ctx, list, events(data))
   }
