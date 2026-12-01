@@ -19,10 +19,11 @@ const fmt = (sec: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
-function PlayerBar({ uri, title, onClose, onPrev, onNext }: { uri: string; title: string; onClose: () => void; onPrev: () => void; onNext: () => void }) {
+function PlayerBar({ uri, title, saved, onClose, onPrev, onNext }: { uri: string; title: string; saved: boolean; onClose: () => void; onPrev: () => void; onNext: () => void }) {
   const player = useAudioPlayer({ uri });
   const st = useAudioPlayerStatus(player);
   const [w, setW] = useState(0);
+  const [rep, setRep] = useState(false);
   const ins = useSafeAreaInsets();
 
   useEffect(() => {
@@ -40,11 +41,21 @@ function PlayerBar({ uri, title, onClose, onPrev, onNext }: { uri: string; title
     try { st?.playing ? player.pause() : player.play(); } catch {}
   };
 
+  useEffect(() => {
+    if (rep && st && st.didJustFinish) { try { player.seekTo(0); player.play(); } catch {} }
+  }, [st?.didJustFinish, rep]);
+
   return (
     <View style={[s.barWrap, { bottom: Math.max(12, ins.bottom + 4) + 70 }]}>
       <Glass strong style={s.bar}>
         <View style={s.barTop}>
-          <Text style={s.barTitle} numberOfLines={1} maxFontSizeMultiplier={1.1}>{title}</Text>
+          <View style={s.barText}>
+            <Text style={s.barTitle} numberOfLines={1} maxFontSizeMultiplier={1.1}>{title}</Text>
+            <Text style={s.barSub} maxFontSizeMultiplier={1.05}>{saved ? 'محفوظة على الجهاز · تشتغل بدون نت' : 'بتشتغل من النت'}</Text>
+          </View>
+          <TouchableOpacity onPress={() => { setRep(!rep); Haptics.selectionAsync(); }} hitSlop={10} style={[s.close, rep && { backgroundColor: colors.gold + '33', borderColor: colors.gold }]}>
+            <Icon name="repeat" size={14} color={rep ? colors.gold : colors.muted} />
+          </TouchableOpacity>
           <TouchableOpacity onPress={onClose} hitSlop={12} style={s.close}>
             <Icon name="close" size={15} color={colors.muted} />
           </TouchableOpacity>
@@ -204,6 +215,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
         <PlayerBar
           key={`${reciter}-${track.n}`}
           uri={track.uri}
+          saved={isDl(track.n)}
           title={`${nameOf(track.n)} · ${recName}`}
           onClose={() => setTrack(null)}
           onPrev={() => step(-1)}
@@ -239,8 +251,10 @@ const s = lazyStyles(() => StyleSheet.create({
   barWrap: { position: 'absolute', left: 12, right: 12 },
   bar: { paddingVertical: 12, paddingHorizontal: 14 },
   barTop: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10 },
-  barTitle: { color: colors.text, fontSize: 14, flex: 1, textAlign: 'right', writingDirection: 'rtl' },
-  close: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass },
+  barText: { flex: 1, alignItems: 'flex-end' },
+  barTitle: { color: colors.text, fontSize: 14.5, fontWeight: '600', textAlign: 'right', writingDirection: 'rtl' },
+  barSub: { color: colors.muted, fontSize: 10.5, marginTop: 2, textAlign: 'right' },
+  close: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder },
   skip: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   progressRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 10 },
   track: { flex: 1, height: 5, borderRadius: 4, backgroundColor: colors.glassBorder, overflow: 'hidden' },
