@@ -103,6 +103,52 @@ class BaseeraPrayerModule : Module() {
       LockOverlay.show(ctx, "الفجر")
     }
 
+    Function("isIgnoringBattery") {
+      val pm = ctx.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+      pm.isIgnoringBatteryOptimizations(ctx.packageName)
+    }
+
+    Function("openBatterySettings") {
+      try {
+        val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}"))
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(i)
+      } catch (e: Throwable) {
+        try {
+          val i = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+          i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          ctx.startActivity(i)
+        } catch (e2: Throwable) {}
+      }
+    }
+
+    Function("openAutostartSettings") {
+      val tries = listOf(
+        "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+        "com.huawei.systemmanager" to "com.huawei.systemmanager.optimize.process.ProtectActivity",
+        "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity",
+        "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+        "com.samsung.android.lool" to "com.samsung.android.sm.ui.battery.BatteryActivity"
+      )
+      var done = false
+      for ((pkg, cls) in tries) {
+        if (done) break
+        try {
+          val i = Intent().setClassName(pkg, cls)
+          i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          ctx.startActivity(i)
+          done = true
+        } catch (e: Throwable) {}
+      }
+      if (!done) {
+        try {
+          val i = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
+          i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          ctx.startActivity(i)
+        } catch (e: Throwable) {}
+      }
+    }
+
     Function("openExactAlarmSettings") {
       if (Build.VERSION.SDK_INT >= 31) {
         val i = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}"))
