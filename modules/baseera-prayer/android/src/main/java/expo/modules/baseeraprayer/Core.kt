@@ -147,7 +147,14 @@ object Core {
     val isUri = sound.startsWith("uri:")
     val id = if (isUri) "baseera_alert_u" + (sound.hashCode().toLong() and 0xFFFFFFFFL) else "baseera_alert_$sound"
     if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(id) == null) {
-      val ch = NotificationChannel(id, "تنبيهات بصيرة ($sound)", if (sound == "none") NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_HIGH)
+      val label = when {
+        sound.startsWith("dhikr") -> "أصوات الذكر"
+        sound.startsWith("adhan") -> "الأذان"
+        sound == "success" -> "تنبيهات بصيرة"
+        sound == "none" -> "تنبيهات صامتة"
+        else -> "تنبيهات بصيرة"
+      }
+      val ch = NotificationChannel(id, label, if (sound == "none") NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_HIGH)
       val rid = ctx.resources.getIdentifier(sound, "raw", ctx.packageName)
       val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
       if (sound == "none") ch.setSound(null, null)
