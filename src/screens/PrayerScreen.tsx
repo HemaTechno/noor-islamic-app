@@ -76,6 +76,10 @@ export default function PrayerScreen() {
   const [done, setDone] = useState<Record<string, boolean>>({});
   const ayah = useMemo(dailyAyah, []);
   const [shareOpen, setShareOpen] = useState(false);
+  const likeKey = 'ayah-like-' + new Date().toDateString();
+  const [liked, setLiked] = useState(false);
+  useEffect(() => { AsyncStorage.getItem(likeKey).then((v) => setLiked(v === '1')).catch(() => {}); }, []);
+  const toggleLike = () => { const n = !liked; setLiked(n); AsyncStorage.setItem(likeKey, n ? '1' : '0').catch(() => {}); };
   const { cfg, unseen, clearUnseen } = useRemote();
   const [inbox, setInbox] = useState(false);
 
@@ -121,10 +125,10 @@ export default function PrayerScreen() {
   };
   const toggleDone = async (k: PrayerKey) => {
     const key = `${dayKey(now)}-${k}`;
-    const apply = () => {
+    const apply = async () => {
       const nd = { ...done, [key]: !done[key] };
       setDone(nd);
-      AsyncStorage.setItem('prayer-done', JSON.stringify(nd));
+      await AsyncStorage.setItem('prayer-done', JSON.stringify(nd));
       if (!done[key]) { try { previewSound('success'); } catch {} }
       reschedule();
     };
@@ -253,16 +257,31 @@ export default function PrayerScreen() {
         </Glass>
 
         <Glass strong style={{ marginBottom: 12 }}>
-          <View style={s.cardHead}>
-            <Icon name="book" size={18} color={colors.gold} />
-            <Text style={[s.cardTitle, { marginBottom: 0 }]}>آية اليوم</Text>
+          <View style={{ flexDirection: 'row-reverse', gap: 12 }}>
+            <View style={{ alignItems: 'center' }}>
+              <View style={s.thAvatar}><Icon name="moon" size={20} color={colors.gold} /></View>
+              <View style={s.thLine} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}>
+                <Text style={s.thName}>بصيرة</Text>
+                <Icon name="checkCircle" size={14} color={colors.primary} />
+                <Text style={s.thMeta}>· آية اليوم</Text>
+              </View>
+              <Text style={s.thText}>{ayah.text}</Text>
+              <Text style={s.thRef}>{ayah.ref}</Text>
+              <View style={s.thActions}>
+                <TouchableOpacity onPress={toggleLike} activeOpacity={0.7} hitSlop={10} style={s.thAct}>
+                  <Icon name="heart" size={21} color={liked ? '#F0506E' : colors.muted} />
+                  <Text style={[s.thCount, liked && { color: '#F0506E' }]}>{liked ? toAr(1) : ''}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setShareOpen(true)} activeOpacity={0.7} hitSlop={10} style={s.thAct}>
+                  <Icon name="arrowUpRight" size={21} color={colors.muted} />
+                  <Text style={s.thCount}>مشاركة</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
           </View>
-          <Text style={s.ayah}>{ayah.text}</Text>
-          <Text style={[s.muted2, { textAlign: 'center' }]}>{ayah.ref}</Text>
-          <TouchableOpacity onPress={() => setShareOpen(true)} activeOpacity={0.8} style={{ marginTop: 12, alignSelf: 'center', flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 16, borderWidth: 1, borderColor: colors.gold }}>
-            <Icon name="arrowUpRight" size={15} color={colors.gold} />
-            <Text style={{ color: colors.gold, fontSize: 13.5 }}>شارك كستوري</Text>
-          </TouchableOpacity>
         </Glass>
         <AyahShare visible={shareOpen} onClose={() => setShareOpen(false)} text={ayah.text} refText={ayah.ref} />
       </ScrollView>
@@ -306,5 +325,14 @@ const s = lazyStyles(() => StyleSheet.create({
   weekItem: { alignItems: 'center', gap: 4 },
   weekDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(128,128,128,0.28)', alignItems: 'center', justifyContent: 'center' },
   weekLbl: { color: colors.muted, fontSize: 11 },
+  thAvatar: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.gold + '88', backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center' },
+  thLine: { flex: 1, width: 2, borderRadius: 1, backgroundColor: 'rgba(128,128,128,0.25)', marginTop: 8, minHeight: 20 },
+  thName: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  thMeta: { color: colors.muted, fontSize: 13 },
+  thText: { color: colors.text, fontSize: 20, lineHeight: 38, textAlign: 'right', marginTop: 8 },
+  thRef: { color: colors.muted, fontSize: 13, textAlign: 'right', marginTop: 4 },
+  thActions: { flexDirection: 'row-reverse', alignItems: 'center', gap: 22, marginTop: 12 },
+  thAct: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
+  thCount: { color: colors.muted, fontSize: 13 },
   ayah: { color: colors.text, fontSize: 22, lineHeight: 40, textAlign: 'center', marginVertical: 10 },
 }));
