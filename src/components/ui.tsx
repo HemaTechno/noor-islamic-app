@@ -68,16 +68,24 @@ export function Card({ children, style }: { children: React.ReactNode; style?: S
 }
 
 export function Segmented({ items, value, onChange }: { items: { id: string; label: string; icon?: IconName }[]; value: string; onChange: (id: string) => void }) {
+  const compact = items.length > 3;
   return (
     <View style={[s.seg, { backgroundColor: colors.glass, borderColor: colors.glassBorder }]}>
-      {items.map((i) => (
-        <TouchableOpacity key={i.id} onPress={() => onChange(i.id)} style={[s.segItem, value === i.id && { backgroundColor: colors.primary + '55' }]}>
-          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}>
-            {i.icon && <Icon name={i.icon} size={16} color={value === i.id ? colors.text : colors.muted} />}
-            <Text style={{ color: value === i.id ? colors.text : colors.muted, fontSize: 15 }}>{i.label}</Text>
-          </View>
-        </TouchableOpacity>
-      ))}
+      {items.map((i) => {
+        const on = value === i.id;
+        return (
+          <TouchableOpacity key={i.id} onPress={() => onChange(i.id)} activeOpacity={0.8}
+            style={[s.segItem, on && { backgroundColor: colors.primary + '55' }]}>
+            <View style={s.segInner}>
+              {i.icon && !compact && <Icon name={i.icon} size={15} color={on ? colors.text : colors.muted} />}
+              <Text numberOfLines={1} allowFontScaling={false}
+                style={{ color: on ? colors.text : colors.muted, fontSize: compact ? 12.5 : 14.5, flexShrink: 1 }}>
+                {i.label}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        );
+      })}
     </View>
   );
 }
@@ -103,5 +111,6 @@ const s = StyleSheet.create({
   stepBtn: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   stepTxt: { fontSize: 20, lineHeight: 22 },
   seg: { flexDirection: 'row-reverse', borderRadius: 20, borderWidth: 1, padding: 4, marginBottom: 14 },
-  segItem: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 16 },
+  segItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingVertical: 9, paddingHorizontal: 4, borderRadius: 16, overflow: 'hidden' },
+  segInner: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4, maxWidth: '100%' },
 });
