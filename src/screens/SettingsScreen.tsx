@@ -13,6 +13,7 @@ import { THEMES, colors, lazyStyles } from '../theme';
 import { METHODS, PRAYER_NAMES } from '../prayer';
 import { SOUNDS, reschedule } from '../notifications';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as Application from 'expo-application';
 import { PREVIEW } from '../sounds';
 import { canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock } from '../native';
 
@@ -236,6 +237,9 @@ export default function SettingsScreen() {
         {tab === 'more' && (<>
         <Section icon="info">معلومات</Section>
         <Card>
+          <Text style={s.ver}>الإصدار {Application.nativeApplicationVersion || '—'} (كود {Application.nativeBuildVersion || '—'})</Text>
+        </Card>
+        <Card>
           <Text style={s.hint}>كل شيء يعمل بدون إنترنت: المواقيت تُحسب على الجهاز، والقرآن والأذكار مضمّنة. الإنترنت يُستخدم فقط لاسم المدينة إن توفّر.</Text>
           <Text style={s.hint}>نص القرآن: Tanzil.net (رسم عثماني) — خط المصحف: Amiri Quran (SIL OFL).</Text>
           <Text style={s.hint}>الأذان ١ و٢: CC0 (Aishatu98, Adam-synagda). الأذان ٣ و٤: CC BY-SA 4.0 (Andrewler, Aaqib Azeez/Atcovi) عبر Wikimedia Commons. يمكنك إضافة أي ملف أذان من جوالك (يُحفظ على جهازك فقط).</Text>
@@ -253,6 +257,7 @@ const s = lazyStyles(() => StyleSheet.create({
   wrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
   lbl: { color: colors.muted, textAlign: 'right', marginTop: 12, marginBottom: 8, fontSize: 14 },
   hint: { color: colors.muted, textAlign: 'right', fontSize: 12, marginTop: 8, lineHeight: 19 },
+  ver: { color: colors.text, textAlign: 'center', fontSize: 15, fontWeight: '600' },
   theme: { alignItems: 'center', padding: 6, borderRadius: 14, borderWidth: 2, width: 74 },
   themeDot: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   preview: { position: 'absolute', top: 16, left: 16, right: 16, height: 120 },
