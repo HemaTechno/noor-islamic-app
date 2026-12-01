@@ -16,6 +16,28 @@ import { loadSettings, onSettings } from './src/settings';
 import { WelcomeAndUpdate, useRemote } from './src/components/RemoteUI';
 import { DialogHost } from './src/components/Dialog';
 import { OnboardingGate } from './src/components/Onboarding';
+import * as Font from 'expo-font';
+
+// One refined UI font everywhere (regular / semibold), applied to every <Text> that has no font of its own.
+let uiFontReady = false;
+try {
+  const T: any = Text;
+  if (typeof T.render === 'function' && !T.__uiPatched) {
+    const orig = T.render;
+    T.__uiPatched = true;
+    T.render = function (...args: any[]) {
+      const el = orig.apply(this, args);
+      try {
+        if (!uiFontReady || !el || !el.props) return el;
+        const st: any = StyleSheet.flatten(el.props.style) || {};
+        if (st.fontFamily) return el;
+        const w = String(st.fontWeight || '400');
+        const bold = w === 'bold' || parseInt(w, 10) >= 600;
+        return React.cloneElement(el, { style: [el.props.style, { fontFamily: bold ? 'UIBold' : 'UIReg', fontWeight: 'normal' }] });
+      } catch { return el; }
+    };
+  }
+} catch {}
 
 const Tab = createBottomTabNavigator();
 const ICONS: Record<string, IconName> = { Prayer: 'mosque', Quran: 'book', Azkar: 'heart', Tools: 'compass', Reminders: 'bell', Settings: 'settings' };
@@ -51,6 +73,11 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [key, setKey] = useState(0);
   const { cfg } = useRemote();
+
+  useEffect(() => {
+    Font.loadAsync({ UIReg: require('./assets/fonts/UIReg.ttf'), UIBold: require('./assets/fonts/UIBold.ttf') })
+      .then(() => { uiFontReady = true; setKey((k) => k + 1); }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     loadSettings().then((s) => { applyThemeLive(s.theme); setReady(true); });
