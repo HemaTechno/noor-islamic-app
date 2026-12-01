@@ -120,12 +120,12 @@ export default function SettingsScreen() {
     <Screen>
       <ScrollView contentContainerStyle={s.container}>
         <Title icon="settings">الإعدادات</Title>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs} style={{ flexGrow: 0, marginBottom: 4 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[s.tabs, { paddingHorizontal: 20 }]} style={{ flexGrow: 0, marginBottom: 4, marginHorizontal: -20 }}>
           {TABS.map((t) => (
             <TouchableOpacity key={t.id} onPress={() => setTab(t.id)} activeOpacity={0.8}
-              style={[s.tab, tab === t.id && { backgroundColor: colors.primary + '55', borderColor: colors.primary }]}>
-              <Icon name={t.icon} size={16} color={tab === t.id ? colors.text : colors.muted} />
-              <Text style={{ color: tab === t.id ? colors.text : colors.muted, fontSize: 14 }} numberOfLines={1} maxFontSizeMultiplier={1.1}>{t.label}</Text>
+              style={[s.tab, tab === t.id && { backgroundColor: colors.primary + '40', borderColor: colors.primary }]}>
+              <Icon name={t.icon} size={16} color={tab === t.id ? colors.gold : colors.muted} />
+              <Text style={{ color: tab === t.id ? colors.gold : colors.muted, fontWeight: tab === t.id ? '600' : '400', fontSize: 14 }} numberOfLines={1} maxFontSizeMultiplier={1.1}>{t.label}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -133,7 +133,7 @@ export default function SettingsScreen() {
         {tab === 'look' && (<>
         <Section icon="palette">المظهر</Section>
         <Card>
-          <View style={s.wrap}>
+          <View style={[s.wrap, { justifyContent: 'center' }]}>
             {THEMES.map((t) => (
               <TouchableOpacity key={t.id} onPress={() => commit((x) => { x.theme = t.id; })} style={[s.theme, { borderColor: st.theme === t.id ? colors.text : 'transparent' }]}>
                 <View style={[s.themeDot, { backgroundColor: t.bgMid, borderColor: t.primary }]}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: t.primary }} /></View>
@@ -151,6 +151,7 @@ export default function SettingsScreen() {
           {w.photo
             ? <Image source={{ uri: w.photo }} style={[s.preview, { borderRadius: w.radius }]} />
             : <View style={[s.preview, { backgroundColor: w.bg, opacity: Math.max(0.25, w.alpha / 255), borderRadius: w.radius }]} />}
+          <View style={[s.preview, { borderRadius: w.radius, backgroundColor: 'rgba(0,0,0,0.38)' }]} pointerEvents="none" />
           <View style={[s.previewTxt]} pointerEvents="none">
             <Text style={{ color: w.accent, fontSize: 14, fontWeight: '700' }}>العشاء خلال</Text>
             <Text style={{ color: w.text, fontSize: 34, fontWeight: '300' }}>1:23:45</Text>
