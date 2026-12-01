@@ -97,7 +97,7 @@ function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<s
       const clip = DHIKR_CLIPS.find((c) => c.id === it.id);
       if (!it.on || !clip || d > 2) continue;
       for (let m = 7 * 60; m <= 22 * 60; m += Math.max(5, it.everyMin)) {
-        push(at(day, Math.floor(m / 60), m % 60), clip.text, 'ذكر قصير يشتغل بدون نت — تقدر توقفه من تبويب «ذكر صوتي».', it.loud ? clip.clip : 'none');
+        push(at(day, Math.floor(m / 60), m % 60), clip.text, '', it.loud ? clip.clip : 'none');
       }
     }
     if (d < 4 && r.salawat.on) {
