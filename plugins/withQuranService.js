@@ -18,6 +18,12 @@ module.exports = function withQuranService(config) {
         });
       }
     }
+    if (app) {
+      const an = 'expo.modules.baseeraprayer.AdhanService';
+      if (!app.service.some((s) => s.$ && s.$['android:name'] === an)) {
+        app.service.push({ $: { 'android:name': an, 'android:exported': 'false', 'android:foregroundServiceType': 'mediaPlayback' } });
+      }
+    }
     AndroidConfig.Permissions.addPermission(manifest, 'android.permission.FOREGROUND_SERVICE');
     AndroidConfig.Permissions.addPermission(manifest, 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK');
     AndroidConfig.Permissions.addPermission(manifest, 'android.permission.WAKE_LOCK');
