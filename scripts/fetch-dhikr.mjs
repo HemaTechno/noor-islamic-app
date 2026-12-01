@@ -27,6 +27,14 @@ for (const [name, url] of CLIPS) {
   }
 }
 
+// The user's own recording replaces the stock clip for صلّ على محمد (dhikr_3).
+try {
+  const b = readFileSync('scripts/salli-voice.b64.txt', 'utf8').trim();
+  writeFileSync('assets/sounds/dhikr_3.mp3', Buffer.from(b, 'base64'));
+  if (!ok.includes('dhikr_3')) ok.push('dhikr_3');
+  console.log('dhikr_3 = user voice');
+} catch (e) { console.log('no user voice', String(e && e.message || e)); }
+
 // Short two-note success chime, generated here so no binary has to be committed.
 function writeChime(path) {
   const sr = 22050;
