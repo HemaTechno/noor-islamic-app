@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon';
 import { colors, lazyStyles } from '../theme';
 import { DHIKR_CLIPS, DhikrAudioItem } from '../settings';
 import { useSettings } from '../useSettings';
-import { previewSound } from '../native';
+import { previewSound, testDhikr } from '../native';
 
 const STEPS = [15, 30, 60, 120, 180, 240];
 
@@ -40,12 +40,12 @@ export default function DhikrAudioScreen() {
             <View style={s.head}>
               <Switch
                 value={it.on}
-                onValueChange={(v) => patch(c.id, (x) => { x.on = v; })}
+                onValueChange={(v) => patch(c.id, (x) => { x.on = v; if (v) x.loud = true; })}
                 trackColor={{ true: colors.primary, false: 'rgba(128,128,128,0.35)' }}
                 thumbColor="#fff"
               />
               <Text style={s.title} numberOfLines={2} maxFontSizeMultiplier={1.15}>{c.text}</Text>
-              <TouchableOpacity onPress={() => { previewSound(c.clip); Haptics.selectionAsync(); }} style={s.play} hitSlop={8}>
+              <TouchableOpacity onPress={() => { testDhikr(c.clip, 'ذكر', c.text); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); }} style={s.play} hitSlop={8}>
                 <Icon name="volume" size={17} color={colors.gold} />
               </TouchableOpacity>
             </View>
