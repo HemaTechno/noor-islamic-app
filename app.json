@@ -57,12 +57,16 @@
       ],
       "expo-audio",
       "./plugins/withQuranService",
-      "expo-sharing"
-    ],
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#06201C"
-    }
+      "expo-sharing",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#06201C",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 400,
+          "resizeMode": "contain"
+        }
+      ]
+    ]
   }
 }
