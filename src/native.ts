@@ -6,6 +6,9 @@ type Native = {
   canScheduleExact(): boolean;
   importSound(src: string, title: string): string;
   openExactAlarmSettings(): void;
+  isIgnoringBattery(): boolean;
+  openBatterySettings(): void;
+  openAutostartSettings(): void;
   hasOverlayPermission(): boolean;
   openOverlaySettings(): void;
   hasDndAccess(): boolean;
@@ -42,3 +45,7 @@ export const quranCommand = (action: string): boolean => { try { return mod ? mo
 export const quranSeek = (seconds: number): boolean => { try { return mod ? mod.quranSeek(seconds) : false; } catch { return false; } };
 export const quranState = (): QuranState | null => { try { const r = mod ? mod.quranState() : ''; return r ? JSON.parse(r) : null; } catch { return null; } };
 export const testDhikr = (clip: string, title: string, body: string): boolean => { try { return mod ? mod.testDhikr(clip, title, body) : false; } catch { return false; } };
+
+export const isIgnoringBattery = (): boolean => { try { return mod ? mod.isIgnoringBattery() : true; } catch { return true; } };
+export const openBatterySettings = () => { try { mod?.openBatterySettings(); } catch {} };
+export const openAutostartSettings = () => { try { mod?.openAutostartSettings(); } catch {} };
