@@ -39,6 +39,7 @@ type Props = {
 export function Glass({ children, style, onPress, strong, disabled }: Props) {
   const body = (
     <View style={[s.card, { backgroundColor: strong ? colors.glassStrong : colors.card, borderColor: colors.glassBorder }, style]}>
+      <LinearGradient pointerEvents="none" colors={colors.light ? ['rgba(255,255,255,0.7)', 'rgba(255,255,255,0)'] : ['rgba(255,255,255,0.10)', 'rgba(255,255,255,0)']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={s.sheen} />
       {children}
     </View>
   );
@@ -51,10 +52,11 @@ export function Glass({ children, style, onPress, strong, disabled }: Props) {
 }
 
 const s = StyleSheet.create({
+  sheen: { position: 'absolute', left: 0, right: 0, top: 0, height: 64 },
   orb: { position: 'absolute', width: 260, height: 260, borderRadius: 200, opacity: 0.9 },
   card: {
     backgroundColor: colors.card,
-    borderRadius: 22,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: colors.glassBorder,
     padding: 16,
