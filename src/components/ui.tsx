@@ -24,8 +24,8 @@ export function Section({ children, icon }: { children: React.ReactNode; icon?: 
 export function Chip({ label, on, onPress, style }: { label: string; on?: boolean; onPress?: () => void; style?: StyleProp<ViewStyle> }) {
   return (
     <TouchableOpacity activeOpacity={0.7} onPress={onPress}
-      style={[s.chip, { borderColor: on ? colors.primary : colors.glassBorder, backgroundColor: on ? colors.primary + '55' : 'transparent' }, style]}>
-      <Text style={{ color: colors.text, fontSize: 14 }}>{label}</Text>
+      style={[s.chip, { borderColor: on ? colors.primary : colors.glassBorder, backgroundColor: on ? colors.primary + '40' : colors.glass }, style]}>
+      <Text style={{ color: on ? colors.gold : colors.text, fontSize: 14, fontWeight: on ? '600' : '400' }}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -39,7 +39,7 @@ export function Swatch({ color, on, onPress }: { color: string; on?: boolean; on
 export function ToggleRow({ label, sub, value, onChange, icon }: { label: string; sub?: string; value: boolean; onChange: (v: boolean) => void; icon?: IconName }) {
   return (
     <View style={s.row}>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: 'rgba(128,128,128,0.35)' }} thumbColor="#fff" />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: 'rgba(128,128,128,0.3)' }} thumbColor={value ? '#fff' : '#cfd6d3'} />
       {icon && <View style={{ marginLeft: 10 }}><Icon name={icon} size={20} color={colors.gold} /></View>}
       <View style={{ flex: 1, alignItems: 'flex-end', paddingLeft: 12 }}>
         <Text style={[s.label, { color: colors.text }]}>{label}</Text>
@@ -75,11 +75,11 @@ export function Segmented({ items, value, onChange }: { items: { id: string; lab
         const on = value === i.id;
         return (
           <TouchableOpacity key={i.id} onPress={() => onChange(i.id)} activeOpacity={0.8}
-            style={[s.segItem, on && { backgroundColor: colors.primary + '55' }]}>
+            style={[s.segItem, on && { backgroundColor: colors.primary + '40', borderWidth: 1, borderColor: colors.primary + '88' }]}>
             <View style={s.segInner}>
               {i.icon && !compact && <Icon name={i.icon} size={15} color={on ? colors.text : colors.muted} />}
               <Text numberOfLines={1} allowFontScaling={false}
-                style={{ color: on ? colors.text : colors.muted, fontSize: compact ? 12.5 : 14.5, flexShrink: 1 }}>
+                style={{ color: on ? colors.gold : colors.muted, fontWeight: on ? '600' : '400', fontSize: compact ? 12.5 : 14.5, flexShrink: 1 }}>
                 {i.label}
               </Text>
             </View>
@@ -103,7 +103,7 @@ const s = StyleSheet.create({
   secRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 14, marginBottom: 8, marginRight: 4 },
   title: { fontSize: 30, fontWeight: '700', textAlign: 'right', marginBottom: 14 },
   section: { fontSize: 14, textAlign: 'right', marginTop: 10, marginBottom: 8, marginRight: 4 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
+  chip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
   swatch: { width: 34, height: 34, borderRadius: 17 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 },
   label: { fontSize: 17 },
