@@ -209,8 +209,10 @@ object Core {
     }
     val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, STATUS_CHANNEL) else Notification.Builder(ctx)
     b.setSmallIcon(R.drawable.baseera_ic_moon)
-      .setContentTitle("${next.n} خلال")
+      .setContentTitle("${next.n} بعد")
       .setContentText("الساعة ${hm(next.t)}")
+      .setStyle(Notification.DecoratedCustomViewStyle())
+      .setCustomContentView(statusViews(ctx, next))
       .setContentIntent(launchIntent(ctx))
       .setOngoing(true)
       .setOnlyAlertOnce(true)
@@ -220,6 +222,17 @@ object Core {
       .setVisibility(Notification.VISIBILITY_PUBLIC)
     if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true)
     nm.notify(STATUS_ID, b.build())
+  }
+
+  /** Notification body with a live countdown (counts down by itself, no refresh needed). */
+  private fun statusViews(ctx: Context, next: Entry): RemoteViews {
+    val rv = RemoteViews(ctx.packageName, R.layout.baseera_status)
+    rv.setTextViewText(R.id.st_title, "${next.n} بعد")
+    rv.setTextViewText(R.id.st_sub, "الساعة ${hm(next.t)}")
+    val base = SystemClock.elapsedRealtime() + (next.t - System.currentTimeMillis())
+    rv.setChronometer(R.id.st_timer, base, null, true)
+    if (Build.VERSION.SDK_INT >= 24) rv.setChronometerCountDown(R.id.st_timer, true)
+    return rv
   }
 
   private fun selfPi(ctx: Context, action: String, code: Int): PendingIntent {
