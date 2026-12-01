@@ -12,6 +12,7 @@ import { colors, lazyStyles } from '../theme';
 import { BannerBoard, InboxModal, useRemote } from '../components/RemoteUI';
 import { Icon, IconName, hasIcon } from '../components/Icon';
 
+import { AyahShare } from '../components/AyahShare';
 const QURAN: { n: number; name: string; ayahs: string[] }[] = require('../data/quran.json');
 const ICONS: Record<PrayerKey, IconName> = { fajr: 'sunrise', sunrise: 'sun', dhuhr: 'sun', asr: 'cloudSun', maghrib: 'sunset', isha: 'moon' };
 const toAr = (n: number) => n.toLocaleString('ar-EG');
@@ -74,6 +75,7 @@ export default function PrayerScreen() {
   const [now, setNow] = useState(new Date());
   const [done, setDone] = useState<Record<string, boolean>>({});
   const ayah = useMemo(dailyAyah, []);
+  const [shareOpen, setShareOpen] = useState(false);
   const { cfg, unseen, clearUnseen } = useRemote();
   const [inbox, setInbox] = useState(false);
 
@@ -257,7 +259,12 @@ export default function PrayerScreen() {
           </View>
           <Text style={s.ayah}>{ayah.text}</Text>
           <Text style={[s.muted2, { textAlign: 'center' }]}>{ayah.ref}</Text>
+          <TouchableOpacity onPress={() => setShareOpen(true)} activeOpacity={0.8} style={{ marginTop: 12, alignSelf: 'center', flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 16, borderWidth: 1, borderColor: colors.gold }}>
+            <Icon name="arrowUpRight" size={15} color={colors.gold} />
+            <Text style={{ color: colors.gold, fontSize: 13.5 }}>شارك كستوري</Text>
+          </TouchableOpacity>
         </Glass>
+        <AyahShare visible={shareOpen} onClose={() => setShareOpen(false)} text={ayah.text} refText={ayah.ref} />
       </ScrollView>
       <InboxModal visible={inbox} onClose={() => setInbox(false)} items={cfg.announcements || []} />
     </Screen>
