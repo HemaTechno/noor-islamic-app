@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon';
 import { colors, lazyStyles } from '../theme';
 import { showDialog } from '../components/Dialog';
 import {
-  RECITERS, surahUrl, downloadAll, fileFor, isDownloaded, downloadedList, downloadSurah, deleteSurah, getReciter, setReciter,
+  RECITERS, surahUrl, downloadAll, cancelDownload, cancelAllDownloads, fileFor, isDownloaded, downloadedList, downloadSurah, deleteSurah, getReciter, setReciter,
 } from '../quranAudio';
 import { QURAN_NEXT, QURAN_PREV, QURAN_STOP, QURAN_TOGGLE, QuranState, quranCommand, quranPlay, quranSeek, quranState } from '../native';
 
@@ -117,7 +117,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
     }
   };
   const askBulk = () => {
-    if (bulk) { stopBulk.current = true; return; }
+    if (bulk) { stopBulk.current = true; cancelAllDownloads(); return; }
     const left = 114 - downloaded.length;
     if (left <= 0) { showDialog({ title: 'المصحف كله محمّل', body: 'كل السور محفوظة على الجهاز لهذا الشيخ.', icon: 'check' }); return; }
     showDialog({
@@ -152,7 +152,8 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
     try {
       await downloadSurah(reciter, n, (p) => setBusy((b) => ({ ...b, [n]: Math.max(0.01, p) })));
       setDownloaded(await downloadedList(reciter));
-    } catch {
+    } catch (e: any) {
+      if (String(e?.message).includes('cancelled')) return;
       showDialog({ title: 'تعذّر التحميل', body: 'اتأكد إنك أون لاين وجرّب تاني.', icon: 'info' });
     } finally {
       setBusy((b) => { const c = { ...b }; delete c[n]; return c; });
@@ -207,7 +208,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
         </Modal>
         <TouchableOpacity onPress={askBulk} activeOpacity={0.8} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.gold, borderRadius: 14, paddingVertical: 9, marginBottom: 10, marginTop: 4 }}>
           <Icon name="download" size={16} color={colors.gold} />
-          <Text style={{ color: colors.gold, fontSize: 14 }}>{bulk ? `جاري التحميل ${toAr(bulk.done)}/${toAr(bulk.total)} · اضغط للإيقاف` : 'تحميل المصحف كامل'}</Text>
+          <Text style={{ color: colors.gold, fontSize: 14 }}>{bulk ? `إيقاف التحميل · ${toAr(bulk.done)}/${toAr(bulk.total)}` : 'تحميل المصحف كامل'}</Text>
         </TouchableOpacity>
 
         <FlatList
@@ -229,8 +230,13 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
                 </TouchableOpacity>
                 {p !== undefined ? (
                   <View style={s.dlBox}>
-                    <Text style={s.dlPct} maxFontSizeMultiplier={1.1}>{Math.round(p * 100)}%</Text>
-                    <View style={s.dlTrack}><View style={[s.dlFill, { width: `${Math.round(p * 100)}%` }]} /></View>
+                    <TouchableOpacity onPress={() => cancelDownload(item.n)} hitSlop={10} style={s.dlStop}>
+                      <Icon name="close" size={13} color={colors.text} />
+                    </TouchableOpacity>
+                    <View style={{ alignItems: 'center' }}>
+                      <Text style={s.dlPct} maxFontSizeMultiplier={1.1}>{Math.round(p * 100)}%</Text>
+                      <View style={s.dlTrack}><View style={[s.dlFill, { width: `${Math.round(p * 100)}%` }]} /></View>
+                    </View>
                   </View>
                 ) : dl ? (
                   <View style={s.doneIcon}><Icon name="check" size={15} color={colors.primary} /></View>
@@ -278,7 +284,8 @@ const s = lazyStyles(() => StyleSheet.create({
   sub: { color: colors.muted, fontSize: 11.5, textAlign: 'right', marginTop: 2 },
   dlBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder },
   doneIcon: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  dlBox: { width: 62, alignItems: 'center', gap: 4 },
+  dlBox: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dlStop: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder },
   dlPct: { color: colors.gold, fontSize: 11.5, fontVariant: ['tabular-nums'] },
   dlTrack: { width: 54, height: 4, borderRadius: 3, backgroundColor: colors.glassBorder, overflow: 'hidden' },
   dlFill: { height: 4, backgroundColor: colors.gold },
