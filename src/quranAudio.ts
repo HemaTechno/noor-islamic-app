@@ -2,7 +2,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** Full-surah recitations from the open Al Quran Cloud CDN (cdn.islamic.network). */
-export type Reciter = { id: string; name: string; short: string };
+export type Reciter = { id: string; name: string; short: string; base?: string };
+const MQ = 'https://cdn.mp3quran.net/audio/';
 
 export const RECITERS: Reciter[] = [
   { id: 'ar.alafasy', name: 'مشاري راشد العفاسي', short: 'العفاسي' },
@@ -10,13 +11,29 @@ export const RECITERS: Reciter[] = [
   { id: 'ar.abdulbasitmujawwad', name: 'عبد الباسط عبد الصمد (مجوّد)', short: 'عبد الباسط مجوّد' },
   { id: 'ar.ahmedalajmi', name: 'أحمد بن علي العجمي', short: 'العجمي' },
   { id: 'ar.abdullahbasfar', name: 'عبد الله بصفر', short: 'بصفر' },
+  { id: 'mq.sudais', name: 'عبد الرحمن السديس', short: 'السديس', base: MQ + 'abdulrahman-sudais/r1/' },
+  { id: 'mq.shuraim', name: 'سعود الشريم', short: 'الشريم', base: MQ + 'saud-shuraim/r1/' },
+  { id: 'mq.maher', name: 'ماهر المعيقلي', short: 'ماهر المعيقلي', base: MQ + 'maher-muaiqly/r1/' },
+  { id: 'mq.husary', name: 'محمود خليل الحصري', short: 'الحصري', base: MQ + 'mahmoud-husary/r1/' },
+  { id: 'mq.minshawi', name: 'محمد صديق المنشاوي', short: 'المنشاوي', base: MQ + 'muhammad-minshawi/r1/' },
+  { id: 'mq.hudhaify', name: 'علي الحذيفي', short: 'الحذيفي', base: MQ + 'ali-hudhaifi/r1/' },
+  { id: 'mq.dosari', name: 'ياسر الدوسري', short: 'الدوسري', base: MQ + 'yasser-dosari/r1/' },
+  { id: 'mq.qatami', name: 'ناصر القطامي', short: 'القطامي', base: MQ + 'nasser-qatami/r1/' },
+  { id: 'mq.rifai', name: 'هاني الرفاعي', short: 'الرفاعي', base: MQ + 'hani-rifai/r1/' },
+  { id: 'mq.abkar', name: 'إدريس أبكر', short: 'إدريس أبكر', base: MQ + 'idrees-abkar/r1/' },
+  { id: 'mq.shatri', name: 'أبو بكر الشاطري', short: 'الشاطري', base: MQ + 'abubakr-shatri/r1/' },
+  { id: 'mq.ayyub', name: 'محمد أيوب', short: 'محمد أيوب', base: MQ + 'muhammad-ayyub/r1/' },
+  { id: 'mq.jibreel', name: 'محمد جبريل', short: 'محمد جبريل', base: MQ + 'muhammad-jibreel/r1/' },
 ];
 
 const BITRATE = 128;
 const DIR = (FileSystem.documentDirectory || '') + 'quran-audio/';
 
-export const surahUrl = (reciter: string, n: number) =>
-  `https://cdn.islamic.network/quran/audio-surah/${BITRATE}/${reciter}/${n}.mp3`;
+export const surahUrl = (reciter: string, n: number) => {
+  const r = RECITERS.find((x) => x.id === reciter);
+  if (r && r.base) return `${r.base}${String(n).padStart(3, '0')}.mp3`;
+  return `https://cdn.islamic.network/quran/audio-surah/${BITRATE}/${reciter}/${n}.mp3`;
+};
 
 export const fileFor = (reciter: string, n: number) => `${DIR}${reciter}-${n}.mp3`;
 
@@ -79,3 +96,22 @@ export async function getReciter() {
 }
 
 export const setReciter = (id: string) => AsyncStorage.setItem('quran-audio-reciter', id);
+
+/** Downloads every missing surah for a reciter, one after another. Returns how many were saved. */
+export async function downloadAll(
+  reciter: string,
+  onProgress: (done: number, total: number) => void,
+  cancelled: () => boolean,
+): Promise<number> {
+  const have = new Set(await downloadedList(reciter));
+  const todo: number[] = [];
+  for (let n = 1; n <= 114; n++) if (!have.has(n)) todo.push(n);
+  let done = 0;
+  onProgress(0, todo.length);
+  for (const n of todo) {
+    if (cancelled()) break;
+    try { await downloadSurah(reciter, n); done++; } catch { await deleteSurah(reciter, n); }
+    onProgress(done, todo.length);
+  }
+  return done;
+}
