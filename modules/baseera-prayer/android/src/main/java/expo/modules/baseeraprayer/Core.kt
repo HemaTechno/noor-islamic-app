@@ -175,6 +175,9 @@ object Core {
   }
 
   fun postEvent(ctx: Context, e: Event) {
+    if (e.title.startsWith("حان الآن موعد صلاة") && (e.sound.startsWith("adhan_") || e.sound.startsWith("uri:"))) {
+      try { AdhanService.start(ctx, e.title, e.body, e.sound); return } catch (t: Throwable) {}
+    }
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val ch = alertChannel(ctx, e.sound)
     val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, ch) else Notification.Builder(ctx)
