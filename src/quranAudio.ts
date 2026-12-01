@@ -1,4 +1,5 @@
 import * as FileSystem from 'expo-file-system/legacy';
+import { downloadNotify, downloadClear, downloadCancelled, downloadResetCancel } from './native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** Full-surah recitations from the open Al Quran Cloud CDN (cdn.islamic.network). */
@@ -69,6 +70,17 @@ export async function downloadedList(reciter: string): Promise<number[]> {
   return out;
 }
 
+const active = new Map<number, FileSystem.DownloadResumable>();
+const cancelled = new Set<number>();
+/** Stops one running surah download and removes its partial file. */
+export function cancelDownload(n: number) {
+  const j = active.get(n);
+  if (!j) return;
+  cancelled.add(n);
+  j.pauseAsync().catch(() => {});
+}
+export function cancelAllDownloads() { Array.from(active.keys()).forEach(cancelDownload); }
+
 export async function downloadSurah(reciter: string, n: number, onProgress?: (p: number) => void) {
   await ensureDir();
   const target = fileFor(reciter, n);
@@ -77,11 +89,21 @@ export async function downloadSurah(reciter: string, n: number, onProgress?: (p:
     if (ex.exists) await FileSystem.deleteAsync(target, { idempotent: true });
   } catch {}
   const job = FileSystem.createDownloadResumable(surahUrl(reciter, n), target, {}, (p) => {
+    if (downloadCancelled()) { cancelDownload(n); return; }
     if (p.totalBytesExpectedToWrite > 0) onProgress?.(p.totalBytesWritten / p.totalBytesExpectedToWrite);
   });
-  const res = await job.downloadAsync();
-  if (!res || !res.uri) throw new Error('download failed');
-  return res.uri;
+  active.set(n, job);
+  try {
+    const res = await job.downloadAsync();
+    if (!res || !res.uri || cancelled.has(n)) throw new Error('cancelled');
+    return res.uri;
+  } catch (e) {
+    await FileSystem.deleteAsync(target, { idempotent: true }).catch(() => {});
+    throw e;
+  } finally {
+    active.delete(n);
+    cancelled.delete(n);
+  }
 }
 
 export async function deleteSurah(reciter: string, n: number) {
@@ -107,11 +129,15 @@ export async function downloadAll(
   const todo: number[] = [];
   for (let n = 1; n <= 114; n++) if (!have.has(n)) todo.push(n);
   let done = 0;
+  downloadResetCancel();
   onProgress(0, todo.length);
+  downloadNotify(`0 / ${todo.length}`, 0, todo.length);
   for (const n of todo) {
-    if (cancelled()) break;
+    if (cancelled() || downloadCancelled()) break;
     try { await downloadSurah(reciter, n); done++; } catch { await deleteSurah(reciter, n); }
     onProgress(done, todo.length);
+    if (!(cancelled() || downloadCancelled())) downloadNotify(`${done} / ${todo.length}`, done, todo.length);
   }
+  downloadClear();
   return done;
 }
