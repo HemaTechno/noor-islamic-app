@@ -127,7 +127,7 @@ class QuranMediaService : Service() {
     return START_NOT_STICKY
   }
 
-  private fun open(i: Int, autoPlay: Boolean) {
+  private fun open(i: Int, autoPlay: Boolean, seekMs: Int = 0) {
     if (QuranMedia.tracks.isEmpty()) return
     val idx = ((i % QuranMedia.tracks.size) + QuranMedia.tracks.size) % QuranMedia.tracks.size
     QuranMedia.index = idx
@@ -145,6 +145,7 @@ class QuranMediaService : Service() {
     mp.setOnPreparedListener {
       QuranMedia.prepared = true
       QuranMedia.durationMs = it.duration
+      if (seekMs > 0) { try { it.seekTo(seekMs) } catch (e: Throwable) {} }
       if (autoPlay) start()
       publish()
     }
@@ -177,6 +178,7 @@ class QuranMediaService : Service() {
           .setUsage(AudioAttributes.USAGE_MEDIA)
           .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
           .build()
+        focusRequest?.let { am.requestAudioFocus(it); return true }
         val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
           .setAudioAttributes(attrs)
           .setOnAudioFocusChangeListener { change ->
@@ -193,8 +195,16 @@ class QuranMediaService : Service() {
   }
 
   private fun start() {
-    if (!requestFocus()) return
-    try { QuranMedia.player?.start() } catch (e: Throwable) {}
+    try { requestFocus() } catch (e: Throwable) {}
+    val mp = QuranMedia.player
+    var ok = true
+    try { mp?.start() } catch (e: Throwable) { ok = false }
+    if (!ok || mp == null) {
+      // the player got into a bad state (long pause, route change): rebuild it at the same spot
+      val pos = try { if (QuranMedia.prepared) mp?.currentPosition ?: 0 else 0 } catch (e: Throwable) { 0 }
+      open(QuranMedia.index, true, pos)
+      return
+    }
     QuranMedia.playing = true
     pushState()
     publish()
@@ -202,7 +212,7 @@ class QuranMediaService : Service() {
 
   private fun resume() {
     if (QuranMedia.player == null) { if (QuranMedia.tracks.isNotEmpty()) open(QuranMedia.index, true); return }
-    if (!QuranMedia.prepared) return
+    if (!QuranMedia.prepared) { open(QuranMedia.index, true); return }
     start()
   }
 
@@ -236,7 +246,7 @@ class QuranMediaService : Service() {
       PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_STOP
     val st = PlaybackState.Builder()
       .setActions(actions)
-      .setState(if (QuranMedia.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, if (QuranMedia.prepared) QuranMedia.player!!.currentPosition.toLong() else 0L, if (QuranMedia.playing) 1f else 0f)
+      .setState(if (QuranMedia.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, if (QuranMedia.prepared) (QuranMedia.player?.currentPosition ?: 0).toLong() else 0L, if (QuranMedia.playing) 1f else 0f)
       .build()
     s.setPlaybackState(st)
     val t = QuranMedia.tracks.getOrNull(QuranMedia.index) ?: return
