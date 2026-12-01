@@ -11,6 +11,7 @@ import { loadSettings, onSettings, PRAYER_KEYS, PrayerKey, Settings, updateSetti
 import { colors, lazyStyles } from '../theme';
 import { BannerBoard, InboxModal, useRemote } from '../components/RemoteUI';
 import { Icon, IconName, hasIcon } from '../components/Icon';
+import { Flame } from '../components/Flame';
 
 import { AyahShare } from '../components/AyahShare';
 const QURAN: { n: number; name: string; ayahs: string[] }[] = require('../data/quran.json');
@@ -213,14 +214,14 @@ export default function PrayerScreen() {
 
         <Glass strong style={{ marginBottom: 12 }}>
           <View style={s.cardHead}>
-            <Icon name="flame" size={18} color={colors.gold} />
+            <Flame size={22} lit={streakInfo.cur > 0} />
             <Text style={[s.cardTitle, { marginBottom: 0 }]}>سلسلة الصلوات</Text>
           </View>
           <View style={s.streakRow}>
             <View style={s.streakBox}>
               <View style={s.streakTop}>
-                <Icon name="flame" size={22} color={streakInfo.cur > 0 ? colors.gold : colors.muted} />
-                <Text style={[s.streakNum, { color: streakInfo.cur > 0 ? colors.gold : colors.muted }]}>{toAr(streakInfo.cur)}</Text>
+                <Flame size={34} lit={streakInfo.cur > 0} />
+                <Text style={[s.streakNum, { color: streakInfo.cur > 0 ? '#FFB02E' : colors.muted }]}>{toAr(streakInfo.cur)}</Text>
               </View>
               <Text style={s.streakLbl}>يوم متتالي</Text>
             </View>
