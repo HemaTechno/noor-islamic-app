@@ -267,14 +267,18 @@ class QuranMediaService : Service() {
       .setContentText(t?.artist ?: "بصيرة")
       .setContentIntent(Core.launchIntent(this))
       .setVisibility(Notification.VISIBILITY_PUBLIC)
+      .setCategory(Notification.CATEGORY_TRANSPORT)
+      .setColor(0xFF4FE3BF.toInt())
+      .setOnlyAlertOnce(true)
       .setOngoing(QuranMedia.playing)
       .setShowWhen(false)
     val art = icon()
     if (art != null) b.setLargeIcon(art)
-    b.addAction(Notification.Action.Builder(0, "السابق", act(ACTION_PREV)).build())
-    b.addAction(Notification.Action.Builder(0, if (QuranMedia.playing) "إيقاف مؤقت" else "تشغيل", act(ACTION_TOGGLE)).build())
-    b.addAction(Notification.Action.Builder(0, "التالي", act(ACTION_NEXT)).build())
-    b.addAction(Notification.Action.Builder(0, "إغلاق", act(ACTION_STOP)).build())
+    val ic = { id: Int -> android.graphics.drawable.Icon.createWithResource(this, id) }
+    b.addAction(Notification.Action.Builder(ic(android.R.drawable.ic_media_previous), "السابق", act(ACTION_PREV)).build())
+    b.addAction(Notification.Action.Builder(ic(if (QuranMedia.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play), if (QuranMedia.playing) "إيقاف مؤقت" else "تشغيل", act(ACTION_TOGGLE)).build())
+    b.addAction(Notification.Action.Builder(ic(android.R.drawable.ic_media_next), "التالي", act(ACTION_NEXT)).build())
+    b.addAction(Notification.Action.Builder(ic(android.R.drawable.ic_menu_close_clear_cancel), "إغلاق", act(ACTION_STOP)).build())
     val style = Notification.MediaStyle()
     QuranMedia.session?.let { style.setMediaSession(it.sessionToken) }
     style.setShowActionsInCompactView(0, 1, 2)
@@ -293,7 +297,7 @@ class QuranMediaService : Service() {
     try { pushState() } catch (e: Throwable) {}
     try {
       val n = build()
-      if (QuranMedia.player != null) startForegroundCompat(n) else nm?.notify(NOTIF_ID, n)
+      if (QuranMedia.player != null) { startForegroundCompat(n); try { nm?.notify(NOTIF_ID, n) } catch (e: Throwable) {} } else nm?.notify(NOTIF_ID, n)
     } catch (e: Throwable) {}
   }
 }
