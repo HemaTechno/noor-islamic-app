@@ -97,10 +97,22 @@ export default function SettingsScreen() {
     x.customSounds = (x.customSounds || []).filter((c) => c.id !== id);
     PRAYER_KEYS.forEach((k) => { if (x.sound[k] === id) x.sound[k] = 'adhan_1'; });
   });
+  const playing = !!prev;
+  const togglePreview = (id: string) => {
+    if (playing) { setPrev(null); try { player.pause(); } catch {} return; }
+    if (srcFor(id)) { setPrev(null); setTimeout(() => setPrev(id), 60); }
+  };
   const SoundChips = ({ keys, current }: { keys: PrayerKey[]; current: string }) => (
+    <View>
+    <TouchableOpacity onPress={() => togglePreview(current)} activeOpacity={0.8}
+      style={{ alignSelf: 'flex-end', flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: playing ? colors.gold : colors.primary, marginBottom: 8 }}>
+      <Icon name={playing ? 'close' : 'volume'} size={15} color={playing ? colors.gold : colors.text} />
+      <Text style={{ color: colors.text, fontSize: 13.5 }}>{playing ? 'إيقاف الصوت' : 'تشغيل الصوت المختار'}</Text>
+    </TouchableOpacity>
     <View style={s.wrap}>
       {SOUNDS.map((o) => <Chip key={o.id} label={o.label} on={current === o.id} onPress={() => pickSound(keys, o.id)} />)}
       {customList.map((o) => <Chip key={o.id} label={o.label} on={current === o.id} onPress={() => pickSound(keys, o.id)} />)}
+    </View>
     </View>
   );
 
