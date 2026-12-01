@@ -86,7 +86,7 @@ export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
           <Glass strong style={[s.dlg, { backgroundColor: colors.bgMid }]}>
             <View style={{ alignItems: 'center' }}><Icon name="download" size={46} color={colors.gold} /></View>
             <Text style={s.dTitle}>تحديث جديد متوفر</Text>
-            <Text style={s.dBody}>{u?.versionName ? `الإصدار ${u.versionName}\n` : ''}{u?.notes || 'تحسينات وميزات جديدة.'}</Text>
+            <Text style={s.dBody}>{u?.versionName ? `الإصدار الجديد ${u.versionName}\n` : ''}{`النسخة اللي عندك: ${installedVersionCode()}\n`}{u?.notes || 'تحسينات وميزات جديدة.'}</Text>
             {prog !== null ? (
               <View style={{ marginTop: 14 }}>
                 <View style={s.bar}><View style={[s.barFill, { width: `${Math.round(prog * 100)}%` }]} /></View>
