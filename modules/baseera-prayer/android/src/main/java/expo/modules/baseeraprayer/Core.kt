@@ -145,7 +145,11 @@ object Core {
   fun alertChannel(ctx: Context, sound: String): String {
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val isUri = sound.startsWith("uri:")
-    val id = if (isUri) "baseera_alert_u" + (sound.hashCode().toLong() and 0xFFFFFFFFL) else "baseera_alert_$sound"
+    val id = if (isUri) "baseera_alert2_u" + (sound.hashCode().toLong() and 0xFFFFFFFFL) else "baseera_alert2_$sound"
+    if (Build.VERSION.SDK_INT >= 26) {
+      // old channels stored a numeric resource id that moved between builds, so sounds got swapped
+      try { nm.notificationChannels.filter { it.id.startsWith("baseera_alert_") }.forEach { nm.deleteNotificationChannel(it.id) } } catch (e: Throwable) {}
+    }
     if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(id) == null) {
       val label = when {
         sound.startsWith("dhikr") -> "أصوات الذكر"
@@ -161,7 +165,7 @@ object Core {
       else if (isUri) {
         ch.setSound(Uri.parse(sound.substring(4)), attrs)
       } else if (rid != 0 && sound != "default") {
-        ch.setSound(Uri.parse("android.resource://${ctx.packageName}/$rid"), attrs)
+        ch.setSound(Uri.parse("android.resource://${ctx.packageName}/raw/$sound"), attrs)
       }
       if (sound != "none") {
         try { ch.setBypassDnd(true) } catch (e: Throwable) {}
@@ -193,7 +197,7 @@ object Core {
       b.setPriority(Notification.PRIORITY_MAX)
       val rid = ctx.resources.getIdentifier(e.sound, "raw", ctx.packageName)
       if (e.sound.startsWith("uri:")) b.setSound(Uri.parse(e.sound.substring(4)))
-      else if (rid != 0 && e.sound != "default" && e.sound != "none") b.setSound(Uri.parse("android.resource://${ctx.packageName}/$rid"))
+      else if (rid != 0 && e.sound != "default" && e.sound != "none") b.setSound(Uri.parse("android.resource://${ctx.packageName}/raw/${e.sound}"))
     }
     nm.notify(ALERT_BASE_ID + (("${e.t}${e.title}").hashCode() and 0xFFFFF), b.build())
   }
