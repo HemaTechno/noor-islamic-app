@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, FlatList, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, FlatList, ScrollView, Modal, TouchableOpacity, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Screen, Glass } from '../components/Glass';
@@ -77,6 +77,7 @@ function PlayerBar({ st, title, saved, onClose, onToggle, onPrev, onNext, onSeek
 
 export default function QuranAudioScreen({ initialSurah }: { initialSurah?: number }) {
   const [reciter, setRec] = useState(RECITERS[0].id);
+  const [pick, setPick] = useState(false);
   const [ready, setReady] = useState(false);
   const [downloaded, setDownloaded] = useState<number[]>([]);
   const [busy, setBusy] = useState<Record<number, number>>({});
@@ -179,16 +180,31 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
     <Screen>
       <View style={s.container}>
         <Text style={s.hint}>نزّل السورة مرة واحدة، وتشتغل بعد كده من غير نت.</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={[s.chips, { flexWrap: 'nowrap', paddingVertical: 2 }]}>
-          {RECITERS.map((r) => {
-            const on = r.id === reciter;
-            return (
-              <TouchableOpacity key={r.id} onPress={() => { setRec(r.id); setReciter(r.id); }} activeOpacity={0.75} style={[s.chip, on && s.chipOn]}>
-                <Text style={[s.chipTxt, on && s.chipTxtOn]} numberOfLines={1} allowFontScaling={false}>{r.short}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        <TouchableOpacity onPress={() => setPick(true)} activeOpacity={0.8} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8 }}>
+          <View style={{ flex: 1, alignItems: 'flex-end' }}>
+            <Text style={{ color: colors.muted, fontSize: 11.5 }}>القارئ</Text>
+            <Text style={{ color: colors.gold, fontSize: 15.5, fontWeight: '600', marginTop: 2 }} numberOfLines={1}>{recName}</Text>
+          </View>
+          <Text style={{ color: colors.gold, fontSize: 18, marginRight: 4 }}>{'\u2039'}</Text>
+        </TouchableOpacity>
+        <Modal visible={pick} transparent animationType="fade" onRequestClose={() => setPick(false)}>
+          <TouchableOpacity activeOpacity={1} onPress={() => setPick(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }}>
+            <View style={{ backgroundColor: '#10171a', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderColor: colors.glassBorder, maxHeight: '75%', paddingTop: 14, paddingBottom: 24 }}>
+              <Text style={{ color: colors.text, fontSize: 17, fontWeight: '700', textAlign: 'center', marginBottom: 10 }}>اختر القارئ</Text>
+              <ScrollView>
+                {RECITERS.map((r) => {
+                  const on = r.id === reciter;
+                  return (
+                    <TouchableOpacity key={r.id} activeOpacity={0.75} onPress={() => { setRec(r.id); setReciter(r.id); setPick(false); }} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14, backgroundColor: on ? colors.gold + '18' : 'transparent' }}>
+                      <Text style={{ color: on ? colors.gold : colors.text, fontSize: 15.5, flex: 1, textAlign: 'right' }}>{r.name}</Text>
+                      {on ? <Icon name="check" size={18} color={colors.gold} /> : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          </TouchableOpacity>
+        </Modal>
         <TouchableOpacity onPress={askBulk} activeOpacity={0.8} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.gold, borderRadius: 14, paddingVertical: 9, marginBottom: 10, marginTop: 4 }}>
           <Icon name="download" size={16} color={colors.gold} />
           <Text style={{ color: colors.gold, fontSize: 14 }}>{bulk ? `جاري التحميل ${toAr(bulk.done)}/${toAr(bulk.total)} · اضغط للإيقاف` : 'تحميل المصحف كامل'}</Text>
