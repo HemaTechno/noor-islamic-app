@@ -14,6 +14,10 @@ type Native = {
   previewSound(name: string): boolean;
   stopPreview(): void;
   testDhikr(clip: string, title: string, body: string): boolean;
+  quranPlay(payload: string, index: number): boolean;
+  quranCommand(action: string): boolean;
+  quranSeek(seconds: number): boolean;
+  quranState(): string;
 };
 const mod: Native | null = Platform.OS === 'android' ? requireOptionalNativeModule<Native>('BaseeraPrayer') : null;
 
@@ -28,4 +32,13 @@ export const openDndSettings = () => { try { mod?.openDndSettings(); } catch {} 
 export const testLock = () => { try { mod?.testLock(); } catch {} };
 export const previewSound = (name: string): boolean => { try { return mod ? mod.previewSound(name) : false; } catch { return false; } };
 export const stopPreview = () => { try { mod?.stopPreview(); } catch {} };
+export const QURAN_TOGGLE = 'expo.modules.baseeraprayer.QURAN_TOGGLE';
+export const QURAN_NEXT = 'expo.modules.baseeraprayer.QURAN_NEXT';
+export const QURAN_PREV = 'expo.modules.baseeraprayer.QURAN_PREV';
+export const QURAN_STOP = 'expo.modules.baseeraprayer.QURAN_STOP';
+export type QuranState = { playing: boolean; index: number; position: number; duration: number; ready: boolean; count: number };
+export const quranPlay = (payload: string, index: number): boolean => { try { return mod ? mod.quranPlay(payload, index) : false; } catch { return false; } };
+export const quranCommand = (action: string): boolean => { try { return mod ? mod.quranCommand(action) : false; } catch { return false; } };
+export const quranSeek = (seconds: number): boolean => { try { return mod ? mod.quranSeek(seconds) : false; } catch { return false; } };
+export const quranState = (): QuranState | null => { try { const r = mod ? mod.quranState() : ''; return r ? JSON.parse(r) : null; } catch { return null; } };
 export const testDhikr = (clip: string, title: string, body: string): boolean => { try { return mod ? mod.testDhikr(clip, title, body) : false; } catch { return false; } };
