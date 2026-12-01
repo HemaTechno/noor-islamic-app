@@ -54,7 +54,8 @@
         }
       ],
       "expo-audio",
-      "./plugins/withQuranService"
+      "./plugins/withQuranService",
+      "expo-sharing"
     ],
     "splash": {
       "image": "./assets/splash-icon.png",
