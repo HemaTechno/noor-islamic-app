@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { Screen, Glass } from '../components/Glass';
 import { Icon } from '../components/Icon';
-import { Chip, Title } from '../components/ui';
 import { colors, lazyStyles } from '../theme';
 import { showDialog } from '../components/Dialog';
 import {
@@ -23,6 +23,7 @@ function PlayerBar({ uri, title, onClose, onPrev, onNext }: { uri: string; title
   const player = useAudioPlayer({ uri });
   const st = useAudioPlayerStatus(player);
   const [w, setW] = useState(0);
+  const ins = useSafeAreaInsets();
 
   useEffect(() => {
     setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' }).catch(() => {});
@@ -40,29 +41,29 @@ function PlayerBar({ uri, title, onClose, onPrev, onNext }: { uri: string; title
   };
 
   return (
-    <View style={s.barWrap}>
+    <View style={[s.barWrap, { bottom: Math.max(12, ins.bottom + 4) + 70 }]}>
       <Glass strong style={s.bar}>
         <View style={s.barTop}>
-          <TouchableOpacity onPress={onClose} hitSlop={10} style={s.close}>
-            <Icon name="close" size={16} color={colors.muted} />
-          </TouchableOpacity>
-          <Text style={s.barTitle} numberOfLines={1}>{title}</Text>
-          <TouchableOpacity onPress={onPrev} hitSlop={10} style={s.skip}>
-            <Icon name="chevR" size={18} color={colors.text} />
+          <Text style={s.barTitle} numberOfLines={1} maxFontSizeMultiplier={1.1}>{title}</Text>
+          <TouchableOpacity onPress={onClose} hitSlop={12} style={s.close}>
+            <Icon name="close" size={15} color={colors.muted} />
           </TouchableOpacity>
         </View>
         <View style={s.progressRow}>
-          <Text style={s.time} maxFontSizeMultiplier={1.1}>{fmt(cur)}</Text>
+          <Text style={s.time} maxFontSizeMultiplier={1} allowFontScaling={false}>{fmt(cur)}</Text>
           <TouchableOpacity
             activeOpacity={1}
             style={s.track}
             onLayout={(e) => setW(e.nativeEvent.layout.width)}
             onPress={(e) => { if (dur > 0 && w > 0) { try { player.seekTo((e.nativeEvent.locationX / w) * dur); } catch {} } }}>
-            <View style={[s.trackFill, { width: `${pct * 100}%` }]} />
+            <View style={s.trackFill}><View style={[s.trackDone, { width: `${pct * 100}%` }]} /></View>
           </TouchableOpacity>
-          <Text style={s.time} maxFontSizeMultiplier={1.1}>{fmt(dur)}</Text>
+          <Text style={s.time} maxFontSizeMultiplier={1} allowFontScaling={false}>{fmt(dur)}</Text>
         </View>
         <View style={s.controls}>
+          <TouchableOpacity onPress={onPrev} hitSlop={12} style={s.skip}>
+            <Icon name="chevR" size={20} color={colors.text} />
+          </TouchableOpacity>
           <TouchableOpacity onPress={toggle} style={s.playBtn} activeOpacity={0.85}>
             {st?.playing ? (
               <View style={s.pauseIcon}>
@@ -73,8 +74,8 @@ function PlayerBar({ uri, title, onClose, onPrev, onNext }: { uri: string; title
               <View style={s.playIcon} />
             )}
           </TouchableOpacity>
-          <TouchableOpacity onPress={onNext} hitSlop={10} style={s.skip}>
-            <Icon name="chevL" size={18} color={colors.text} />
+          <TouchableOpacity onPress={onNext} hitSlop={12} style={s.skip}>
+            <Icon name="chevL" size={20} color={colors.text} />
           </TouchableOpacity>
         </View>
       </Glass>
@@ -152,13 +153,18 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
   return (
     <Screen>
       <View style={s.container}>
-        <Title icon="volume">تلاوة القرآن</Title>
         <Text style={s.hint}>نزّل السورة مرة واحدة، وتشتغل بعد كده من غير نت.</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-          {RECITERS.map((r) => (
-            <Chip key={r.id} label={r.short} on={r.id === reciter} onPress={() => setRec(r.id)} />
-          ))}
-        </ScrollView>
+        <View style={s.chips}>
+          {RECITERS.map((r) => {
+            const on = r.id === reciter;
+            return (
+              <TouchableOpacity key={r.id} onPress={() => setRec(r.id)} activeOpacity={0.75}
+                style={[s.chip, on && s.chipOn]}>
+                <Text style={[s.chipTxt, on && s.chipTxtOn]} numberOfLines={1} allowFontScaling={false}>{r.short}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
         <FlatList
           data={QURAN}
           keyExtractor={(x) => String(x.n)}
@@ -209,9 +215,13 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
 }
 
 const s = lazyStyles(() => StyleSheet.create({
-  container: { flex: 1, padding: 16, paddingTop: 20 },
-  hint: { color: colors.muted, fontSize: 12.5, textAlign: 'center', marginBottom: 10 },
-  chips: { gap: 8, paddingVertical: 4, paddingHorizontal: 2, flexDirection: 'row-reverse' },
+  container: { flex: 1, paddingHorizontal: 16, paddingTop: 4 },
+  hint: { color: colors.muted, fontSize: 12, textAlign: 'center', marginBottom: 10, marginTop: 2 },
+  chips: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
+  chipOn: { borderColor: colors.gold, backgroundColor: colors.gold + '22' },
+  chipTxt: { color: colors.muted, fontSize: 13.5 },
+  chipTxtOn: { color: colors.gold, fontWeight: '600' },
   row: { flexDirection: 'row-reverse', alignItems: 'center', marginBottom: 8, paddingVertical: 11, paddingHorizontal: 13, gap: 12 },
   rowOn: { borderColor: colors.gold },
   badge: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder },
@@ -226,19 +236,20 @@ const s = lazyStyles(() => StyleSheet.create({
   dlTrack: { width: 54, height: 4, borderRadius: 3, backgroundColor: colors.glassBorder, overflow: 'hidden' },
   dlFill: { height: 4, backgroundColor: colors.gold },
   credit: { color: colors.muted, fontSize: 10.5, textAlign: 'center', paddingTop: 6 },
-  barWrap: { position: 'absolute', left: 12, right: 12, bottom: 18 },
+  barWrap: { position: 'absolute', left: 12, right: 12 },
   bar: { paddingVertical: 12, paddingHorizontal: 14 },
-  barTop: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8 },
-  barTitle: { color: colors.text, fontSize: 14.5, flex: 1, textAlign: 'right' },
-  close: { padding: 2 },
-  skip: { padding: 4 },
-  progressRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 8 },
+  barTop: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10 },
+  barTitle: { color: colors.text, fontSize: 14, flex: 1, textAlign: 'right', writingDirection: 'rtl' },
+  close: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass },
+  skip: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  progressRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 10 },
   track: { flex: 1, height: 5, borderRadius: 4, backgroundColor: colors.glassBorder, overflow: 'hidden' },
-  trackFill: { height: 5, backgroundColor: colors.gold },
-  time: { color: colors.muted, fontSize: 11, fontVariant: ['tabular-nums'], minWidth: 34, textAlign: 'center' },
-  controls: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 22, marginTop: 10 },
-  playBtn: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
+  trackFill: { flex: 1, flexDirection: 'row-reverse' },
+  trackDone: { height: 5, backgroundColor: colors.gold, borderRadius: 4 },
+  time: { color: colors.muted, fontSize: 10.5, fontVariant: ['tabular-nums'], minWidth: 30, textAlign: 'center' },
+  controls: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 26, marginTop: 6 },
+  playBtn: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
   playIcon: { width: 0, height: 0, borderTopWidth: 9, borderBottomWidth: 9, borderRightWidth: 15, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderRightColor: colors.bgTop, marginRight: -3 },
   pauseIcon: { flexDirection: 'row', gap: 5 },
-  pauseBar: { width: 5, height: 17, borderRadius: 2, backgroundColor: colors.bgTop },
+  pauseBar: { width: 5, height: 16, borderRadius: 2, backgroundColor: colors.bgTop },
 }));
