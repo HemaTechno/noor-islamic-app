@@ -108,7 +108,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
     Haptics.selectionAsync();
     const items = QURAN.map((q) => ({
       uri: isDl(q.n) ? fileFor(reciter, q.n) : surahUrl(reciter, q.n),
-      title: `سورة ${q.name}`,
+      title: q.name,
       artist: (RECITERS.find((r) => r.id === reciter) || RECITERS[0]).name,
     }));
     quranPlay(JSON.stringify(items), n - 1);
