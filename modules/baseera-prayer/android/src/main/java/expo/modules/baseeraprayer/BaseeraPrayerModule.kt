@@ -98,6 +98,10 @@ class BaseeraPrayerModule : Module() {
     }
 
     Function("stopPreview") { stopPreview() }
+    Function("downloadNotify") { text: String, done: Int, total: Int -> try { Core.downloadNotify(ctx, text, done, total) } catch (e: Throwable) {}; true }
+    Function("downloadClear") { try { Core.downloadClear(ctx) } catch (e: Throwable) {}; Core.dlCancel = false; true }
+    Function("downloadCancelled") { Core.dlCancel }
+    Function("downloadResetCancel") { Core.dlCancel = false; true }
 
     Function("testLock") {
       LockOverlay.show(ctx, "الفجر")
