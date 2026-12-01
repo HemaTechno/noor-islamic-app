@@ -53,7 +53,8 @@
           ]
         }
       ],
-      "expo-audio"
+      "expo-audio",
+      "./plugins/withQuranService"
     ],
     "splash": {
       "image": "./assets/splash-icon.png",
