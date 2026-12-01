@@ -40,6 +40,10 @@ object Core {
   const val ACTION_LOCK = "expo.modules.baseeraprayer.LOCK"
   const val ACTION_REFRESH = "expo.modules.baseeraprayer.REFRESH"
   const val ACTION_TOGGLE = "expo.modules.baseeraprayer.TOGGLE"
+  const val ACTION_DL_CANCEL = "expo.modules.baseeraprayer.DL_CANCEL"
+  const val DL_CHANNEL = "baseera_download"
+  const val DL_ID = 7002
+  @Volatile var dlCancel = false
   const val STATUS_CHANNEL = "baseera_next_prayer"
   const val STATUS_ID = 7001
   const val ALERT_BASE_ID = 7100
@@ -215,7 +219,7 @@ object Core {
     b.setSmallIcon(R.drawable.baseera_ic_moon)
       .setContentTitle("${next.n} بعد")
       .setContentText("الساعة ${hm(next.t)}")
-      .setCustomContentView(try { render(ctx, R.layout.baseera_widget_compact, 1, data, list) } catch (e: Throwable) { statusViews(ctx, next) })
+      .setCustomContentView(statusViews(ctx, next))
       .setContentIntent(launchIntent(ctx))
       .setOngoing(true)
       .setOnlyAlertOnce(true)
@@ -225,6 +229,28 @@ object Core {
       .setVisibility(Notification.VISIBILITY_PUBLIC)
     if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true)
     nm.notify(STATUS_ID, b.build())
+  }
+
+  fun downloadNotify(ctx: Context, text: String, done: Int, total: Int) {
+    val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(DL_CHANNEL) == null) {
+      val ch = NotificationChannel(DL_CHANNEL, "تحميل التلاوات", NotificationManager.IMPORTANCE_LOW)
+      ch.setShowBadge(false); ch.setSound(null, null)
+      nm.createNotificationChannel(ch)
+    }
+    val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, DL_CHANNEL) else Notification.Builder(ctx)
+    b.setSmallIcon(android.R.drawable.stat_sys_download)
+      .setContentTitle("تحميل المصحف")
+      .setContentText(text)
+      .setContentIntent(launchIntent(ctx))
+      .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
+      .setProgress(total, done, total <= 0)
+      .addAction(Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel, "إيقاف", selfPi(ctx, ACTION_DL_CANCEL, 9)).build())
+    nm.notify(DL_ID, b.build())
+  }
+
+  fun downloadClear(ctx: Context) {
+    (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(DL_ID)
   }
 
   /** Notification body with a live countdown (counts down by itself, no refresh needed). */
