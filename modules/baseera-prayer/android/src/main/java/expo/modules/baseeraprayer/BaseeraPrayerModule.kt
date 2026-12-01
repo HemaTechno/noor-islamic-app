@@ -71,6 +71,26 @@ class BaseeraPrayerModule : Module() {
       } catch (e: Throwable) {}
     }
 
+    Function("quranPlay") { payload: String, index: Int ->
+      val i = Intent(ctx, QuranMediaService::class.java).setAction(QuranMediaService.ACTION_START)
+        .putExtra(QuranMediaService.EXTRA_PAYLOAD, payload)
+        .putExtra(QuranMediaService.EXTRA_INDEX, index)
+      try {
+        if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+        true
+      } catch (e: Throwable) { false }
+    }
+    Function("quranCommand") { action: String ->
+      val i = Intent(ctx, QuranMediaService::class.java).setAction(action)
+      try {
+        if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+        true
+      } catch (e: Throwable) { false }
+    }
+    Function("quranSeek") { seconds: Double ->
+      try { QuranMedia.player?.seekTo((seconds * 1000).toInt()); true } catch (e: Throwable) { false }
+    }
+    Function("quranState") { QuranMedia.state().toString() }
     Function("previewSound") { name: String -> playRaw(name) }
     Function("testDhikr") { clip: String, title: String, body: String ->
       Core.postEvent(ctx, Core.Event(System.currentTimeMillis(), title, body, clip))
