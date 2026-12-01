@@ -59,10 +59,5 @@ const s = StyleSheet.create({
     borderColor: colors.glassBorder,
     padding: 16,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.16,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 2,
   },
 });
