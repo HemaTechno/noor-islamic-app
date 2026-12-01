@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, FlatList, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Screen, Glass } from '../components/Glass';
@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon';
 import { colors, lazyStyles } from '../theme';
 import { showDialog } from '../components/Dialog';
 import {
-  RECITERS, surahUrl, fileFor, isDownloaded, downloadedList, downloadSurah, deleteSurah, getReciter, setReciter,
+  RECITERS, surahUrl, downloadAll, fileFor, isDownloaded, downloadedList, downloadSurah, deleteSurah, getReciter, setReciter,
 } from '../quranAudio';
 import { QURAN_NEXT, QURAN_PREV, QURAN_STOP, QURAN_TOGGLE, QuranState, quranCommand, quranPlay, quranSeek, quranState } from '../native';
 
@@ -35,7 +35,7 @@ function PlayerBar({ st, title, saved, onClose, onToggle, onPrev, onNext, onSeek
         <View style={s.barTop}>
           <View style={s.barText}>
             <Text style={s.barTitle} numberOfLines={1} maxFontSizeMultiplier={1.1}>{title}</Text>
-            <Text style={s.barSub} maxFontSizeMultiplier={1.05}>{saved ? 'محفوظة على الجهاز · تشتغل بدون نت' : 'بتشتغل من النت'}</Text>
+            <Text style={s.barSub} maxFontSizeMultiplier={1.05}>{saved ? 'محفوظة على الجهاز · تشتغل بدون نت' : 'بتشتغل أون لاين'}</Text>
           </View>
           <TouchableOpacity onPress={onClose} hitSlop={12} style={s.close}>
             <Icon name="close" size={15} color={colors.muted} />
@@ -103,6 +103,32 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
   }, [reciter]);
 
   const isDl = (n: number) => downloaded.indexOf(n) >= 0;
+  const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
+  const stopBulk = React.useRef(false);
+  const runBulk = async () => {
+    stopBulk.current = false;
+    setBulk({ done: 0, total: 114 - downloaded.length });
+    try {
+      await downloadAll(reciter, (d, t) => setBulk({ done: d, total: t }), () => stopBulk.current);
+    } finally {
+      setBulk(null);
+      setDownloaded(await downloadedList(reciter));
+    }
+  };
+  const askBulk = () => {
+    if (bulk) { stopBulk.current = true; return; }
+    const left = 114 - downloaded.length;
+    if (left <= 0) { showDialog({ title: 'المصحف كله محمّل', body: 'كل السور محفوظة على الجهاز لهذا الشيخ.', icon: 'check' }); return; }
+    showDialog({
+      title: 'تحميل المصحف كامل؟',
+      body: `هينزّل ${toAr(left)} سورة للشيخ ده. الحجم كبير (حوالي ٥٠٠ ميجا أو أكتر)، فيُفضّل واي فاي ومساحة فاضية. تقدر توقفه في أي وقت.`,
+      icon: 'download',
+      buttons: [
+        { text: 'إلغاء', style: 'ghost' },
+        { text: 'ابدأ التحميل', onPress: () => { runBulk(); } },
+      ],
+    });
+  };
 
   const play = (n: number) => {
     Haptics.selectionAsync();
@@ -126,7 +152,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
       await downloadSurah(reciter, n, (p) => setBusy((b) => ({ ...b, [n]: Math.max(0.01, p) })));
       setDownloaded(await downloadedList(reciter));
     } catch {
-      showDialog({ title: 'تعذّر التحميل', body: 'اتأكد من الاتصال بالنت وجرّب تاني.', icon: 'info' });
+      showDialog({ title: 'تعذّر التحميل', body: 'اتأكد إنك أون لاين وجرّب تاني.', icon: 'info' });
     } finally {
       setBusy((b) => { const c = { ...b }; delete c[n]; return c; });
     }
@@ -153,7 +179,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
     <Screen>
       <View style={s.container}>
         <Text style={s.hint}>نزّل السورة مرة واحدة، وتشتغل بعد كده من غير نت.</Text>
-        <View style={s.chips}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={[s.chips, { flexWrap: 'nowrap', paddingVertical: 2 }]}>
           {RECITERS.map((r) => {
             const on = r.id === reciter;
             return (
@@ -162,7 +188,12 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
               </TouchableOpacity>
             );
           })}
-        </View>
+        </ScrollView>
+        <TouchableOpacity onPress={askBulk} activeOpacity={0.8} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.gold, borderRadius: 14, paddingVertical: 9, marginBottom: 10, marginTop: 4 }}>
+          <Icon name="download" size={16} color={colors.gold} />
+          <Text style={{ color: colors.gold, fontSize: 14 }}>{bulk ? `جاري التحميل ${toAr(bulk.done)}/${toAr(bulk.total)} · اضغط للإيقاف` : 'تحميل المصحف كامل'}</Text>
+        </TouchableOpacity>
+
         <FlatList
           data={QURAN}
           keyExtractor={(x) => String(x.n)}
@@ -178,7 +209,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
                 </View>
                 <TouchableOpacity onLongPress={() => dl && removeDl(item.n)} activeOpacity={0.8} style={{ flex: 1 }}>
                   <Text style={[s.name, playing && { color: colors.gold }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>{item.name}</Text>
-                  <Text style={s.sub} maxFontSizeMultiplier={1.1}>{toAr(item.ayahs.length)} آية · {dl ? 'محفوظة على الجهاز' : 'تيار نت'}</Text>
+                  <Text style={s.sub} maxFontSizeMultiplier={1.1}>{toAr(item.ayahs.length)} آية · {dl ? 'محفوظة على الجهاز' : 'أون لاين'}</Text>
                 </TouchableOpacity>
                 {p !== undefined ? (
                   <View style={s.dlBox}>
@@ -196,7 +227,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
             );
           }}
         />
-        <Text style={s.credit}>التلاوات من شبكة القرآن المفتوحة cdn.islamic.network</Text>
+        <Text style={s.credit}>التلاوات من cdn.islamic.network و mp3quran.net</Text>
       </View>
       {showBar && (
         <PlayerBar
