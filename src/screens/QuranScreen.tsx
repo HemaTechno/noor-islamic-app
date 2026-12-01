@@ -86,7 +86,7 @@ function SurahList() {
 }
 
 const s = lazyStyles(() => StyleSheet.create({
-  container: { flex: 1, padding: 16, paddingTop: 64 },
+  container: { flex: 1, padding: 16, paddingTop: 0 },
   title: { color: colors.gold, fontSize: 30, textAlign: 'center', marginBottom: 14, fontWeight: '700' },
   back: { color: colors.gold, fontSize: 16, marginBottom: 4 },
   backRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4, alignSelf: 'flex-end', marginBottom: 2 },
@@ -113,9 +113,9 @@ export default function QuranScreen() {
       {mode === 'mushaf' ? (
         <MushafView initialPage={jump} onPickSurahList={() => setMode('list')} />
       ) : mode === 'list' ? (
-        <View style={{ flex: 1, paddingTop: 56 }}><SurahList /></View>
+        <View style={{ flex: 1, paddingTop: 104 }}><SurahList /></View>
       ) : (
-        <View style={{ flex: 1, paddingTop: 56 }}><QuranAudioScreen /></View>
+        <View style={{ flex: 1, paddingTop: 104 }}><QuranAudioScreen /></View>
       )}
     </View>
   );
