@@ -47,6 +47,7 @@ async function resolveCity(c: Coords): Promise<string> {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
+const doneKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 const at = (d: Date, h: number, m: number) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
 
 function resolveSound(id: string, s: Settings): string {
@@ -69,7 +70,7 @@ function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<s
     const dayKey = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
     const h = hijriText(day);
     for (const k of PRAYER_KEYS) {
-      entries.push({ k, n: PRAYER_NAMES[k], t: t[k].getTime(), day: dayKey, hijri: h });
+      entries.push({ k, n: PRAYER_NAMES[k], t: t[k].getTime(), day: dayKey, dk: doneKey(day), hijri: h });
       if (s.alertsOn && s.alert[k]) {
         push(t[k], k === 'sunrise' ? 'حان وقت الشروق' : `حان الآن موعد صلاة ${PRAYER_NAMES[k]}`, k === 'sunrise' ? 'انتهى وقت الفجر' : 'حيّ على الصلاة', resolveSound(s.sound[k], s));
       }
@@ -123,7 +124,7 @@ function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<s
       const cur = fard[i];
       if (cur.day !== todayKey && cur.day !== tomorrowKey) continue;
       const nextT = i + 1 < fard.length ? fard[i + 1].t : cur.t + 6 * 3600 * 1000;
-      if (doneMap[`${cur.day}-${cur.k}`]) continue;
+      if (doneMap[`${cur.dk}-${cur.k}`]) continue;
       for (let m = 5; m <= 30; m += 5) {
         const when = cur.t + m * 60000;
         if (when >= nextT) break;
@@ -144,11 +145,11 @@ export async function schedulePrayerAlerts(coords: Coords): Promise<boolean> {
       let perm = await Notifications.getPermissionsAsync();
       if (!perm.granted) perm = await Notifications.requestPermissionsAsync();
     }
-    const city = await resolveCity(coords);
+    const city = await Promise.race([resolveCity(coords), new Promise<string>((r) => setTimeout(async () => r((await AsyncStorage.getItem(CITY_KEY)) || ''), 2500))]);
     let doneMap: Record<string, boolean> = {};
     try { const rawDone = await AsyncStorage.getItem('prayer-done'); doneMap = rawDone ? JSON.parse(rawDone) : {}; } catch {}
     const nowD = new Date();
-    const dk = `${nowD.getFullYear()}-${pad(nowD.getMonth() + 1)}-${pad(nowD.getDate())}`;
+    const dk = doneKey(nowD);
     const fardDone = PRAYER_KEYS.filter((k) => k !== 'sunrise' && doneMap[`${dk}-${k}`]).length;
     const { entries, events } = buildEvents(coords, s, fardDone, doneMap);
     let streak = { cur: 0, best: 0, done: 0 };
