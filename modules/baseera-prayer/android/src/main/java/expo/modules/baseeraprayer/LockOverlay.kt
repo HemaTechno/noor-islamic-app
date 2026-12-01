@@ -65,10 +65,11 @@ object LockOverlay {
 
     val brand = TextView(ctx)
     brand.text = "بصيرة"
-    brand.setTextColor(Color.parseColor("#66E8C9"))
-    brand.textSize = 13f
+    brand.setTextColor(Color.parseColor("#E9C46A"))
+    brand.textSize = 26f
+    brand.setTypeface(null, Typeface.BOLD)
     brand.gravity = Gravity.CENTER
-    brand.letterSpacing = 0.12f
+    brand.letterSpacing = 0.04f
     root.addView(brand)
 
     // card
@@ -76,7 +77,7 @@ object LockOverlay {
     card.orientation = LinearLayout.VERTICAL
     card.gravity = Gravity.CENTER_HORIZONTAL
     card.setPadding(dp(22), dp(26), dp(22), dp(20))
-    card.background = rounded(Color.parseColor("#14FFFFFF"), dp(28), Color.parseColor("#33FFFFFF"), dp(1))
+    card.background = rounded(Color.parseColor("#1AFFFFFF"), dp(32), Color.parseColor("#55E9C46A"), dp(1))
     val cardLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     cardLp.topMargin = dp(16)
     root.addView(card, cardLp)
@@ -84,14 +85,14 @@ object LockOverlay {
     val label = TextView(ctx)
     label.text = "حان الآن موعد صلاة"
     label.setTextColor(Color.parseColor("#B3FFFFFF"))
-    label.textSize = 15f
+    label.textSize = 17f
     label.gravity = Gravity.CENTER
     card.addView(label)
 
     val name = TextView(ctx)
     name.text = prayer
     name.setTextColor(Color.parseColor("#F7F5EC"))
-    name.textSize = 40f
+    name.textSize = 56f
     name.setTypeface(null, Typeface.BOLD)
     name.gravity = Gravity.CENTER
     name.setPadding(0, dp(6), 0, dp(10))
@@ -100,7 +101,7 @@ object LockOverlay {
     val ask = TextView(ctx)
     ask.text = "هل صلّيتها؟"
     ask.setTextColor(Color.parseColor("#99FFFFFF"))
-    ask.textSize = 16f
+    ask.textSize = 18f
     ask.gravity = Gravity.CENTER
     ask.setPadding(0, 0, 0, dp(22))
     card.addView(ask)
@@ -111,13 +112,13 @@ object LockOverlay {
     done.setTypeface(null, Typeface.BOLD)
     done.setTextColor(Color.parseColor("#05221C"))
     done.gravity = Gravity.CENTER
-    done.background = rounded(Color.parseColor("#3FA98C"), dp(18))
+    done.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.parseColor("#3FD1A8"), Color.parseColor("#2E9C80"))).also { it.cornerRadius = dp(20).toFloat() }
     done.isClickable = true
     done.setOnClickListener {
       hide()
       Core.launchApp(ctx)
     }
-    val doneLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(54))
+    val doneLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(58))
     card.addView(done, doneLp)
 
     val snooze = TextView(ctx)
