@@ -72,6 +72,10 @@ class BaseeraPrayerModule : Module() {
     }
 
     Function("previewSound") { name: String -> playRaw(name) }
+    Function("testDhikr") { clip: String, title: String, body: String ->
+      Core.postEvent(ctx, Core.Event(System.currentTimeMillis(), title, body, clip))
+      true
+    }
 
     Function("stopPreview") { stopPreview() }
 
