@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { Screen, Glass } from '../components/Glass';
 import { Icon } from '../components/Icon';
@@ -10,6 +9,7 @@ import { showDialog } from '../components/Dialog';
 import {
   RECITERS, surahUrl, fileFor, isDownloaded, downloadedList, downloadSurah, deleteSurah, getReciter, setReciter,
 } from '../quranAudio';
+import { QURAN_NEXT, QURAN_PREV, QURAN_STOP, QURAN_TOGGLE, QuranState, quranCommand, quranPlay, quranSeek, quranState } from '../native';
 
 type Surah = { n: number; name: string; ayahs: string[] };
 const QURAN: Surah[] = require('../data/quran.json');
@@ -19,31 +19,15 @@ const fmt = (sec: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
-function PlayerBar({ uri, title, saved, onClose, onPrev, onNext }: { uri: string; title: string; saved: boolean; onClose: () => void; onPrev: () => void; onNext: () => void }) {
-  const player = useAudioPlayer({ uri });
-  const st = useAudioPlayerStatus(player);
+function PlayerBar({ st, title, saved, onClose, onToggle, onPrev, onNext, onSeek }: {
+  st: QuranState; title: string; saved: boolean;
+  onClose: () => void; onToggle: () => void; onPrev: () => void; onNext: () => void; onSeek: (sec: number) => void;
+}) {
   const [w, setW] = useState(0);
-  const [rep, setRep] = useState(false);
   const ins = useSafeAreaInsets();
-
-  useEffect(() => {
-    setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' }).catch(() => {});
-    try { player.play(); } catch {}
-    return () => { try { player.pause(); } catch {} };
-  }, []);
-
-  const dur = st?.duration || 0;
-  const cur = st?.currentTime || 0;
+  const dur = st.duration / 1000;
+  const cur = Math.min(st.position / 1000, dur || 0);
   const pct = dur > 0 ? Math.min(1, cur / dur) : 0;
-
-  const toggle = () => {
-    Haptics.selectionAsync();
-    try { st?.playing ? player.pause() : player.play(); } catch {}
-  };
-
-  useEffect(() => {
-    if (rep && st && st.didJustFinish) { try { player.seekTo(0); player.play(); } catch {} }
-  }, [st?.didJustFinish, rep]);
 
   return (
     <View style={[s.barWrap, { bottom: Math.max(12, ins.bottom + 4) + 70 }]}>
@@ -53,30 +37,27 @@ function PlayerBar({ uri, title, saved, onClose, onPrev, onNext }: { uri: string
             <Text style={s.barTitle} numberOfLines={1} maxFontSizeMultiplier={1.1}>{title}</Text>
             <Text style={s.barSub} maxFontSizeMultiplier={1.05}>{saved ? 'محفوظة على الجهاز · تشتغل بدون نت' : 'بتشتغل من النت'}</Text>
           </View>
-          <TouchableOpacity onPress={() => { setRep(!rep); Haptics.selectionAsync(); }} hitSlop={10} style={[s.close, rep && { backgroundColor: colors.gold + '33', borderColor: colors.gold }]}>
-            <Icon name="repeat" size={14} color={rep ? colors.gold : colors.muted} />
-          </TouchableOpacity>
           <TouchableOpacity onPress={onClose} hitSlop={12} style={s.close}>
             <Icon name="close" size={15} color={colors.muted} />
           </TouchableOpacity>
         </View>
         <View style={s.progressRow}>
-          <Text style={s.time} maxFontSizeMultiplier={1} allowFontScaling={false}>{fmt(cur)}</Text>
+          <Text style={s.time} allowFontScaling={false}>{fmt(cur)}</Text>
           <TouchableOpacity
             activeOpacity={1}
             style={s.track}
             onLayout={(e) => setW(e.nativeEvent.layout.width)}
-            onPress={(e) => { if (dur > 0 && w > 0) { try { player.seekTo((e.nativeEvent.locationX / w) * dur); } catch {} } }}>
+            onPress={(e) => { if (dur > 0 && w > 0) onSeek((e.nativeEvent.locationX / w) * dur); }}>
             <View style={s.trackFill}><View style={[s.trackDone, { width: `${pct * 100}%` }]} /></View>
           </TouchableOpacity>
-          <Text style={s.time} maxFontSizeMultiplier={1} allowFontScaling={false}>{fmt(dur)}</Text>
+          <Text style={s.time} allowFontScaling={false}>{fmt(dur)}</Text>
         </View>
         <View style={s.controls}>
           <TouchableOpacity onPress={onPrev} hitSlop={12} style={s.skip}>
             <Icon name="chevR" size={20} color={colors.text} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={toggle} style={s.playBtn} activeOpacity={0.85}>
-            {st?.playing ? (
+          <TouchableOpacity onPress={onToggle} style={s.playBtn} activeOpacity={0.85}>
+            {st.playing ? (
               <View style={s.pauseIcon}>
                 <View style={s.pauseBar} />
                 <View style={s.pauseBar} />
@@ -99,7 +80,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
   const [ready, setReady] = useState(false);
   const [downloaded, setDownloaded] = useState<number[]>([]);
   const [busy, setBusy] = useState<Record<number, number>>({});
-  const [track, setTrack] = useState<{ n: number; uri: string } | null>(null);
+  const [st, setSt] = useState<QuranState | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -111,27 +92,32 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
-    downloadedList(reciter).then(setDownloaded);
-    setTrack(null);
-  }, [reciter]);
+    const id = setInterval(() => setSt(quranState()), 700);
+    setSt(quranState());
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
-    if (ready && initialSurah) play(initialSurah);
-  }, [ready, initialSurah]);
+    if (!ready) return;
+    downloadedList(reciter).then(setDownloaded);
+  }, [reciter]);
 
   const isDl = (n: number) => downloaded.indexOf(n) >= 0;
 
   const play = (n: number) => {
     Haptics.selectionAsync();
-    setTrack({ n, uri: isDl(n) ? fileFor(reciter, n) : surahUrl(reciter, n) });
+    const items = QURAN.map((q) => ({
+      uri: isDl(q.n) ? fileFor(reciter, q.n) : surahUrl(reciter, q.n),
+      title: `سورة ${q.name}`,
+      artist: (RECITERS.find((r) => r.id === reciter) || RECITERS[0]).name,
+    }));
+    quranPlay(JSON.stringify(items), n - 1);
+    setTimeout(() => setSt(quranState()), 400);
   };
 
-  const step = (d: number) => {
-    if (!track) return;
-    const n = Math.min(114, Math.max(1, track.n + d));
-    play(n);
-  };
+  useEffect(() => {
+    if (ready && initialSurah) play(initialSurah);
+  }, [ready, initialSurah]);
 
   const save = async (n: number) => {
     Haptics.selectionAsync();
@@ -153,13 +139,15 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
       icon: 'download',
       buttons: [
         { text: 'إلغاء', style: 'ghost' },
-        { text: 'احذف', style: 'danger', onPress: () => { deleteSurah(reciter, n).then(() => downloadedList(reciter).then(setDownloaded)); if (track?.n === n && isDl(n)) setTrack(null); } },
+        { text: 'احذف', style: 'danger', onPress: () => { deleteSurah(reciter, n).then(() => downloadedList(reciter).then(setDownloaded)); } },
       ],
     });
   };
 
   const nameOf = (n: number) => (QURAN[n - 1] ? QURAN[n - 1].name : '');
   const recName = useMemo(() => (RECITERS.find((r) => r.id === reciter) || RECITERS[0]).name, [reciter]);
+  const curN = st && st.count > 0 ? st.index + 1 : 0;
+  const showBar = !!st && st.count > 0;
 
   return (
     <Screen>
@@ -169,8 +157,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
           {RECITERS.map((r) => {
             const on = r.id === reciter;
             return (
-              <TouchableOpacity key={r.id} onPress={() => setRec(r.id)} activeOpacity={0.75}
-                style={[s.chip, on && s.chipOn]}>
+              <TouchableOpacity key={r.id} onPress={() => { setRec(r.id); setReciter(r.id); }} activeOpacity={0.75} style={[s.chip, on && s.chipOn]}>
                 <Text style={[s.chipTxt, on && s.chipTxtOn]} numberOfLines={1} allowFontScaling={false}>{r.short}</Text>
               </TouchableOpacity>
             );
@@ -179,11 +166,11 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
         <FlatList
           data={QURAN}
           keyExtractor={(x) => String(x.n)}
-          contentContainerStyle={{ paddingBottom: track ? 210 : 150 }}
+          contentContainerStyle={{ paddingBottom: showBar ? 230 : 150 }}
           renderItem={({ item }) => {
             const p = busy[item.n];
             const dl = isDl(item.n);
-            const playing = track?.n === item.n;
+            const playing = curN === item.n;
             return (
               <Glass style={[s.row, playing && s.rowOn]} onPress={() => play(item.n)}>
                 <View style={[s.badge, playing && s.badgeOn]}>
@@ -211,15 +198,16 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
         />
         <Text style={s.credit}>التلاوات من شبكة القرآن المفتوحة cdn.islamic.network</Text>
       </View>
-      {track && (
+      {showBar && (
         <PlayerBar
-          key={`${reciter}-${track.n}`}
-          uri={track.uri}
-          saved={isDl(track.n)}
-          title={`${nameOf(track.n)} · ${recName}`}
-          onClose={() => setTrack(null)}
-          onPrev={() => step(-1)}
-          onNext={() => step(1)}
+          st={st!}
+          saved={isDl(curN)}
+          title={`${nameOf(curN)} · ${recName}`}
+          onClose={() => { quranCommand(QURAN_STOP); setSt(null); }}
+          onToggle={() => { Haptics.selectionAsync(); quranCommand(QURAN_TOGGLE); setTimeout(() => setSt(quranState()), 250); }}
+          onPrev={() => { quranCommand(QURAN_PREV); setTimeout(() => setSt(quranState()), 350); }}
+          onNext={() => { quranCommand(QURAN_NEXT); setTimeout(() => setSt(quranState()), 350); }}
+          onSeek={(sec) => { quranSeek(sec); setTimeout(() => setSt(quranState()), 250); }}
         />
       )}
     </Screen>
