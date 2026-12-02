@@ -16,15 +16,20 @@ await sharp({ create: { width: 1024, height: 1024, channels: 4, background: BG }
 await (await place(1024, 560, { r: 0, g: 0, b: 0, alpha: 0 })).toFile('assets/splash-icon.png');
 console.log('Icons generated');
 
-// status-bar icon: cream parts of the logo become white, the rest transparent
+// status-bar / notification small icon: solid white silhouette of the dome logo (text knocked out)
 {
-  const { data, info } = await sharp(logo).resize(96, 96, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await sharp(logo).trim().resize(96, 96, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   for (let i = 0; i < data.length; i += 4) {
-    const cream = data[i] > 170 && data[i + 1] > 170 && data[i + 3] > 128;
+    const dark = data[i] < 110 && data[i + 3] > 128;
     data[i] = data[i + 1] = data[i + 2] = 255;
-    data[i + 3] = cream ? 255 : 0;
+    data[i + 3] = dark ? 255 : 0;
   }
-  await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toFile('assets/notification-icon.png');
+  const img = sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png();
+  const buf = await img.toBuffer();
+  await sharp(buf).toFile('assets/notification-icon.png');
+  const dir = 'modules/baseera-prayer/android/src/main/res/drawable-xxhdpi';
+  mkdirSync(dir, { recursive: true });
+  await sharp(buf).toFile(dir + '/baseera_ic_notif.png');
 }
 
 const prev = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="220"><defs>
