@@ -15,7 +15,8 @@ import { showAutostartGuide } from '../autostartGuide';
 const KEY = 'perms-v1';
 const DND_KEY = 'onboard-dnd-v1';
 
-type Row = { id: string; title: string; sub: string; ok: boolean | null; act: () => void };
+type Row = { id: string; title: string; sub: string; ok: boolean | null; act: () => void; manual?: boolean };
+const MANUAL_KEY = 'perms-manual-v1';
 
 /** First run: asks for everything the adhan and reminders need in one place, so nothing has to be hunted in settings. */
 export function PermissionsGate() {
@@ -27,12 +28,14 @@ export function PermissionsGate() {
     try { notif = (await Notifications.getPermissionsAsync()).granted; } catch {}
     try { loc = (await Location.getForegroundPermissionsAsync()).granted; } catch {}
     const refresh = () => build();
+    let manualDone = false;
+    try { manualDone = (await AsyncStorage.getItem(MANUAL_KEY + '-auto')) === '1'; } catch {}
     setRows([
       { id: 'notif', title: 'الإشعارات', sub: 'للأذان والأذكار والتذكيرات', ok: notif, act: async () => { try { await Notifications.requestPermissionsAsync(); } catch {} refresh(); } },
       { id: 'loc', title: 'الموقع', sub: 'لحساب مواقيت الصلاة والقبلة بدقة', ok: loc, act: async () => { try { await Location.requestForegroundPermissionsAsync(); } catch {} refresh(); } },
       { id: 'alarm', title: 'المنبّهات الدقيقة', sub: 'عشان الأذان يوصل في ثانيته', ok: canScheduleExact(), act: () => openExactAlarmSettings() },
       { id: 'battery', title: 'تشغيل في الخلفية', sub: 'استثناء من توفير البطارية', ok: isIgnoringBattery(), act: () => openBatterySettings() },
-      { id: 'auto', title: 'التشغيل التلقائي', sub: 'مهم على هواوي وشاومي: فعّل «تشغيل تلقائي» لبصيرة', ok: null, act: () => showAutostartGuide() },
+      { id: 'auto', title: 'التشغيل التلقائي', sub: 'يدوي: الجهاز مابيقولناش لو فعّلتها. افتح الصفحة وفعّل التشغيل التلقائي والثانوي والخلفية، وبعدين اضغط «عملتها».', ok: manualDone, manual: true, act: () => showAutostartGuide() },
       { id: 'files', title: 'الوصول للملفات', sub: 'لحفظ نسخة احتياطية في Documents/Baseera ونلاقيها لوحدنا لو نزّلت التطبيق تاني', ok: hasStorageAccess(), act: async () => { if (Number(Platform.Version) >= 30) openStorageSettings(); else { try { await PermissionsAndroid.requestMultiple([PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE, PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE]); } catch {} refresh(); } } },
       { id: 'overlay', title: 'العرض فوق التطبيقات', sub: 'لشاشة سؤال «هل صلّيتها؟» عند دخول الوقت', ok: hasOverlayPermission(), act: () => openOverlaySettings() },
     ]);
@@ -67,9 +70,16 @@ export function PermissionsGate() {
           <Text style={s.body}>فعّل الأذونات دي عشان الأذان والأذكار يشتغلوا في وقتهم من غير ما تدوّر في الإعدادات.</Text>
           {rows.map((r) => (
             <View key={r.id} style={s.row}>
-              <TouchableOpacity activeOpacity={0.8} onPress={r.act} style={[s.btn, r.ok && s.btnOk]}>
-                {r.ok ? <Icon name="check" size={16} color={colors.bgTop} /> : <Text style={s.btnTxt}>تفعيل</Text>}
-              </TouchableOpacity>
+              <View style={{ gap: 6, alignItems: 'center' }}>
+                <TouchableOpacity activeOpacity={0.8} onPress={r.act} style={[s.btn, !r.manual && r.ok && s.btnOk]}>
+                  {!r.manual && r.ok ? <Icon name="check" size={16} color={colors.bgTop} /> : <Text style={s.btnTxt}>{r.manual ? 'افتح' : 'تفعيل'}</Text>}
+                </TouchableOpacity>
+                {r.manual && (
+                  <TouchableOpacity activeOpacity={0.8} onPress={async () => { try { await AsyncStorage.setItem(MANUAL_KEY + '-' + r.id, r.ok ? '0' : '1'); } catch {} build(); }} style={[s.btn, r.ok && s.btnOk]}>
+                    {r.ok ? <Icon name="check" size={16} color={colors.bgTop} /> : <Text style={s.btnTxt}>عملتها</Text>}
+                  </TouchableOpacity>
+                )}
+              </View>
               <View style={{ flex: 1, alignItems: 'flex-end', paddingRight: 4 }}>
                 <Text style={s.rt}>{r.title}</Text>
                 <Text style={s.rs}>{r.sub}</Text>
