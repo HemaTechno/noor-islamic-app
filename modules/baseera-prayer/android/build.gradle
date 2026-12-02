@@ -6,10 +6,34 @@ plugins {
 group = 'com.hematechno.baseeraprayer'
 version = '1.0.0'
 
+// Offline speech engine (sherpa-onnx, Apache-2.0). Fetched once at build time so no 47 MB binary lives in the repo:
+// the Kotlin classes go to libs/, the arm64 native libraries to src/main/jniLibs.
+def sherpaJar = file('libs/sherpa-classes.jar')
+def sherpaJni = file('src/main/jniLibs/arm64-v8a')
+if (!sherpaJar.exists() || !new File(sherpaJni, 'libsherpa-onnx-jni.so').exists()) {
+  def tmp = File.createTempDir('sherpa', '')
+  def aar = new File(tmp, 'sherpa.aar')
+  def run = { List<String> cmd ->
+    def p = new ProcessBuilder(cmd).directory(tmp).redirectErrorStream(true).start()
+    def out = p.inputStream.text
+    if (p.waitFor() != 0) throw new GradleException('sherpa fetch failed: ' + cmd.join(' ') + '\n' + out)
+  }
+  run(['curl', '-fsSL', '--retry', '3', '-o', aar.absolutePath, 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.1/sherpa-onnx-2.0.1.aar'])
+  run(['unzip', '-oq', aar.absolutePath, 'classes.jar', 'jni/arm64-v8a/*', '-d', tmp.absolutePath])
+  file('libs').mkdirs()
+  sherpaJni.mkdirs()
+  new File(tmp, 'classes.jar').withInputStream { i -> sherpaJar.withOutputStream { o -> o << i } }
+  new File(tmp, 'jni/arm64-v8a').listFiles().each { f -> new File(sherpaJni, f.name).withOutputStream { o -> o << f.newInputStream() } }
+}
+
 android {
   namespace "expo.modules.baseeraprayer"
   defaultConfig {
     versionCode 1
     versionName "1.0.0"
   }
+}
+
+dependencies {
+  implementation files('libs/sherpa-classes.jar')
 }
