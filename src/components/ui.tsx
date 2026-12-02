@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { View, Text, TouchableOpacity, StyleSheet, Switch, StyleProp, ViewStyle, PanResponder } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Switch, StyleProp, ViewStyle, StatusBar } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme';
 import { Glass } from './Glass';
 import { Icon, IconName } from './Icon';
@@ -91,75 +92,29 @@ export function Segmented({ items, value, onChange }: { items: { id: string; lab
   );
 }
 
-/** Per-section side rail (like the collapsible sidebar on the ScriptNest site): icons only, opens to show labels. */
-export const RAIL_W = 46;
-type RailPref = { side: 'left' | 'right'; hidden: boolean };
-let railPref: RailPref = { side: 'right', hidden: false };
-const railSubs = new Set<() => void>();
-AsyncStorage.getItem('rail-pref').then((v) => { if (v) { try { railPref = { ...railPref, ...JSON.parse(v) }; railSubs.forEach((f) => f()); } catch {} } }).catch(() => {});
-const setRail = (p: Partial<RailPref>) => { railPref = { ...railPref, ...p }; AsyncStorage.setItem('rail-pref', JSON.stringify(railPref)).catch(() => {}); railSubs.forEach((f) => f()); };
+/** Per-section top bar in the same frosted-glass style as the widgets: icon over a short label. */
 export function useRail() {
-  const [, f] = useState(0);
-  useEffect(() => { const fn = () => f((x) => x + 1); railSubs.add(fn); return () => { railSubs.delete(fn); }; }, []);
-  const w = railPref.hidden ? 18 : RAIL_W;
-  // pad: extra padding only on the rail side; mushaf: same on both sides so margins stay balanced
-  const pad = (extra = 0) => (railPref.side === 'right' ? { paddingRight: w + extra } : { paddingLeft: w + extra });
-  return { side: railPref.side, hidden: railPref.hidden, w, pad, both: { paddingLeft: w, paddingRight: w } };
+  const top = Math.max(useSafeAreaInsets().top, StatusBar.currentHeight || 0) + BAR_H + 14;
+  const pad = (_extra = 0) => ({ paddingTop: top });
+  return { top, pad, both: { paddingTop: top } };
 }
-export function Sidebar({ items, value, onChange, top = 56 }: { items: { id: string; label: string; icon: IconName }[]; value: string; onChange: (id: string) => void; top?: number }) {
-  const [open, setOpen] = useState(false);
-  const { side, hidden } = useRail();
-  const sideRef = useRef(side); sideRef.current = side;
-  const pan = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
-    onPanResponderRelease: (_e, g) => {
-      const toCenter = sideRef.current === 'right' ? -g.dx : g.dx;
-      if (toCenter > 60) setRail({ side: sideRef.current === 'right' ? 'left' : 'right', hidden: false });
-      else if (toCenter < -25) setRail({ hidden: true });
-      setOpen(false);
-    },
-  })).current;
-  const pos = side === 'right' ? { right: 3 } : { left: 3 };
-  const dir = side === 'right' ? 'row' : 'row-reverse';
-  if (hidden) {
-    return (
-      <View pointerEvents="box-none" style={[{ position: 'absolute', top: top + 40, zIndex: 30 }, side === 'right' ? { right: 0 } : { left: 0 }]} {...pan.panHandlers}>
-        <TouchableOpacity activeOpacity={0.7} onPress={() => setRail({ hidden: false })} hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
-          style={{ width: 14, height: 54, backgroundColor: colors.light ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.09)', borderColor: colors.light ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.18)', borderWidth: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={side === 'right' ? 'chevL' : 'chevR'} size={12} color={colors.muted} />
-        </TouchableOpacity>
-      </View>
-    );
-  }
+const BAR_H = 56;
+export function Sidebar({ items, value, onChange }: { items: { id: string; label: string; icon: IconName }[]; value: string; onChange: (id: string) => void; top?: number }) {
+  const ins = Math.max(useSafeAreaInsets().top, StatusBar.currentHeight || 0);
   return (
-    <View pointerEvents="box-none" style={[{ position: 'absolute', top, zIndex: 30 }, pos, { alignItems: side === 'right' ? 'flex-end' : 'flex-start' }]} {...pan.panHandlers}>
-      <View style={[s.rail, { backgroundColor: colors.light ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.07)', borderColor: colors.light ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.16)', shadowColor: '#000' }]}>
-        <TouchableOpacity activeOpacity={0.7} onPress={() => setOpen((o) => !o)} style={[s.railItem, { flexDirection: dir, justifyContent: 'flex-end' }]}>
-          {open && <Text style={[s.railTxt, { color: colors.muted }]}>القائمة</Text>}
-          <View style={s.railIcon}><Icon name={open ? 'close' : 'menu'} size={17} color={colors.muted} /></View>
-        </TouchableOpacity>
+    <View pointerEvents="box-none" style={{ position: 'absolute', top: ins + 6, left: 12, right: 12, zIndex: 30 }}>
+      <View style={[s.bar, { backgroundColor: colors.light ? 'rgba(255,255,255,0.72)' : 'rgba(18,26,48,0.78)', borderColor: colors.light ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.18)' }]}>
+        <View pointerEvents="none" style={s.barSheen} />
         {items.map((i) => {
           const on = value === i.id;
           return (
-            <TouchableOpacity key={i.id} activeOpacity={0.75} onPress={() => { onChange(i.id); setOpen(false); }}
-              style={[s.railItem, { flexDirection: dir, justifyContent: 'flex-end' }, on && { backgroundColor: colors.primary + '55' }]}>
-              {open && <Text numberOfLines={1} style={[s.railTxt, { color: on ? colors.gold : colors.text }]}>{i.label}</Text>}
-              <View style={s.railIcon}><Icon name={i.icon} size={19} color={on ? colors.gold : colors.text} /></View>
+            <TouchableOpacity key={i.id} activeOpacity={0.75} onPress={() => onChange(i.id)}
+              style={[s.barItem, on && { backgroundColor: colors.primary + '55', borderColor: colors.primary + '88' }]}>
+              <Icon name={i.icon} size={19} color={on ? colors.gold : colors.text} />
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.0} style={[s.barTxt, { color: on ? colors.gold : colors.muted }]}>{i.label}</Text>
             </TouchableOpacity>
           );
         })}
-        {open && (
-          <>
-            <TouchableOpacity onPress={() => setRail({ side: side === 'right' ? 'left' : 'right' })} style={[s.railItem, { flexDirection: dir, justifyContent: 'flex-end' }]}>
-              <Text style={[s.railTxt, { color: colors.muted }]}>{side === 'right' ? 'انقل لليسار' : 'انقل لليمين'}</Text>
-              <View style={s.railIcon}><Icon name={side === 'right' ? 'chevL' : 'chevR'} size={17} color={colors.muted} /></View>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => { setRail({ hidden: true }); setOpen(false); }} style={[s.railItem, { flexDirection: dir, justifyContent: 'flex-end' }]}>
-              <Text style={[s.railTxt, { color: colors.muted }]}>إخفاء</Text>
-              <View style={s.railIcon}><Icon name={side === 'right' ? 'chevR' : 'chevL'} size={17} color={colors.muted} /></View>
-            </TouchableOpacity>
-          </>
-        )}
       </View>
     </View>
   );
@@ -173,6 +128,10 @@ export const fmtHM = (h: number, m: number) => {
 };
 
 const s = StyleSheet.create({
+  bar: { flexDirection: 'row-reverse', height: BAR_H, borderRadius: 24, borderWidth: 1, padding: 4, gap: 2, overflow: 'hidden', elevation: 8, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  barSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 22, backgroundColor: 'rgba(255,255,255,0.07)' },
+  barItem: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 19, borderWidth: 1, borderColor: 'transparent', gap: 2, minWidth: 0 },
+  barTxt: { fontSize: 10.5 },
   rail: { borderRadius: 18, borderWidth: 1, padding: 3, gap: 2, elevation: 6, shadowOpacity: 0.28, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
   railItem: { alignItems: 'center', borderRadius: 14, minHeight: 36, paddingHorizontal: 2 },
   railIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
