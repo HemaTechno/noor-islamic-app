@@ -124,7 +124,11 @@ function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<s
     }
   }
   events.sort((a, b) => a.t - b.t);
-  return { entries, events: events.slice(0, 900) };
+  // the native layer holds 900 events: never let reminders crowd out adhan/pre-prayer alerts for later days
+  const isPrayer = (e: Ev) => e.title.startsWith('حان') || e.title.startsWith('بقي');
+  const prayerEv = events.filter(isPrayer);
+  const otherEv = events.filter((e) => !isPrayer(e)).slice(0, Math.max(0, 900 - prayerEv.length));
+  return { entries, events: [...prayerEv, ...otherEv].sort((a, b) => a.t - b.t) };
 }
 
 /** Computes everything offline and hands it to the native alarm/notification/widget layer. */
