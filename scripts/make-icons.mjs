@@ -11,9 +11,9 @@ const place = async (size, inner, bg) => {
   return sharp({ create: { width: size, height: size, channels: 4, background: bg } }).composite([{ input: l, gravity: 'center' }]).png();
 };
 await (await place(1024, 800, BG)).toFile('assets/icon.png');
-await (await place(1024, 640, { r: 0, g: 0, b: 0, alpha: 0 })).toFile('assets/adaptive-foreground.png');
+await (await place(1024, 580, { r: 0, g: 0, b: 0, alpha: 0 })).toFile('assets/adaptive-foreground.png');
 await sharp({ create: { width: 1024, height: 1024, channels: 4, background: BG } }).png().toFile('assets/adaptive-background.png');
-await (await place(512, 460, { r: 0, g: 0, b: 0, alpha: 0 })).toFile('assets/splash-icon.png');
+await (await place(1024, 560, { r: 0, g: 0, b: 0, alpha: 0 })).toFile('assets/splash-icon.png');
 console.log('Icons generated');
 
 // status-bar icon: cream parts of the logo become white, the rest transparent
