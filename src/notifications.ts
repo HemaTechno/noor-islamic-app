@@ -56,13 +56,13 @@ function resolveSound(id: string, s: Settings): string {
   return SOUNDS.some((o) => o.id === id) ? id : 'adhan_1';
 }
 
-type Ev = { t: number; title: string; body: string; sound: string };
+type Ev = { t: number; title: string; body: string; sound: string; iqama?: number };
 
 function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<string, boolean>) {
   const entries: any[] = [];
   const events: Ev[] = [];
   const now = Date.now();
-  const push = (t: Date, title: string, body: string, sound: string) => { if (t.getTime() > now) events.push({ t: t.getTime(), title, body, sound }); };
+  const push = (t: Date, title: string, body: string, sound: string, iqama?: number) => { if (t.getTime() > now) events.push(iqama ? { t: t.getTime(), title, body, sound, iqama } : { t: t.getTime(), title, body, sound }); };
   for (let d = 0; d < 8; d++) {
     const day = new Date();
     day.setDate(day.getDate() + d);
@@ -72,11 +72,10 @@ function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<s
     for (const k of PRAYER_KEYS) {
       entries.push({ k, n: PRAYER_NAMES[k], t: t[k].getTime(), day: dayKey, dk: doneKey(day), hijri: h });
       if (s.alertsOn && s.alert[k]) {
-        push(t[k], k === 'sunrise' ? 'حان وقت الشروق' : `حان الآن موعد صلاة ${PRAYER_NAMES[k]}`, k === 'sunrise' ? 'انتهى وقت الفجر' : 'حيّ على الصلاة', resolveSound(s.sound[k], s));
+        push(t[k], k === 'sunrise' ? 'حان وقت الشروق' : `حان الآن موعد صلاة ${PRAYER_NAMES[k]}`, k === 'sunrise' ? 'انتهى وقت الفجر' : 'حيّ على الصلاة', resolveSound(s.sound[k], s), k !== 'sunrise' && s.iqamaOn !== false ? (s.iqamaMins?.[k as 'fajr'] ?? 0) : 0);
       }
       if (s.alertsOn && k !== 'sunrise') {
         if (s.preMin > 0) push(new Date(t[k].getTime() - s.preMin * 60000), `بقي ${s.preMin} دقيقة على صلاة ${PRAYER_NAMES[k]}`, 'استعدّ للصلاة', 'default');
-        if (s.iqamaMin > 0) push(new Date(t[k].getTime() + s.iqamaMin * 60000), `إقامة صلاة ${PRAYER_NAMES[k]}`, 'قومو إلى صلاتكم', 'default');
       }
     }
     // streak reminder: 23:30, only while today's five fards are not all confirmed
