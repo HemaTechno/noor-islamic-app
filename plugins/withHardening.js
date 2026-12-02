@@ -47,6 +47,7 @@ module.exports = function withHardening(config) {
     const rules = `
 # Baseera
 -keep class expo.modules.baseeraprayer.** { *; }
+-keep class com.k2fsa.sherpa.onnx.** { *; }
 -repackageclasses ''
 -allowaccessmodification
 -dontwarn **
