@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { AppState } from 'react-native';
-import { saveBackupFile, readBackupFile, restartApp } from './native';
+import { saveBackupFile, readBackupFile, restartApp, hasStorageAccess } from './native';
 import { showDialog } from './components/Dialog';
 
 const ARMED = 'backup-armed-v1';
@@ -49,33 +49,51 @@ export function scheduleSave(delay = 4000) {
   timer = setTimeout(() => { saveNow(); }, delay);
 }
 
-/** Runs once at startup: restores automatically after a reinstall when the saved file is reachable, else offers the picker. Then keeps the file fresh. */
+let watching = false;
+function startKeepFresh() {
+  if (watching) return;
+  watching = true;
+  AppState.addEventListener('change', (st) => { if (st !== 'active') saveNow(); });
+  scheduleSave(8000);
+}
+
+/**
+ * First run on a new install: looks for the backup file by itself. Called when the permission screen is done
+ * (file access was asked there), and again at startup. Falls back to the file picker only when nothing is found.
+ */
+export async function tryAutoRestore(askPicker = true): Promise<boolean> {
+  try {
+    if (await AsyncStorage.getItem(ARMED)) { startKeepFresh(); return false; }
+    const txt = readBackupFile();
+    if (txt && (await applyBackup(txt))) {
+      showDialog({ title: 'رجّعنا إعداداتك', body: 'لقينا النسخة الاحتياطية ورجّعنا كل حاجة (الإعدادات، الإقامة، الاستريك، التسبيح).', buttons: [{ text: 'تمام', style: 'primary', onPress: () => restartApp() }] });
+      return true;
+    }
+    if (!askPicker) return false;
+    await AsyncStorage.setItem(ARMED, '1');
+    startKeepFresh();
+    showDialog({
+      title: 'مالقيناش نسخة احتياطية',
+      body: hasStorageAccess()
+        ? 'مفيش ملف baseera-backup.json في Documents/Baseera. لو عندك ملف في مكان تاني اختاره بإيدك.'
+        : 'عشان نلاقي نسختك لوحدنا لازم تسمح لبصيرة بالوصول للملفات (من الإعدادات > النسخ الاحتياطي). أو اختار الملف بإيدك.',
+      buttons: [
+        { text: 'اختار الملف', style: 'primary', onPress: () => { restoreFromPicker(); } },
+        { text: 'ابدأ جديد', style: 'ghost' },
+      ],
+    });
+  } catch {}
+  return false;
+}
+
+/** Startup: existing installs just keep the file fresh. A brand-new install waits for the permission screen, then restores. */
 export async function initBackup() {
   try {
     const armed = await AsyncStorage.getItem(ARMED);
-    if (!armed) {
-      const fresh = (await AsyncStorage.getItem('settings-v4')) == null;
-      if (!fresh) {
-        await AsyncStorage.setItem(ARMED, '1');
-      } else {
-        const txt = readBackupFile();
-        if (txt && (await applyBackup(txt))) {
-          showDialog({ title: 'رجّعنا إعداداتك', body: 'لقينا النسخة الاحتياطية ورجّعنا كل حاجة (الإعدادات، الإقامة، الاستريك، التسبيح).', buttons: [{ text: 'تمام', style: 'primary', onPress: () => restartApp() }] });
-          return;
-        }
-        await AsyncStorage.setItem(ARMED, '1');
-        showDialog({
-          title: 'عندك نسخة قديمة؟',
-          body: 'لو كنت مستخدم بصيرة قبل كده وعندك ملف baseera-backup.json في مجلد Documents/Baseera، اختاره ونرجّع كل حاجة.',
-          buttons: [
-            { text: 'اختار الملف', style: 'primary', onPress: () => { restoreFromPicker(); } },
-            { text: 'لا، ابدأ جديد', style: 'ghost' },
-          ],
-        });
-        return;
-      }
-    }
-    AppState.addEventListener('change', (st) => { if (st !== 'active') saveNow(); });
-    scheduleSave(8000);
+    if (armed) { startKeepFresh(); return; }
+    const fresh = (await AsyncStorage.getItem('settings-v4')) == null;
+    if (!fresh) { await AsyncStorage.setItem(ARMED, '1'); startKeepFresh(); return; }
+    // fresh install: if file access is already granted, restore now; otherwise the permission screen calls tryAutoRestore when it closes
+    if (hasStorageAccess()) { await tryAutoRestore(false); }
   } catch {}
 }
