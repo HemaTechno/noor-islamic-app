@@ -272,7 +272,7 @@ class QuranMediaService : Service() {
   private fun build(): Notification {
     val t = QuranMedia.tracks.getOrNull(QuranMedia.index)
     val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
-    b.setSmallIcon(R.drawable.baseera_ic_moon)
+    b.setSmallIcon(R.drawable.baseera_ic_notif)
       .setContentTitle(t?.title ?: "تلاوة القرآن")
       .setContentText(t?.artist ?: "بصيرة")
       .setContentIntent(Core.launchIntent(this))
