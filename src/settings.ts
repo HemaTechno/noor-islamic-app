@@ -36,7 +36,9 @@ export type Settings = {
   alert: Record<PrayerKey, boolean>;
   sound: Record<PrayerKey, string>;
   preMin: number; // reminder before prayer, 0 = off
-  iqamaMin: number; // 0 = off
+  iqamaMin: number; // legacy, unused
+  iqamaOn: boolean; // after the adhan: message + countdown to iqama, lock starts at iqama
+  iqamaMins: Record<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', number>; // minutes after the adhan
   statusNotif: boolean;
   alertsOn: boolean;
   lock: boolean;
@@ -57,6 +59,8 @@ export const DEFAULTS: Settings = {
   sound: { fajr: 'adhan_1', sunrise: 'default', dhuhr: 'adhan_1', asr: 'adhan_1', maghrib: 'adhan_1', isha: 'adhan_1' },
   preMin: 0,
   iqamaMin: 0,
+  iqamaOn: true,
+  iqamaMins: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15 },
   statusNotif: true,
   alertsOn: true,
   lock: false,
