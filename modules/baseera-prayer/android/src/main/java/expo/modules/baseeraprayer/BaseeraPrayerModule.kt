@@ -104,8 +104,33 @@ class BaseeraPrayerModule : Module() {
     Function("downloadCancelled") { Core.dlCancel }
     Function("downloadResetCancel") { Core.dlCancel = false; true }
 
+    fun docsDir(): java.io.File = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "Baseera")
+    fun storageOk(): Boolean = if (Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager()
+      else ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    Function("hasStorageAccess") { try { storageOk() } catch (e: Throwable) { false } }
+
+    Function("openStorageSettings") {
+      try {
+        val i = if (Build.VERSION.SDK_INT >= 30) Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + ctx.packageName))
+          else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { ctx.startActivity(i) } catch (e: Throwable) {
+          ctx.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+      } catch (e: Throwable) {}
+    }
+
     Function("saveBackup") { json: String ->
       try {
+        // With file access the backup is a plain file that survives uninstall and is found again by a fresh install.
+        if (storageOk()) {
+          try {
+            val dir = docsDir(); dir.mkdirs()
+            java.io.File(dir, "baseera-backup.json").writeText(json)
+            return@Function true
+          } catch (e: Throwable) {}
+        }
         val cr = ctx.contentResolver
         if (Build.VERSION.SDK_INT >= 29) {
           val col = android.provider.MediaStore.Files.getContentUri("external")
@@ -124,8 +149,7 @@ class BaseeraPrayerModule : Module() {
           cr.openOutputStream(u, "wt")!!.use { it.write(json.toByteArray(Charsets.UTF_8)) }
           true
         } else {
-          val dir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "Baseera")
-          dir.mkdirs()
+          val dir = docsDir(); dir.mkdirs()
           java.io.File(dir, "baseera-backup.json").writeText(json)
           true
         }
@@ -133,21 +157,24 @@ class BaseeraPrayerModule : Module() {
     }
 
     Function("readBackup") {
+      var out = ""
       try {
-        val cr = ctx.contentResolver
-        if (Build.VERSION.SDK_INT >= 29) {
+        val f = java.io.File(docsDir(), "baseera-backup.json")
+        if (f.exists() && f.canRead()) out = f.readText()
+      } catch (e: Throwable) {}
+      if (out.isEmpty() && Build.VERSION.SDK_INT >= 29) {
+        try {
+          val cr = ctx.contentResolver
           val col = android.provider.MediaStore.Files.getContentUri("external")
           var uri: Uri? = null
           cr.query(col, arrayOf(android.provider.MediaStore.MediaColumns._ID), "${android.provider.MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?", arrayOf("baseera-backup.json", "Documents/Baseera%"), null)?.use {
             if (it.moveToFirst()) uri = android.content.ContentUris.withAppendedId(col, it.getLong(0))
           }
-          val u = uri ?: return@Function ""
-          cr.openInputStream(u)!!.use { String(it.readBytes(), Charsets.UTF_8) }
-        } else {
-          val f = java.io.File(java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "Baseera"), "baseera-backup.json")
-          if (f.exists()) f.readText() else ""
-        }
-      } catch (e: Throwable) { "" }
+          val u = uri
+          if (u != null) out = cr.openInputStream(u)!!.use { String(it.readBytes(), Charsets.UTF_8) }
+        } catch (e: Throwable) {}
+      }
+      out
     }
 
     Function("restartApp") {
