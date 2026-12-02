@@ -31,7 +31,7 @@ function PlayerBar({ st, title, saved, onClose, onToggle, onPrev, onNext, onSeek
 
   return (
     <View style={[s.barWrap, { bottom: Math.max(12, ins.bottom + 4) + 70 }]}>
-      <Glass strong style={s.bar}>
+      <Glass strong style={[s.bar, { backgroundColor: colors.light ? 'rgba(255,255,255,0.97)' : 'rgba(14,20,24,0.97)' }]}>
         <View style={s.barTop}>
           <View style={s.barText}>
             <Text style={s.barTitle} numberOfLines={1} maxFontSizeMultiplier={1.1}>{title}</Text>
