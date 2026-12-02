@@ -39,6 +39,8 @@ export type Settings = {
   statusNotif: boolean;
   alertsOn: boolean;
   lock: boolean;
+  lockMin: number; // the prayer question closes itself after this many minutes
+  lockSnooze: number; // how many times it can be postponed
   dhikrAudio: DhikrAudioItem[];
   nudge: boolean; // repeat a reminder every 5 min after the adhan until the prayer is confirmed
   widget: WidgetCfg;
@@ -61,6 +63,8 @@ export const DEFAULTS: Settings = {
   statusNotif: true,
   alertsOn: true,
   lock: false,
+  lockMin: 10,
+  lockSnooze: 2,
   dhikrAudio: DHIKR_CLIPS.map((c) => ({ id: c.id, on: false, everyMin: 60, loud: false })),
   nudge: true,
   widget: { bg: '#0F1D3A', alpha: 235, radius: 28, text: '#FFFFFF', accent: '#4FE3BF', showCity: true, showHijri: true },
