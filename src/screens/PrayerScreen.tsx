@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, ScrollView, TouchableOpacity } from 'react-native';
 import { showDialog } from '../components/Dialog';
 import { previewSound } from '../native';
+import { onDoneSynced } from '../doneSync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Screen, Glass } from '../components/Glass';
 import { getCoords, Coords } from '../location';
@@ -94,8 +95,9 @@ export default function PrayerScreen() {
       if (raw) setDone(JSON.parse(raw));
     })();
     const off = onSettings(setSt);
+    const offDone = onDoneSynced(async () => { try { const r = await AsyncStorage.getItem('prayer-done'); if (r) setDone(JSON.parse(r)); } catch {} });
     const t = setInterval(() => setNow(new Date()), 30000);
-    return () => { clearInterval(t); off(); };
+    return () => { clearInterval(t); off(); offDone(); };
   }, []);
 
   const streakInfo = useMemo(() => streakStats(done), [done]);
