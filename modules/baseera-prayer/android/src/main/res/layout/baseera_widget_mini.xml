@@ -1,13 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
-    <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/baseera_bg_r28" />
+<ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/baseera_bg_r28" />
 <ImageView android:id="@+id/sheen" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/baseera_sheen_r28" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="10dp">
-        <ImageView android:id="@+id/ic0" android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/baseera_ic_notif" />
-        <TextView android:id="@+id/next_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="#FF4FE3BF" android:textSize="15sp" android:textStyle="bold" />
-        <Chronometer android:id="@+id/countdown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="30sp" android:textStyle="bold" android:fontFamily="sans-serif-light" />
-        <TextView android:id="@+id/tm0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#B3FFFFFF" android:textSize="12sp" />
-        <TextView android:id="@+id/hijri" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textColor="#B3FFFFFF" android:textSize="11sp" android:singleLine="true" />
-    </LinearLayout>
+<LinearLayout android:id="@+id/blk" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingTop="10dp" android:paddingBottom="26dp">
+    <ImageView android:id="@+id/ic0" android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/baseera_ic_notif" />
+    <TextView android:id="@+id/next_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="#FF4FE3BF" android:textSize="14sp" android:textStyle="bold" android:singleLine="true" />
+    <Chronometer android:id="@+id/countdown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="28sp" android:fontFamily="sans-serif-light" />
+    <TextView android:id="@+id/tm0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#B3FFFFFF" android:textSize="12sp" android:gravity="center" />
+    <TextView android:id="@+id/hijri" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textColor="#B3FFFFFF" android:textSize="11sp" android:singleLine="true" />
+</LinearLayout>
+<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:paddingBottom="22dp" android:paddingLeft="8dp" android:paddingRight="8dp"><LinearLayout android:id="@+id/pl_box" android:visibility="gone" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:layoutDirection="rtl">
+<TextView android:id="@+id/pl_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="14sp" android:gravity="center" android:textStyle="bold" android:singleLine="true" />
+<TextView android:id="@+id/pl_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FF4FE3BF" android:textSize="11sp" android:gravity="center" android:singleLine="true" />
+<LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center" android:layout_marginTop="4dp" android:layoutDirection="ltr"><ImageView android:id="@+id/pl_prev" android:layout_width="28dp" android:layout_height="28dp" android:padding="7dp" android:layout_marginLeft="8dp" android:layout_marginRight="8dp" android:src="@drawable/baseera_mi_prev" /><ImageView android:id="@+id/pl_play" android:layout_width="36dp" android:layout_height="36dp" android:padding="8dp" android:layout_marginLeft="8dp" android:layout_marginRight="8dp" android:src="@drawable/baseera_mi_play" android:background="@drawable/baseera_w_play_bg" /><ImageView android:id="@+id/pl_next" android:layout_width="28dp" android:layout_height="28dp" android:padding="7dp" android:layout_marginLeft="8dp" android:layout_marginRight="8dp" android:src="@drawable/baseera_mi_next" /></LinearLayout>
+</LinearLayout></FrameLayout>
+<ImageView android:id="@+id/wlogo" android:layout_width="16dp" android:layout_height="16dp" android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="8dp" android:src="@drawable/baseera_ic_notif" android:tint="#B34FE3BF" />
 </FrameLayout>
