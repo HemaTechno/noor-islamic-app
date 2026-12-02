@@ -7,6 +7,10 @@ import android.content.Intent
 
 class PrayerReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
+    try { handle(context, intent) } catch (t: Throwable) {}
+  }
+
+  private fun handle(context: Context, intent: Intent) {
     if (intent.action == Core.ACTION_DL_CANCEL) { Core.dlCancel = true; Core.downloadClear(context); return }
     val data = Core.load(context)
     when (intent.action) {
