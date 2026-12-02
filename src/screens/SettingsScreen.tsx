@@ -15,6 +15,7 @@ import { SOUNDS, reschedule } from '../notifications';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Application from 'expo-application';
 import { PREVIEW } from '../sounds';
+import { saveNow, restoreFromPicker } from '../backup';
 import { showAutostartGuide } from '../autostartGuide';
 import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock } from '../native';
 
@@ -262,6 +263,13 @@ export default function SettingsScreen() {
         <Section icon="info">معلومات</Section>
         <Card>
           <Text style={s.ver}>الإصدار {Application.nativeApplicationVersion || '—'} (كود {Application.nativeBuildVersion || '—'})</Text>
+        </Card>
+        <Card>
+          <Text style={s.hint}>النسخة الاحتياطية بتتحفظ لوحدها في Documents/Baseera كل ما تقفل التطبيق.</Text>
+          <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+            <Chip label="احفظ نسخة الآن" on onPress={async () => { const ok = await saveNow(); showDialog({ title: ok ? 'اتحفظت' : 'ماتحفظتش', body: ok ? 'الملف: Documents/Baseera/baseera-backup.json' : 'جرّب تاني.' }); }} />
+            <Chip label="استرجاع من ملف" on onPress={() => { restoreFromPicker(); }} />
+          </View>
         </Card>
         <TouchableOpacity activeOpacity={0.85} onPress={() => Linking.openURL('https://www.facebook.com/ibrahim.sobhy.5099?mibextid=ZbWKwL').catch(() => {})} style={s.devBtn}>
           <Icon name="heart" size={18} color={colors.bgTop} />
