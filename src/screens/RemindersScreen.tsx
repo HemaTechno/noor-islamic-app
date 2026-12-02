@@ -2,7 +2,7 @@ import { IconName } from '../components/Icon';
 import React from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { Screen } from '../components/Glass';
-import { Card, Title, Stepper, ToggleRow, Section, fmtHM } from '../components/ui';
+import { Card, Title, Stepper, ToggleRow, Section, fmtHM, useTopPad } from '../components/ui';
 import { useSettings } from '../useSettings';
 import { Reminders } from '../settings';
 import { colors, lazyStyles } from '../theme';
@@ -10,6 +10,7 @@ import { colors, lazyStyles } from '../theme';
 type TimeKey = 'morning' | 'evening' | 'sleep' | 'kahf' | 'khatma';
 
 export default function RemindersScreen() {
+  const topPad = useTopPad();
   const [st, commit] = useSettings();
   const r = st.reminders;
 
@@ -27,7 +28,7 @@ export default function RemindersScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={s.container}>
+      <ScrollView contentContainerStyle={[s.container, { paddingTop: topPad }]}>
         <Title icon="bell">المنبهات</Title>
 
         <Section icon="sparkles">الصلاة على النبي ﷺ</Section>
