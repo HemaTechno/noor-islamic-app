@@ -112,10 +112,30 @@ class QuranMediaService : Service() {
     QuranMedia.session = s
   }
 
+  private fun restoreLast(): Boolean {
+    if (QuranMedia.tracks.isNotEmpty()) return true
+    val l = ExtraWidgets.lastList(this)
+    if (l.first.isEmpty()) return false
+    QuranMedia.tracks = l.first
+    QuranMedia.index = l.second
+    return true
+  }
+
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    val act = intent?.action
+    if (act != null && act != ACTION_START && act != ACTION_STOP) {
+      // started from a widget button: make sure we are foreground and have a playlist
+      if (!restoreLast()) {
+        try { startForegroundCompat(build()) } catch (e: Throwable) {}
+        try { stopForeground(true) } catch (e: Throwable) {}
+        stopSelf()
+        return START_NOT_STICKY
+      }
+    }
     when (intent?.action) {
       ACTION_START -> {
         val payload = intent.getStringExtra(EXTRA_PAYLOAD) ?: ""
+        try { getSharedPreferences("baseera_quran_last", Context.MODE_PRIVATE).edit().putString("payload", payload).apply() } catch (e: Throwable) {}
         QuranMedia.tracks = QuranMedia.readTracks(payload)
         open(intent.getIntExtra(EXTRA_INDEX, 0), true)
       }
@@ -131,6 +151,7 @@ class QuranMediaService : Service() {
     if (QuranMedia.tracks.isEmpty()) return
     val idx = ((i % QuranMedia.tracks.size) + QuranMedia.tracks.size) % QuranMedia.tracks.size
     QuranMedia.index = idx
+    try { getSharedPreferences("baseera_quran_last", Context.MODE_PRIVATE).edit().putInt("index", idx).apply() } catch (e: Throwable) {}
     val t = QuranMedia.tracks[idx]
     try { QuranMedia.player?.release() } catch (e: Throwable) {}
     QuranMedia.prepared = false
@@ -233,6 +254,7 @@ class QuranMediaService : Service() {
     QuranMedia.playing = false
     QuranMedia.prepared = false
     pushState()
+    try { ExtraWidgets.quran(this) } catch (e: Throwable) {}
     try { QuranMedia.session?.isActive = false } catch (e: Throwable) {}
     try { stopForeground(true) } catch (e: Throwable) {}
     try { nm?.cancel(NOTIF_ID) } catch (e: Throwable) {}
@@ -285,10 +307,10 @@ class QuranMediaService : Service() {
     val art = icon()
     if (art != null) b.setLargeIcon(art)
     val ic = { id: Int -> android.graphics.drawable.Icon.createWithResource(this, id) }
-    b.addAction(Notification.Action.Builder(ic(android.R.drawable.ic_media_previous), "السابق", act(ACTION_PREV)).build())
-    b.addAction(Notification.Action.Builder(ic(if (QuranMedia.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play), if (QuranMedia.playing) "إيقاف مؤقت" else "تشغيل", act(ACTION_TOGGLE)).build())
-    b.addAction(Notification.Action.Builder(ic(android.R.drawable.ic_media_next), "التالي", act(ACTION_NEXT)).build())
-    b.addAction(Notification.Action.Builder(ic(android.R.drawable.ic_menu_close_clear_cancel), "إغلاق", act(ACTION_STOP)).build())
+    b.addAction(Notification.Action.Builder(ic(R.drawable.baseera_mi_prev), "السابق", act(ACTION_PREV)).build())
+    b.addAction(Notification.Action.Builder(ic(if (QuranMedia.playing) R.drawable.baseera_mi_pause else R.drawable.baseera_mi_play), if (QuranMedia.playing) "إيقاف مؤقت" else "تشغيل", act(ACTION_TOGGLE)).build())
+    b.addAction(Notification.Action.Builder(ic(R.drawable.baseera_mi_next), "التالي", act(ACTION_NEXT)).build())
+    b.addAction(Notification.Action.Builder(ic(R.drawable.baseera_mi_close), "إغلاق", act(ACTION_STOP)).build())
     val style = Notification.MediaStyle()
     QuranMedia.session?.let { style.setMediaSession(it.sessionToken) }
     style.setShowActionsInCompactView(0, 1, 2)
@@ -305,6 +327,7 @@ class QuranMediaService : Service() {
 
   private fun publish() {
     try { pushState() } catch (e: Throwable) {}
+    try { ExtraWidgets.quran(this) } catch (e: Throwable) {}
     try {
       val n = build()
       if (QuranMedia.player != null) { startForegroundCompat(n); try { nm?.notify(NOTIF_ID, n) } catch (e: Throwable) {} } else nm?.notify(NOTIF_ID, n)
