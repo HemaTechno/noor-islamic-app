@@ -6,4 +6,5 @@
 <TextView android:id="@+id/a_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="إِنَّ ٱلصَّلَوٰةَ كَانَتْ عَلَى ٱلْمُؤْمِنِينَ كِتَٰبًۭا مَّوْقُوتًۭا" android:textColor="#FFFFFFFF" android:textSize="16sp" android:gravity="center" android:maxLines="4" android:ellipsize="end" android:layout_marginTop="4dp" />
 <TextView android:id="@+id/a_ref" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="سورة النساء ١٠٣" android:textColor="#B3FFFFFF" android:textSize="11sp" android:gravity="center" android:layout_marginTop="4dp" />
 </LinearLayout>
+<ImageView android:id="@+id/wlogo" android:layout_width="11dp" android:layout_height="11dp" android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="3dp" android:src="@drawable/baseera_ic_notif" android:tint="#B34FE3BF" />
 </FrameLayout>
