@@ -70,6 +70,34 @@ object ExtraWidgets {
     } catch (e: Throwable) {}
   }
 
+  /** Once a second while playing and the screen is on: moves only the progress bars (cheap partial update). */
+  fun tickProgress(ctx: Context) {
+    val mgr = AppWidgetManager.getInstance(ctx)
+    val live = QuranMedia.tracks.isNotEmpty() && QuranMedia.prepared
+    val dur = if (live) QuranMedia.durationMs else 0
+    val pos = if (live) (try { QuranMedia.player?.currentPosition ?: 0 } catch (e: Throwable) { 0 }) else 0
+    val p = if (dur > 0) (pos.toLong() * 1000L / dur).toInt().coerceIn(0, 1000) else 0
+    fun mmss(ms: Int): String { val sec = ms / 1000; return "" + (sec / 60) + ":" + (if (sec % 60 < 10) "0" else "") + (sec % 60) }
+    val q = ids(ctx, QuranWidgetProvider::class.java)
+    if (q.isNotEmpty()) try {
+      val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_quran)
+    styled(ctx, rv, 0)
+      rv.setProgressBar(R.id.q_prog, 1000, p, false)
+      rv.setTextViewText(R.id.q_pos, mmss(pos))
+      mgr.partiallyUpdateAppWidget(q, rv)
+    } catch (e: Throwable) {}
+    val a = ids(ctx, AllWidgetProvider::class.java)
+    if (a.isNotEmpty()) try {
+      val rv = RemoteViews(ctx.packageName, R.layout.baseera_widget_all)
+      rv.setProgressBar(R.id.u_prog, 1000, p, false)
+      mgr.partiallyUpdateAppWidget(a, rv)
+    } catch (e: Throwable) {}
+  }
+
+  private fun styled(ctx: Context, rv: RemoteViews, kind: Int) {
+    try { Core.styleBg(ctx, rv, Core.load(ctx)?.optJSONObject("widget"), kind) } catch (e: Throwable) {}
+  }
+
   fun quran(ctx: Context) {
     try { Core.refreshPlayerPages(ctx) } catch (e: Throwable) {}
     val all = ids(ctx, QuranWidgetProvider::class.java)
@@ -108,6 +136,7 @@ object ExtraWidgets {
     if (all.isEmpty()) return
     val p = AdhanVerses.forPrayer(AYAH_KEYS[dayOfYear() % AYAH_KEYS.size])
     val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_ayah)
+    styled(ctx, rv, 0)
     rv.setTextViewText(R.id.a_text, p.first)
     rv.setTextViewText(R.id.a_ref, p.second)
     rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
@@ -121,6 +150,7 @@ object ExtraWidgets {
     var i = sp.getInt("i", dayOfYear() % DHIKR.size)
     if (advance) { i = (i + 1) % DHIKR.size; sp.edit().putInt("i", i).apply() }
     val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_dhikr)
+    styled(ctx, rv, 0)
     rv.setTextViewText(R.id.d_text, DHIKR[i % DHIKR.size])
     val nx = PendingIntent.getBroadcast(ctx, 8200, Intent(ctx, DhikrWidgetProvider::class.java).setAction(ACTION_DHIKR_NEXT), flags())
     rv.setOnClickPendingIntent(R.id.d_next, nx)
@@ -139,6 +169,7 @@ object ExtraWidgets {
     val doneToday = if (so?.optString("day", "") == todayKey) (so?.optInt("done", 0) ?: 0) else 0
     fun ar(n: Int): String = n.toString().map { ch -> "٠١٢٣٤٥٦٧٨٩"[ch - '0'] }.joinToString("")
     val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_streak)
+    styled(ctx, rv, 2)
     rv.setTextViewText(R.id.s_num, cur.toString())
     rv.setTextViewText(R.id.s_lbl, if (cur > 0) "يوم متتالي" else "ابدأ سلسلتك")
     rv.setTextViewText(R.id.s_sub, "اليوم " + ar(doneToday) + " من ٥" + (if (best > 0) " · الأفضل " + ar(best) else ""))
