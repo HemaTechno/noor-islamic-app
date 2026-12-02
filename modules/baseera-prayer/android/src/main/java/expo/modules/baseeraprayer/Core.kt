@@ -638,6 +638,18 @@ object Core {
     if (kind == 0) rv.setOnClickPendingIntent(R.id.city, launchIntent(ctx))
     if (kind == 1) rv.setOnClickPendingIntent(R.id.ic0, launchIntent(ctx)) else rv.setOnClickPendingIntent(R.id.wlogo, launchIntent(ctx))
     val page = pageOf(ctx, kind)
+    // Some launchers (Huawei) re-apply an update on top of the old view, so anything a previous page hid or showed
+    // must be reset explicitly here, otherwise pages draw on top of each other.
+    try {
+      if (kind == 0) {
+        rv.setViewVisibility(R.id.top, View.VISIBLE); rv.setViewVisibility(R.id.row, View.VISIBLE)
+        rv.setViewVisibility(R.id.pg_txt, View.GONE); rv.setViewVisibility(R.id.pl_box, View.GONE)
+      } else {
+        rv.setViewVisibility(R.id.blk, View.VISIBLE); rv.setViewVisibility(R.id.pl_box, View.GONE)
+        rv.setViewVisibility(R.id.tm0, View.VISIBLE)
+      }
+      rv.setViewVisibility(R.id.countdown, View.VISIBLE)
+    } catch (e: Throwable) {}
     rv.setTextColor(R.id.next_label, accent)
     rv.setTextColor(R.id.countdown, textC)
     if (kind == 0) {
@@ -759,7 +771,7 @@ object Core {
       val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls))
       if (ids.isEmpty()) continue
       val rv = render(ctx, layout, kind, data, list, iq)
-      for (id in ids) mgr.updateAppWidget(id, rv)
+      for (id in ids) { try { mgr.updateAppWidget(id, rv) } catch (e: Throwable) {} }
     }
   }
 
