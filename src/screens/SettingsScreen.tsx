@@ -131,7 +131,7 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <Sidebar top={50} items={TABS as any} value={tab} onChange={(id) => setTab(id as any)} />
-      <ScrollView contentContainerStyle={[s.container, { paddingTop: rail.top }]}>
+      <ScrollView style={{ marginTop: rail.top - 12 }} contentContainerStyle={[s.container, { paddingTop: 12 }]}>
         <Title icon="settings">الإعدادات</Title>
         {tab === 'look' && (<>
         <Section icon="palette">المظهر</Section>
