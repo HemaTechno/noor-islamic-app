@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, ScrollView, TouchableOpacity } from 'react-native';
 import { showDialog } from '../components/Dialog';
-import { previewSound } from '../native';
+import { previewSound, cancelLock } from '../native';
 import { onDoneSynced } from '../doneSync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Screen, Glass } from '../components/Glass';
@@ -132,7 +132,7 @@ export default function PrayerScreen() {
       const nd = { ...done, [key]: !done[key] };
       setDone(nd);
       await AsyncStorage.setItem('prayer-done', JSON.stringify(nd));
-      if (!done[key]) { try { previewSound('success'); } catch {} }
+      if (!done[key]) { try { previewSound('success'); } catch {} try { cancelLock(k); } catch {} }
       reschedule();
     };
     if (done[key]) { apply(); return; }
