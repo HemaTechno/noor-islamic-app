@@ -413,7 +413,7 @@ object Core {
     } catch (e: Throwable) {}
   }
 
-  private fun logoBmp(ctx: Context): Bitmap? = try { BitmapFactory.decodeResource(ctx.resources, R.drawable.baseera_logo) } catch (e: Throwable) { null }
+  fun logoBmp(ctx: Context): Bitmap? = try { BitmapFactory.decodeResource(ctx.resources, R.drawable.baseera_logo) } catch (e: Throwable) { null }
 
   fun updateStatus(ctx: Context, next: Entry?, data: JSONObject? = null, list: List<Entry> = emptyList()) {
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -599,7 +599,7 @@ object Core {
     }
   }
 
-  private fun styleBg(ctx: Context, rv: RemoteViews, w: JSONObject?, kind: Int) {
+  fun styleBg(ctx: Context, rv: RemoteViews, w: JSONObject?, kind: Int) {
     if (drawBg(ctx, rv, w, kind)) return
     val bg = parseColor(w?.optString("bg", "#0F1D3A"), 0xFF0F1D3A.toInt())
     val alpha = (w?.optInt("alpha", 215) ?: 215).coerceIn(0, 255)
