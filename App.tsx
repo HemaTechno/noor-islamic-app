@@ -16,6 +16,7 @@ import { loadSettings, onSettings } from './src/settings';
 import { WelcomeAndUpdate, useRemote } from './src/components/RemoteUI';
 import { DialogHost } from './src/components/Dialog';
 import { OnboardingGate } from './src/components/Onboarding';
+import { PermissionsGate } from './src/components/PermissionsGate';
 import * as Font from 'expo-font';
 
 // One refined UI font everywhere (regular / semibold), applied to every <Text> that has no font of its own.
@@ -106,6 +107,7 @@ export default function App() {
       <WelcomeAndUpdate cfg={cfg} />
       <DialogHost />
       <OnboardingGate />
+      <PermissionsGate />
     </NavigationContainer>
   );
 }
