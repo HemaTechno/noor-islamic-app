@@ -167,8 +167,14 @@ export default function SettingsScreen() {
           <Slider value={w.radius / 48} onChange={(v) => commit((x) => { x.widget.radius = Math.round(v * 48); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
           <Text style={s.lbl}>الشفافية: {Math.round((w.alpha / 255) * 100)}%</Text>
           <Slider value={w.alpha / 255} onChange={(v) => commit((x) => { x.widget.alpha = Math.max(25, Math.round(v * 255)); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
+          <Text style={s.lbl}>لغة اسم المدينة</Text>
+          <View style={s.wrap}>
+            <Chip label="عربي" on={(st.cityLang || 'ar') === 'ar'} onPress={() => commit((x) => { x.cityLang = 'ar'; })} />
+            <Chip label="English" on={st.cityLang === 'en'} onPress={() => commit((x) => { x.cityLang = 'en'; })} />
+          </View>
           <ToggleRow label="إظهار المدينة" value={w.showCity} onChange={(v) => commit((x) => { x.widget.showCity = v; })} />
           <ToggleRow label="إظهار التاريخ الهجري" value={w.showHijri} onChange={(v) => commit((x) => { x.widget.showHijri = v; })} />
+          <Chip label="تطبيق على الشاشة الرئيسية الآن" on onPress={() => { reschedule(); showDialog({ title: 'تم', body: 'الويدجت اتحدّث على الشاشة الرئيسية.', icon: 'check' as any }); }} style={{ alignSelf: 'flex-end', marginTop: 10 }} />
         </Card>
 
         </>)}
