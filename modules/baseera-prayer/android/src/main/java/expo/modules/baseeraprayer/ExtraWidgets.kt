@@ -34,7 +34,7 @@ object ExtraWidgets {
     try { streak(ctx) } catch (e: Throwable) {}
   }
 
-  private fun svc(ctx: Context, action: String, code: Int): PendingIntent {
+  fun svc(ctx: Context, action: String, code: Int): PendingIntent {
     val i = Intent(ctx, QuranMediaService::class.java).setAction(action)
     return if (Build.VERSION.SDK_INT >= 26) PendingIntent.getForegroundService(ctx, 8100 + code, i, flags()) else PendingIntent.getService(ctx, 8100 + code, i, flags())
   }
@@ -45,6 +45,7 @@ object ExtraWidgets {
   }
 
   fun quran(ctx: Context) {
+    try { Core.refreshPlayerPages(ctx) } catch (e: Throwable) {}
     val all = ids(ctx, QuranWidgetProvider::class.java)
     if (all.isEmpty()) return
     val last = lastList(ctx)
@@ -97,11 +98,17 @@ object ExtraWidgets {
   fun streak(ctx: Context) {
     val all = ids(ctx, StreakWidgetProvider::class.java)
     if (all.isEmpty()) return
-    val cur = Core.load(ctx)?.optJSONObject("streak")?.optInt("cur", 0) ?: 0
+    val so = Core.load(ctx)?.optJSONObject("streak")
+    val cur = so?.optInt("cur", 0) ?: 0
+    val best = so?.optInt("best", 0) ?: 0
+    val c = Calendar.getInstance()
+    val todayKey = "" + c.get(Calendar.YEAR) + "-" + (c.get(Calendar.MONTH) + 1) + "-" + c.get(Calendar.DAY_OF_MONTH)
+    val doneToday = if (so?.optString("day", "") == todayKey) (so?.optInt("done", 0) ?: 0) else 0
+    fun ar(n: Int): String = n.toString().map { ch -> "٠١٢٣٤٥٦٧٨٩"[ch - '0'] }.joinToString("")
     val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_streak)
     rv.setTextViewText(R.id.s_num, cur.toString())
     rv.setTextViewText(R.id.s_lbl, if (cur > 0) "يوم متتالي" else "ابدأ سلسلتك")
-    rv.setTextViewText(R.id.s_sub, if (cur > 0) "حافظ عليها" else "صلّ كل الصلوات اليوم")
+    rv.setTextViewText(R.id.s_sub, "اليوم " + ar(doneToday) + " من ٥" + (if (best > 0) " · الأفضل " + ar(best) else ""))
     rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
     AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv)
   }
