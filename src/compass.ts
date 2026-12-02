@@ -38,12 +38,12 @@ export function angDiff(a: number, b: number): number {
  * Circular smoothing: moves `prev` toward `cur` along the shortest arc (never the long way round the 359/0 wrap).
  * Small moves are damped hard (steady needle), big moves follow quickly (no lag). Moves under `dead` degrees are ignored.
  */
-export function smoothAngle(prev: number | null, cur: number, dead = 0.4): number {
+export function smoothAngle(prev: number | null, cur: number, dead = 0.25): number {
   if (prev === null) return ((cur % 360) + 360) % 360;
   const d = angDiff(prev, cur);
   const ad = Math.abs(d);
   if (ad < dead) return prev;
-  const k = ad > 40 ? 0.7 : ad > 15 ? 0.45 : ad > 5 ? 0.28 : 0.16;
+  const k = ad > 15 ? 0.85 : ad > 5 ? 0.6 : ad > 1.5 ? 0.35 : 0.16;
   return (((prev + d * k) % 360) + 360) % 360;
 }
 
