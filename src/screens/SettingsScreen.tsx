@@ -180,13 +180,15 @@ export default function SettingsScreen() {
           <ToggleRow label="عدّاد الصلاة القادمة في الإشعارات" value={st.statusNotif} onChange={(v) => commit((x) => { x.statusNotif = v; })} />
           <ToggleRow label="تذكير كل ٥ دقائق لحد ما تسجّل الصلاة" value={st.nudge !== false} onChange={(v) => commit((x) => { x.nudge = v; })} />
           <ToggleRow label="قفل الشاشة عند دخول الوقت" value={!!st.lock} onChange={(v) => commit((x) => { x.lock = v; })} />
+          {!!st.lock && <Stepper label="يقفل لوحده بعد (دقيقة)" value={st.lockMin ?? 10} min={1} max={60} step={1} onChange={(v) => commit((x) => { x.lockMin = v; })} />}
+          {!!st.lock && <Stepper label="عدد مرات التأجيل" value={st.lockSnooze ?? 2} min={0} max={5} step={1} onChange={(v) => commit((x) => { x.lockSnooze = v; })} />}
           {!!st.lock && !overlayOk && (
             <View style={{ marginTop: 4 }}>
-              <Text style={s.hint}>محتاج إذن «العرض فوق التطبيقات» عشان يظهر فوق باقي البرامج. من غير الإذن مش هيظهر.</Text>
+              <Text style={s.hint}>من غير إذن «العرض فوق التطبيقات» هيظهر كإشعار فقط، وفوق باقي البرامج محتاج الإذن.</Text>
               <Chip label="السماح بالعرض فوق التطبيقات" on onPress={openOverlaySettings} style={{ alignSelf: 'flex-end', marginTop: 6 }} />
             </View>
           )}
-          {!!st.lock && overlayOk && <Chip label="تجربة القفل" onPress={testLock} style={{ alignSelf: 'flex-end', marginTop: 6 }} />}
+          {!!st.lock && <Chip label="تجربة القفل" onPress={testLock} style={{ alignSelf: 'flex-end', marginTop: 6 }} />}
           {!dndOk && (
             <View style={{ marginTop: 10 }}>
               <Text style={s.hint}>عشان الأذان يسمع في الوضع الصامت، اسمح للتطبيق بتجاوز «عدم الإزعاج».</Text>
