@@ -36,7 +36,7 @@ export default function ToolsScreen() {
   return (
     <View style={{ flex: 1 }}>
       <Sidebar top={50} items={[{ id: 'qibla', label: 'القبلة', icon: 'qibla' }, { id: 'tasbih', label: 'السبحة', icon: 'tasbih' }, { id: 'salawat', label: 'الصلاة ﷺ', icon: 'sparkles' }, { id: 'audio', label: 'ذكر صوتي', icon: 'volume' }]} value={tab} onChange={setTab} />
-      <View style={{ flex: 1, paddingTop: 30, ...rail.pad() }}>
+      <View style={{ flex: 1, ...rail.pad() }}>
         {tab === 'qibla' && <QiblaScreen />}
         {tab === 'tasbih' && <TasbihScreen />}
         {tab === 'salawat' && <Screen><Salawat /></Screen>}
