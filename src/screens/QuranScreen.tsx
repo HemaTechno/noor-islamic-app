@@ -111,10 +111,10 @@ export default function QuranScreen() {
       {mode === 'mushaf' ? (
         <MushafView initialPage={jump} onPickSurahList={() => setMode('list')} />
       ) : mode === 'list' ? (
-        <View style={{ flex: 1, paddingTop: 44, ...rail.pad() }}><SurahList /></View>
+        <View style={{ flex: 1, ...rail.pad() }}><SurahList /></View>
       ) : (
-        <View style={{ flex: 1, paddingTop: 44, ...rail.pad() }}><QuranAudioScreen /></View>
+        <View style={{ flex: 1, ...rail.pad() }}><QuranAudioScreen /></View>
       )}
     </View>
   );
-        }
+}
