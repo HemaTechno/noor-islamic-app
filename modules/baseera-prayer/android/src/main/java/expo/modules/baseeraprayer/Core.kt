@@ -500,7 +500,8 @@ object Core {
   /** Re-draw the prayer widgets when one of them is showing the player page (called when playback changes). */
   fun refreshPlayerPages(ctx: Context) {
     val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    val on = (sp.getInt("wpage0", 0) == 3) || (sp.getInt("wpage1", 0) == 5) || (sp.getInt("wpage2", 0) == 5)
+    val hasAll = try { AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, AllWidgetProvider::class.java)).isNotEmpty() } catch (e: Throwable) { false }
+    val on = hasAll || (sp.getInt("wpage0", 0) == 3) || (sp.getInt("wpage1", 0) == 5) || (sp.getInt("wpage2", 0) == 5)
     if (!on) return
     val data = load(ctx) ?: return
     val list = entries(data)
@@ -637,7 +638,7 @@ object Core {
     rv.setOnClickPendingIntent(R.id.root, pagePi(ctx, kind))
     if (kind == 0) rv.setOnClickPendingIntent(R.id.city, launchIntent(ctx))
     if (kind == 1) rv.setOnClickPendingIntent(R.id.ic0, launchIntent(ctx)) else rv.setOnClickPendingIntent(R.id.wlogo, launchIntent(ctx))
-    val page = pageOf(ctx, kind)
+    val page = if (layout == R.layout.baseera_widget_all) 0 else pageOf(ctx, kind)
     // Some launchers (Huawei) re-apply an update on top of the old view, so anything a previous page hid or showed
     // must be reset explicitly here, otherwise pages draw on top of each other.
     try {
@@ -766,11 +767,13 @@ object Core {
       Triple(PrayerWidgetProvider::class.java, R.layout.baseera_widget, 0),
       Triple(CompactWidgetProvider::class.java, R.layout.baseera_widget_compact, 1),
       Triple(MiniWidgetProvider::class.java, R.layout.baseera_widget_mini, 2),
+      Triple(AllWidgetProvider::class.java, R.layout.baseera_widget_all, 0),
     )
     for ((cls, layout, kind) in defs) {
       val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls))
       if (ids.isEmpty()) continue
       val rv = render(ctx, layout, kind, data, list, iq)
+      if (cls == AllWidgetProvider::class.java) ExtraWidgets.fillAll(ctx, rv)
       for (id in ids) { try { mgr.updateAppWidget(id, rv) } catch (e: Throwable) {} }
     }
   }
