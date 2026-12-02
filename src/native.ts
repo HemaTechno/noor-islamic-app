@@ -28,6 +28,8 @@ type Native = {
   downloadResetCancel(): boolean;
   saveBackup(json: string): boolean;
   readBackup(): string;
+  hasStorageAccess(): boolean;
+  openStorageSettings(): void;
   restartApp(): void;
   takePendingDone(): string;
 };
@@ -67,5 +69,7 @@ export const downloadResetCancel = () => { try { mod?.downloadResetCancel(); } c
 
 export const saveBackupFile = (json: string): boolean => { try { return !!mod?.saveBackup(json); } catch { return false; } };
 export const readBackupFile = (): string => { try { return mod?.readBackup() || ''; } catch { return ''; } };
+export const hasStorageAccess = (): boolean => { try { return !!mod?.hasStorageAccess(); } catch { return false; } };
+export const openStorageSettings = () => { try { mod?.openStorageSettings(); } catch {} };
 export const restartApp = () => { try { mod?.restartApp(); } catch {} };
 export const takePendingDone = (): string[] => { try { const r = mod ? mod.takePendingDone() : '[]'; const a = JSON.parse(r || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
