@@ -450,42 +450,91 @@ object Core {
     return PendingIntent.getBroadcast(ctx, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   }
 
-  /** Draws the photo the user picked as the widget background: scaled, rounded and slightly darkened. */
-  private fun photoBg(ctx: Context, rv: RemoteViews, w: JSONObject?): Boolean {
-    val raw = w?.optString("photo", "") ?: ""
-    if (raw.isEmpty()) return false
-    val path = raw.removePrefix("file://")
-    if (!File(path).exists()) return false
+  /**
+   * Draws the whole widget background as one bitmap: solid colour or the user's photo (cropped the way
+   * they chose), exact corner radius, soft glass sheen and a thin border. Returns false on any failure so
+   * the caller can fall back to the plain drawable.
+   */
+  private fun drawBg(ctx: Context, rv: RemoteViews, w: JSONObject?, kind: Int): Boolean {
     return try {
-      val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-      BitmapFactory.decodeFile(path, bounds)
-      var sample = 1
-      while (bounds.outWidth / (sample * 2) >= 720) sample *= 2
-      val src = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return false
-      val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+      val bw = if (kind == 2) 300 else 600
+      val bh = when (kind) { 0 -> 300; 1 -> 190; else -> 300 }
+      val density = bw / 320f
+      val radius = (w?.optInt("radius", 28) ?: 28).coerceIn(0, 60)
+      val rad = (radius * density).coerceAtMost(minOf(bw, bh) / 2f)
+      val out = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
       val canvas = Canvas(out)
-      val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-      fill.shader = BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-      val density = ctx.resources.displayMetrics.density
-      val rad = ((w?.optInt("radius", 28) ?: 28).toFloat()) * density
-      val rect = RectF(0f, 0f, src.width.toFloat(), src.height.toFloat())
+      val rect = RectF(0f, 0f, bw.toFloat(), bh.toFloat())
       val shape = Path().apply { addRoundRect(rect, rad, rad, Path.Direction.CW) }
-      canvas.drawPath(shape, fill)
-      val scrim = Paint(Paint.ANTI_ALIAS_FLAG)
-      scrim.color = android.graphics.Color.argb(120, 0, 0, 0)
-      canvas.drawPath(shape, scrim)
+      var drewPhoto = false
+      val raw = (w?.optString("photo", "") ?: "").removePrefix("file://")
+      if (raw.isNotEmpty() && File(raw).exists()) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(raw, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= 1400 && bounds.outHeight / (sample * 2) >= 1400) sample *= 2
+        val src = BitmapFactory.decodeFile(raw, BitmapFactory.Options().apply { inSampleSize = sample })
+        if (src != null) {
+          val zoom = (w?.optDouble("photoZoom", 1.0) ?: 1.0).coerceIn(1.0, 4.0).toFloat()
+          val cx = (w?.optDouble("photoX", 0.5) ?: 0.5).coerceIn(0.0, 1.0).toFloat()
+          val cy = (w?.optDouble("photoY", 0.5) ?: 0.5).coerceIn(0.0, 1.0).toFloat()
+          val aspect = bw.toFloat() / bh
+          var cw = minOf(src.width.toFloat(), src.height * aspect) / zoom
+          var ch = cw / aspect
+          var x = cx * src.width - cw / 2
+          var y = cy * src.height - ch / 2
+          x = x.coerceIn(0f, (src.width - cw).coerceAtLeast(0f))
+          y = y.coerceIn(0f, (src.height - ch).coerceAtLeast(0f))
+          canvas.save()
+          canvas.clipPath(shape)
+          canvas.drawBitmap(src, android.graphics.Rect(x.toInt(), y.toInt(), (x + cw).toInt(), (y + ch).toInt()), rect, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+          canvas.restore()
+          val scrim = Paint(Paint.ANTI_ALIAS_FLAG)
+          scrim.color = android.graphics.Color.argb(125, 0, 0, 0)
+          canvas.drawPath(shape, scrim)
+          src.recycle()
+          drewPhoto = true
+        }
+      }
+      if (!drewPhoto) {
+        val bg = parseColor(w?.optString("bg", "#0F1D3A"), 0xFF0F1D3A.toInt())
+        val alpha = (w?.optInt("alpha", 215) ?: 215).coerceIn(150, 255)
+        // dark base under the tint so a busy wallpaper does not show through the text
+        val base = Paint(Paint.ANTI_ALIAS_FLAG)
+        base.color = android.graphics.Color.argb((alpha * 0.55f).toInt(), 6, 10, 20)
+        canvas.drawPath(shape, base)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        fill.color = (bg and 0x00FFFFFF) or (alpha shl 24)
+        canvas.drawPath(shape, fill)
+      }
+      val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
+      sheen.shader = android.graphics.LinearGradient(0f, 0f, 0f, bh * 0.6f, 0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+      canvas.drawPath(shape, sheen)
+      val border = Paint(Paint.ANTI_ALIAS_FLAG)
+      border.style = Paint.Style.STROKE
+      border.strokeWidth = 3f
+      border.color = 0x66FFFFFF
+      val inset = 1.5f
+      canvas.drawRoundRect(RectF(inset, inset, bw - inset, bh - inset), (rad - inset).coerceAtLeast(0f), (rad - inset).coerceAtLeast(0f), border)
+      val inner = Paint(Paint.ANTI_ALIAS_FLAG)
+      inner.style = Paint.Style.STROKE
+      inner.strokeWidth = 2f
+      inner.color = 0x14FFFFFF
+      canvas.drawRoundRect(RectF(6f, 6f, bw - 6f, bh - 6f), (rad - 6f).coerceAtLeast(0f), (rad - 6f).coerceAtLeast(0f), inner)
       rv.setImageViewBitmap(R.id.bg, out)
-      src.recycle()
+      rv.setInt(R.id.bg, "setColorFilter", 0)
+      rv.setInt(R.id.bg, "setImageAlpha", 255)
+      try { rv.setViewVisibility(R.id.sheen, View.GONE) } catch (e: Throwable) {}
       true
     } catch (e: Throwable) {
       false
     }
   }
 
-  private fun styleBg(ctx: Context, rv: RemoteViews, w: JSONObject?) {
-    if (photoBg(ctx, rv, w)) return
+  private fun styleBg(ctx: Context, rv: RemoteViews, w: JSONObject?, kind: Int) {
+    if (drawBg(ctx, rv, w, kind)) return
     val bg = parseColor(w?.optString("bg", "#0F1D3A"), 0xFF0F1D3A.toInt())
-    val alpha = (w?.optInt("alpha", 235) ?: 235).coerceIn(0, 255)
+    val alpha = (w?.optInt("alpha", 215) ?: 215).coerceIn(0, 255)
     val radius = w?.optInt("radius", 28) ?: 28
     val res = when {
       radius <= 0 -> R.drawable.baseera_bg_r0
@@ -509,7 +558,8 @@ object Core {
     val showHijri = w?.optBoolean("showHijri", true) ?: true
     val now = System.currentTimeMillis()
     val next = list.firstOrNull { it.t > now }
-    styleBg(ctx, rv, w)
+    styleBg(ctx, rv, w, kind)
+    val iconMode = w?.optString("iconStyle", "accent") ?: "accent"
     val streakObj = data?.optJSONObject("streak")
     val curStreak = streakObj?.optInt("cur", 0) ?: 0
     if (kind == 0 || kind == 1) {
@@ -549,7 +599,8 @@ object Core {
     if (kind != 0) {
       rv.setTextViewText(R.id.tm0, "الساعة ${hm(next.t)}")
       rv.setImageViewResource(R.id.ic0, icons[KEYS.indexOf(next.k).coerceAtLeast(0)])
-      rv.setInt(R.id.ic0, "setColorFilter", accent)
+      rv.setInt(R.id.ic0, "setColorFilter", if (iconMode == "text") textC else accent)
+      rv.setViewVisibility(R.id.ic0, if (iconMode == "none") View.GONE else View.VISIBLE)
       return rv
     }
     val day = list.filter { it.day == next.day }
@@ -564,7 +615,8 @@ object Core {
       rv.setTextColor(nmIds[i], soft)
       rv.setTextColor(tmIds[i], textC)
       rv.setImageViewResource(icIds[i], icons[i])
-      rv.setInt(icIds[i], "setColorFilter", if (e != null && e.k == next.k) accent else textC)
+      rv.setInt(icIds[i], "setColorFilter", if (iconMode == "text") textC else if (e != null && e.k == next.k) accent else textC)
+      rv.setViewVisibility(icIds[i], if (iconMode == "none") View.GONE else View.VISIBLE)
       rv.setInt(colIds[i], "setBackgroundResource", if (e != null && e.k == next.k) R.drawable.baseera_active_bg else 0)
     }
     return rv
