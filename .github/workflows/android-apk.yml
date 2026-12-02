@@ -36,6 +36,13 @@ jobs:
       - name: Set version code
         run: node -e "const f=require('fs');const a=JSON.parse(f.readFileSync('app.json'));const vc=100+${{ github.run_number }};a.expo.android.versionCode=vc;a.expo.version='1.1.'+vc;f.writeFileSync('app.json',JSON.stringify(a,null,2))"
       - run: npx expo prebuild --platform android --no-install
+      - name: Prepare signing key
+        run: |
+          base64 -d signing/baseera.jks.b64 > "$RUNNER_TEMP/baseera.jks"
+          PW=$(cat signing/pass.txt)
+          echo "::add-mask::$PW"
+          echo "BASEERA_KS=$RUNNER_TEMP/baseera.jks" >> "$GITHUB_ENV"
+          echo "BASEERA_KS_PASS=$PW" >> "$GITHUB_ENV"
       - name: Build release APK (arm64)
         run: cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
       - name: Rename APK
