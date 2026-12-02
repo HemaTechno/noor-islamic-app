@@ -39,6 +39,8 @@ object Core {
   const val ACTION_ALARM = "expo.modules.baseeraprayer.ALARM"
   const val ACTION_LOCK = "expo.modules.baseeraprayer.LOCK"
   const val ACTION_REFRESH = "expo.modules.baseeraprayer.REFRESH"
+  const val ACTION_LOCK_DONE = "expo.modules.baseeraprayer.LOCK_DONE"
+  const val LOCK_NOTIF_ID = 7061
   const val ACTION_PRAYED = "expo.modules.baseeraprayer.PRAYED"
   const val ACTION_TOGGLE = "expo.modules.baseeraprayer.TOGGLE"
   const val ACTION_DL_CANCEL = "expo.modules.baseeraprayer.DL_CANCEL"
@@ -306,14 +308,82 @@ object Core {
     } catch (e: Throwable) {}
   }
 
-  /** Arms the prayer lock screen for a given moment (after the iqama). */
+  /** Arms the prayer question for a given moment. The pending time is stored so it can be re-armed after a reboot. */
   fun scheduleLockAt(ctx: Context, prayer: String, at: Long) {
+    try {
+      ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("pendLockPrayer", prayer).putLong("pendLockAt", at).commit()
+      armLock(ctx, prayer, at)
+    } catch (e: Throwable) {}
+  }
+
+  private fun armLock(ctx: Context, prayer: String, at: Long) {
     try {
       val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
       val i = Intent(ctx, PrayerReceiver::class.java).setAction(ACTION_LOCK).putExtra("prayer", prayer)
       val pi = PendingIntent.getBroadcast(ctx, 7712, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
       if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
       else am.setExact(AlarmManager.RTC_WAKEUP, at, pi)
+    } catch (e: Throwable) {}
+  }
+
+  private fun clearPendLock(ctx: Context) {
+    try { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("pendLockPrayer").remove("pendLockAt").commit() } catch (e: Throwable) {}
+  }
+
+  fun lockMinutes(ctx: Context): Int = (load(ctx)?.optInt("lockMin", 10) ?: 10).coerceIn(1, 120)
+  private fun lockSnoozeMax(ctx: Context): Int = (load(ctx)?.optInt("lockSnooze", 2) ?: 2).coerceIn(0, 10)
+
+  private fun normKey(p: String): String = prayerKey(p) ?: p.trim()
+  private fun dayStamp(k: String): String {
+    val cal = java.util.Calendar.getInstance()
+    if (k == "isha" && cal.get(java.util.Calendar.HOUR_OF_DAY) < 5) cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+    return "" + cal.get(java.util.Calendar.YEAR) + "-" + (cal.get(java.util.Calendar.MONTH) + 1) + "-" + cal.get(java.util.Calendar.DAY_OF_MONTH)
+  }
+  fun lockIsOff(ctx: Context, prayer: String): Boolean {
+    val k = normKey(prayer)
+    return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("lockoff-" + dayStamp(k) + "-" + k, false)
+  }
+  fun snoozesLeft(ctx: Context, prayer: String): Int {
+    val k = normKey(prayer)
+    return lockSnoozeMax(ctx) - ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("lsnz-" + dayStamp(k) + "-" + k, 0)
+  }
+  fun useSnooze(ctx: Context, prayer: String) {
+    val k = normKey(prayer)
+    val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val key = "lsnz-" + dayStamp(k) + "-" + k
+    prefs.edit().putInt(key, prefs.getInt(key, 0) + 1).commit()
+    scheduleLockAt(ctx, prayer, System.currentTimeMillis() + 5 * 60 * 1000)
+  }
+  /** "Not now": close without asking again. */
+  fun dismissLock(ctx: Context) {
+    clearPendLock(ctx)
+    try { (ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(PendingIntent.getBroadcast(ctx, 7712, Intent(ctx, PrayerReceiver::class.java).setAction(ACTION_LOCK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)) } catch (e: Throwable) {}
+    try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(LOCK_NOTIF_ID) } catch (e: Throwable) {}
+  }
+  /** The prayer was confirmed (lock screen, notification or in the app): stop any armed or visible question for it. */
+  fun cancelLock(ctx: Context, prayer: String) {
+    val k = normKey(prayer)
+    ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("lockoff-" + dayStamp(k) + "-" + k, true).commit()
+    dismissLock(ctx)
+    try { ctx.sendBroadcast(Intent(ACTION_LOCK_DONE).setPackage(ctx.packageName)) } catch (e: Throwable) {}
+  }
+  /** Re-arms a pending question after a reboot, or shows it if its time passed while the phone was off. Also drops old day marks. */
+  fun restoreLock(ctx: Context) {
+    try {
+      val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      val p = prefs.getString("pendLockPrayer", null)
+      val at = prefs.getLong("pendLockAt", 0L)
+      val now = System.currentTimeMillis()
+      if (p != null && at > 0L) {
+        if (at > now) armLock(ctx, p, at)
+        else {
+          clearPendLock(ctx)
+          if (now - at < 15 * 60000L && !lockIsOff(ctx, p) && load(ctx)?.optBoolean("lock", false) == true) LockOverlay.show(ctx, p)
+        }
+      }
+      val today = now / 86400000L
+      val old = prefs.all.keys.filter { it.startsWith("lock-") && (it.split("-").getOrNull(1)?.toLongOrNull() ?: today) < today - 3 }
+      if (old.isNotEmpty()) { val e = prefs.edit(); old.forEach { e.remove(it) }; e.apply() }
     } catch (e: Throwable) {}
   }
 
@@ -526,6 +596,7 @@ object Core {
     val set = HashSet<String>(prefs.getStringSet("pendingDone", emptySet()) ?: emptySet())
     set.add(key)
     prefs.edit().putStringSet("pendingDone", set).commit()
+    cancelLock(ctx, prayer)
   }
 
   fun takePendingDone(ctx: Context): String {
@@ -545,18 +616,6 @@ object Core {
     } catch (e: Throwable) {}
   }
 
-  /** Re-asks the prayer question five minutes later. */
-  fun snoozeLock(ctx: Context, prayer: String) {
-    try {
-      val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-      val i = Intent(ctx, PrayerReceiver::class.java).setAction(ACTION_LOCK).putExtra("prayer", prayer)
-      val pi = PendingIntent.getBroadcast(ctx, 7711, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-      val at = System.currentTimeMillis() + 5 * 60 * 1000
-      if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-      else am.setExact(AlarmManager.RTC_WAKEUP, at, pi)
-    } catch (e: Throwable) {}
-  }
-
   /** Re-render notification + widget and arm the next alarm. */
   fun refresh(ctx: Context) {
     val data = load(ctx)
@@ -567,5 +626,6 @@ object Core {
     updateStatus(ctx, if (data.optBoolean("statusNotif", true)) next else null, data, list)
     updateWidgets(ctx, data, list)
     scheduleNext(ctx, list, events(data), data)
+    restoreLock(ctx)
   }
 }
