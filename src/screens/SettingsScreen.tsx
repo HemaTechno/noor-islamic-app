@@ -15,7 +15,8 @@ import { SOUNDS, reschedule } from '../notifications';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Application from 'expo-application';
 import { PREVIEW } from '../sounds';
-import { isIgnoringBattery, openBatterySettings, openAutostartSettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock } from '../native';
+import { showAutostartGuide } from '../autostartGuide';
+import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock } from '../native';
 
 const BG = ['#10152E', '#0F1D3A', '#0B2B3A', '#1A1245', '#2A1250', '#3A1022', '#1B1405', '#000000', '#FFFFFF', '#0E4D3A', '#1F2937'];
 const TXT = ['#FFFFFF', '#F7F5EC', '#FFD479', '#4FE3BF', '#14231F', '#FFB3C7'];
@@ -211,7 +212,7 @@ export default function SettingsScreen() {
             <Text style={s.hint}>عشان الأذان والأذكار يشتغلوا والتطبيق مقفول، اسمح للتطبيق يشتغل في الخلفية وفعّل «التشغيل التلقائي / إطلاق التطبيق» (على هواوي: إدارة التطبيقات ثم تشغيل يدوي واختر الكل).</Text>
             <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
               {!isIgnoringBattery() && <Chip label="السماح في الخلفية" on onPress={openBatterySettings} />}
-              <Chip label="التشغيل التلقائي" on onPress={openAutostartSettings} />
+              <Chip label="التشغيل التلقائي" on onPress={showAutostartGuide} />
             </View>
           </View>
           <Text style={s.lbl}>صوت أذان الفجر</Text>
