@@ -8,4 +8,5 @@
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:initialLayout="@layout/baseera_widget"
+    android:previewLayout="@layout/baseera_widget_pv" android:previewImage="@drawable/baseera_widget_preview"
     android:description="@string/baseera_widget_desc" />
