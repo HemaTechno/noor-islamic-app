@@ -160,26 +160,39 @@ object Core {
     return (ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
   }
 
-  fun alarmIntent(ctx: Context): PendingIntent {
+  fun alarmIntent(ctx: Context, code: Int = 1): PendingIntent {
     val i = Intent(ctx, PrayerReceiver::class.java).setAction(ACTION_ALARM)
-    return PendingIntent.getBroadcast(ctx, 1, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    return PendingIntent.getBroadcast(ctx, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   }
 
+  /**
+   * Arms the next alarm as a system "alarm clock" (the most reliable kind on phones that kill background apps,
+   * exempt from battery saving), plus safety alarms for the next few events so one missed alarm cannot stop the chain.
+   */
   fun scheduleNext(ctx: Context, list: List<Entry>, evs: List<Event>, data: JSONObject? = null) {
     val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-    val pi = alarmIntent(ctx)
-    am.cancel(pi)
+    for (c in 1..7) { try { am.cancel(alarmIntent(ctx, c)) } catch (e: Throwable) {} }
     val lim = System.currentTimeMillis() + 500
-    val cand = ArrayList<Long>()
-    list.firstOrNull { it.t > lim }?.let { cand.add(it.t) }
-    evs.firstOrNull { it.t > lim }?.let { cand.add(it.t) }
-    if (data != null && data.optBoolean("enabled", true)) nextDhikr(data, lim)?.let { cand.add(it) }
-    val at = cand.minOrNull() ?: return
-    try {
-      if (canExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-      else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-    } catch (e: SecurityException) {
-      am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+    val times = java.util.TreeSet<Long>()
+    list.filter { it.t > lim }.take(8).forEach { times.add(it.t) }
+    evs.filter { it.t > lim }.take(12).forEach { times.add(it.t) }
+    if (data != null && data.optBoolean("enabled", true)) nextDhikr(data, lim)?.let { times.add(it) }
+    val ordered = times.toList().take(7)
+    if (ordered.isEmpty()) return
+    ordered.forEachIndexed { idx, at ->
+      val pi = alarmIntent(ctx, idx + 1)
+      try {
+        if (idx == 0) {
+          try { am.setAlarmClock(AlarmManager.AlarmClockInfo(at, launchIntent(ctx)), pi) }
+          catch (e: Throwable) {
+            if (canExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+          }
+        } else {
+          if (canExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        }
+      } catch (e: Throwable) {
+        try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) } catch (e2: Throwable) {}
+      }
     }
   }
 
