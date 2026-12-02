@@ -6,7 +6,7 @@ import { showDialog } from '../components/Dialog';
 import { ColorPicker, Slider } from '../components/ColorPicker';
 import { Icon, IconName } from '../components/Icon';
 import { Screen } from '../components/Glass';
-import { Card, Chip, Section, Stepper, Swatch, Title, ToggleRow } from '../components/ui';
+import { Card, Chip, Section, Sidebar, RAIL_W, Stepper, Swatch, Title, ToggleRow } from '../components/ui';
 import { useSettings } from '../useSettings';
 import { PRAYER_KEYS, PrayerKey } from '../settings';
 import { THEMES, colors, lazyStyles } from '../theme';
@@ -120,18 +120,9 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={s.container}>
+      <Sidebar top={50} items={TABS as any} value={tab} onChange={(id) => setTab(id as any)} />
+      <ScrollView contentContainerStyle={[s.container, { paddingRight: 20 + RAIL_W }]}>
         <Title icon="settings">الإعدادات</Title>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[s.tabs, { paddingHorizontal: 20 }]} style={{ flexGrow: 0, marginBottom: 4, marginHorizontal: -20 }}>
-          {TABS.map((t) => (
-            <TouchableOpacity key={t.id} onPress={() => setTab(t.id)} activeOpacity={0.8}
-              style={[s.tab, tab === t.id && { backgroundColor: colors.primary + '40', borderColor: colors.primary }]}>
-              <Icon name={t.icon} size={16} color={tab === t.id ? colors.gold : colors.muted} />
-              <Text style={{ color: tab === t.id ? colors.gold : colors.muted, fontWeight: tab === t.id ? '600' : '400', fontSize: 14 }} numberOfLines={1} maxFontSizeMultiplier={1.1}>{t.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
         {tab === 'look' && (<>
         <Section icon="palette">المظهر</Section>
         <Card>
@@ -165,7 +156,6 @@ export default function SettingsScreen() {
             <Chip label={w.photo ? 'تغيير الصورة' : 'اختيار صورة من الجوال'} on onPress={pickWidgetPhoto} />
             {!!w.photo && <Chip label="إزالة الصورة" onPress={clearWidgetPhoto} />}
           </View>
-          <Text style={s.hint}>{w.photo ? 'الصورة محفوظة وجاهزة في الويدجت، وبتتظلل شوية عشان الوقت يفضل واضح.' : 'مفيش صورة، الويدجت بيستخدم لون الخلفية.'}</Text>
           <Text style={s.lbl}>لون الخلفية</Text>
           <ColorPicker value={w.bg} presets={BG} onChange={(c) => commit((x) => { x.widget.bg = c; })} />
           <Text style={s.lbl}>لون الخط</Text>
@@ -178,7 +168,6 @@ export default function SettingsScreen() {
           <Slider value={w.alpha / 255} onChange={(v) => commit((x) => { x.widget.alpha = Math.max(25, Math.round(v * 255)); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
           <ToggleRow label="إظهار المدينة" value={w.showCity} onChange={(v) => commit((x) => { x.widget.showCity = v; })} />
           <ToggleRow label="إظهار التاريخ الهجري" value={w.showHijri} onChange={(v) => commit((x) => { x.widget.showHijri = v; })} />
-          <Text style={s.hint}>أضف الويدجت من قائمة ويدجت الجهاز: «بصيرة» (بطاقة كاملة)، «شريط مصغّر»، أو «مربّع». التغييرات تُطبّق على الثلاثة فوراً.</Text>
         </Card>
 
         </>)}
@@ -186,10 +175,10 @@ export default function SettingsScreen() {
         {tab === 'alerts' && (<>
         <Section icon="volume">التنبيهات والأذان</Section>
         <Card>
-          <ToggleRow label="تنبيهات الأذان" sub="تعمل بدون إنترنت" value={st.alertsOn} onChange={(v) => commit((x) => { x.alertsOn = v; })} />
-          <ToggleRow label="عدّاد الصلاة القادمة في الإشعارات" sub="إشعار ثابت بعدّاد حي" value={st.statusNotif} onChange={(v) => commit((x) => { x.statusNotif = v; })} />
-          <ToggleRow label="تذكير كل ٥ دقائق لحد ما تسجّل الصلاة" sub="بعد الأذان، وبيقف لوحده عند دخول الوقت اللي بعده" value={st.nudge !== false} onChange={(v) => commit((x) => { x.nudge = v; })} />
-          <ToggleRow label="قفل الشاشة عند دخول الوقت" sub="يسألك: هل صلّيتها؟ ويقفل التطبيقات لحد ما تجاوب" value={!!st.lock} onChange={(v) => commit((x) => { x.lock = v; })} />
+          <ToggleRow label="تنبيهات الأذان" value={st.alertsOn} onChange={(v) => commit((x) => { x.alertsOn = v; })} />
+          <ToggleRow label="عدّاد الصلاة القادمة في الإشعارات" value={st.statusNotif} onChange={(v) => commit((x) => { x.statusNotif = v; })} />
+          <ToggleRow label="تذكير كل ٥ دقائق لحد ما تسجّل الصلاة" value={st.nudge !== false} onChange={(v) => commit((x) => { x.nudge = v; })} />
+          <ToggleRow label="قفل الشاشة عند دخول الوقت" value={!!st.lock} onChange={(v) => commit((x) => { x.lock = v; })} />
           {!!st.lock && !overlayOk && (
             <View style={{ marginTop: 4 }}>
               <Text style={s.hint}>محتاج إذن «العرض فوق التطبيقات» عشان يظهر فوق باقي البرامج. من غير الإذن مش هيظهر.</Text>
@@ -265,7 +254,6 @@ export default function SettingsScreen() {
           <Text style={s.ver}>الإصدار {Application.nativeApplicationVersion || '—'} (كود {Application.nativeBuildVersion || '—'})</Text>
         </Card>
         <Card>
-          <Text style={s.hint}>النسخة الاحتياطية بتتحفظ لوحدها في Documents/Baseera كل ما تقفل التطبيق.</Text>
           <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
             <Chip label="احفظ نسخة الآن" on onPress={async () => { const ok = await saveNow(); showDialog({ title: ok ? 'اتحفظت' : 'ماتحفظتش', body: ok ? 'الملف: Documents/Baseera/baseera-backup.json' : 'جرّب تاني.' }); }} />
             <Chip label="استرجاع من ملف" on onPress={() => { restoreFromPicker(); }} />
