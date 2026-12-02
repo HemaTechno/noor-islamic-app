@@ -38,6 +38,7 @@ export type Settings = {
   iqamaMins: Record<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', number>; // minutes after the adhan
   statusNotif: boolean;
   alertsOn: boolean;
+  cityLang: "ar" | "en"; // language of the city name on the widget
   lock: boolean;
   lockMin: number; // the prayer question closes itself after this many minutes
   lockSnooze: number; // how many times it can be postponed
@@ -62,6 +63,7 @@ export const DEFAULTS: Settings = {
   iqamaMins: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15 },
   statusNotif: true,
   alertsOn: true,
+  cityLang: 'ar',
   lock: false,
   lockMin: 10,
   lockSnooze: 2,
@@ -97,6 +99,7 @@ export async function loadSettings(): Promise<Settings> {
     const raw = await AsyncStorage.getItem(KEY);
     const parsed = raw ? JSON.parse(raw) : null;
     cache = parsed ? merge(DEFAULTS, parsed) : DEFAULTS;
+    if (parsed && !parsed.widgetV2) { cache = { ...cache!, widget: { ...cache!.widget, alpha: Math.min(cache!.widget.alpha, 215) }, widgetV2: true } as any; AsyncStorage.setItem(KEY, JSON.stringify(cache)); }
     if (parsed && !parsed.themeV5) { cache = { ...cache!, theme: 'nest', themeV5: true }; AsyncStorage.setItem(KEY, JSON.stringify(cache)); }
   } catch { cache = DEFAULTS; }
   return cache!;
