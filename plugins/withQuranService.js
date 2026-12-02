@@ -24,6 +24,18 @@ module.exports = function withQuranService(config) {
         app.service.push({ $: { 'android:name': an, 'android:exported': 'false', 'android:foregroundServiceType': 'mediaPlayback' } });
       }
     }
+    if (app) {
+      app.activity = app.activity || [];
+      const act = 'expo.modules.baseeraprayer.AdhanActivity';
+      if (!app.activity.some((a) => a.$ && a.$['android:name'] === act)) {
+        app.activity.push({ $: {
+          'android:name': act, 'android:exported': 'false', 'android:launchMode': 'singleTask',
+          'android:showWhenLocked': 'true', 'android:turnScreenOn': 'true', 'android:excludeFromRecents': 'true',
+          'android:taskAffinity': '', 'android:theme': '@android:style/Theme.Material.NoActionBar',
+        } });
+      }
+    }
+    AndroidConfig.Permissions.addPermission(manifest, 'android.permission.USE_FULL_SCREEN_INTENT');
     AndroidConfig.Permissions.addPermission(manifest, 'android.permission.FOREGROUND_SERVICE');
     AndroidConfig.Permissions.addPermission(manifest, 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK');
     AndroidConfig.Permissions.addPermission(manifest, 'android.permission.WAKE_LOCK');
