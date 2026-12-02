@@ -70,7 +70,7 @@ class AdhanService : Service() {
   private fun build(title: String, body: String): Notification {
     val stop = PendingIntent.getService(this, 3, Intent(this, AdhanService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
-    b.setSmallIcon(R.drawable.baseera_ic_notif)
+    b.setSmallIcon(R.drawable.baseera_ic_notif).setLargeIcon(Core.logoBmp(this))
       .setContentTitle(title)
       .setContentText(body)
       .setContentIntent(Core.launchIntent(this))
