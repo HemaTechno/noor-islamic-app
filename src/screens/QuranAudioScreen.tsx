@@ -180,7 +180,6 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
   return (
     <Screen>
       <View style={s.container}>
-        <Text style={s.hint}>نزّل السورة مرة واحدة، وتشتغل بعد كده من غير نت.</Text>
         <TouchableOpacity onPress={() => setPick(true)} activeOpacity={0.8} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8 }}>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
             <Text style={{ color: colors.muted, fontSize: 11.5 }}>القارئ</Text>
@@ -249,7 +248,6 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
             );
           }}
         />
-        <Text style={s.credit}>التلاوات من cdn.islamic.network و mp3quran.net</Text>
       </View>
       {showBar && (
         <PlayerBar
