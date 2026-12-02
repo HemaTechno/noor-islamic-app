@@ -62,6 +62,14 @@ object Core {
     return out.sortedBy { it.t }
   }
 
+  /** Raw sound files are bundled as "assets_sounds_<name>" (path based) by newer Expo; older builds used "<name>". Find whichever exists. */
+  fun rawName(ctx: Context, sound: String): String? {
+    for (n in listOf(sound, "assets_sounds_$sound")) {
+      if (ctx.resources.getIdentifier(n, "raw", ctx.packageName) != 0) return n
+    }
+    return null
+  }
+
   fun parseColor(s: String?, def: Int): Int = try { android.graphics.Color.parseColor(s) } catch (e: Exception) { def }
 
   fun save(ctx: Context, json: String) {
@@ -149,10 +157,10 @@ object Core {
   fun alertChannel(ctx: Context, sound: String): String {
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val isUri = sound.startsWith("uri:")
-    val id = if (isUri) "baseera_alert2_u" + (sound.hashCode().toLong() and 0xFFFFFFFFL) else "baseera_alert2_$sound"
+    val id = if (isUri) "baseera_alert3_u" + (sound.hashCode().toLong() and 0xFFFFFFFFL) else "baseera_alert3_$sound"
     if (Build.VERSION.SDK_INT >= 26) {
       // old channels stored a numeric resource id that moved between builds, so sounds got swapped
-      try { nm.notificationChannels.filter { it.id.startsWith("baseera_alert_") }.forEach { nm.deleteNotificationChannel(it.id) } } catch (e: Throwable) {}
+      try { nm.notificationChannels.filter { it.id.startsWith("baseera_alert_") || it.id.startsWith("baseera_alert2_") }.forEach { nm.deleteNotificationChannel(it.id) } } catch (e: Throwable) {}
     }
     if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(id) == null) {
       val label = when {
@@ -163,13 +171,13 @@ object Core {
         else -> "تنبيهات بصيرة"
       }
       val ch = NotificationChannel(id, label, if (sound == "none") NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_HIGH)
-      val rid = ctx.resources.getIdentifier(sound, "raw", ctx.packageName)
+      val rawN = rawName(ctx, sound)
       val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
       if (sound == "none") ch.setSound(null, null)
       else if (isUri) {
         ch.setSound(Uri.parse(sound.substring(4)), attrs)
-      } else if (rid != 0 && sound != "default") {
-        ch.setSound(Uri.parse("android.resource://${ctx.packageName}/raw/$sound"), attrs)
+      } else if (rawN != null && sound != "default") {
+        ch.setSound(Uri.parse("android.resource://${ctx.packageName}/raw/$rawN"), attrs)
       }
       if (sound != "none") {
         try { ch.setBypassDnd(true) } catch (e: Throwable) {}
@@ -199,9 +207,9 @@ object Core {
       .setVisibility(Notification.VISIBILITY_PUBLIC)
     if (Build.VERSION.SDK_INT < 26) {
       b.setPriority(Notification.PRIORITY_MAX)
-      val rid = ctx.resources.getIdentifier(e.sound, "raw", ctx.packageName)
+      val rawN = rawName(ctx, e.sound)
       if (e.sound.startsWith("uri:")) b.setSound(Uri.parse(e.sound.substring(4)))
-      else if (rid != 0 && e.sound != "default" && e.sound != "none") b.setSound(Uri.parse("android.resource://${ctx.packageName}/raw/${e.sound}"))
+      else if (rawN != null && e.sound != "default" && e.sound != "none") b.setSound(Uri.parse("android.resource://${ctx.packageName}/raw/$rawN"))
     }
     nm.notify(ALERT_BASE_ID + (("${e.t}${e.title}").hashCode() and 0xFFFFF), b.build())
     if (e.iqama > 0 && e.title.startsWith("حان الآن موعد صلاة")) iqamaNotify(ctx, e.title.replace("حان الآن موعد صلاة", "").trim(), e.t + e.iqama * 60000L)
