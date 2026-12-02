@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, AppState, Modal, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, AppState, Modal, ScrollView, PermissionsAndroid, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import * as Location from 'expo-location';
@@ -7,8 +7,9 @@ import { Icon } from './Icon';
 import { colors, lazyStyles } from '../theme';
 import {
   canScheduleExact, openExactAlarmSettings, isIgnoringBattery, openBatterySettings,
-  hasOverlayPermission, openOverlaySettings,
+  hasOverlayPermission, openOverlaySettings, hasStorageAccess, openStorageSettings,
 } from '../native';
+import { tryAutoRestore } from '../backup';
 
 import { showAutostartGuide } from '../autostartGuide';
 const KEY = 'perms-v1';
@@ -32,6 +33,7 @@ export function PermissionsGate() {
       { id: 'alarm', title: 'المنبّهات الدقيقة', sub: 'عشان الأذان يوصل في ثانيته', ok: canScheduleExact(), act: () => openExactAlarmSettings() },
       { id: 'battery', title: 'تشغيل في الخلفية', sub: 'استثناء من توفير البطارية', ok: isIgnoringBattery(), act: () => openBatterySettings() },
       { id: 'auto', title: 'التشغيل التلقائي', sub: 'مهم على هواوي وشاومي: فعّل «تشغيل تلقائي» لبصيرة', ok: null, act: () => showAutostartGuide() },
+      { id: 'files', title: 'الوصول للملفات', sub: 'لحفظ نسخة احتياطية في Documents/Baseera ونلاقيها لوحدنا لو نزّلت التطبيق تاني', ok: hasStorageAccess(), act: async () => { if (Number(Platform.Version) >= 30) openStorageSettings(); else { try { await PermissionsAndroid.requestMultiple([PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE, PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE]); } catch {} refresh(); } } },
       { id: 'overlay', title: 'العرض فوق التطبيقات', sub: 'لشاشة سؤال «هل صلّيتها؟» عند دخول الوقت', ok: hasOverlayPermission(), act: () => openOverlaySettings() },
     ]);
   }, []);
@@ -54,7 +56,7 @@ export function PermissionsGate() {
   }, [check]);
 
   if (!show) return null;
-  const finish = async () => { await AsyncStorage.setItem(KEY, '1'); setShow(false); };
+  const finish = async () => { await AsyncStorage.setItem(KEY, '1'); setShow(false); tryAutoRestore(true); };
 
   return (
     <Modal visible transparent={false} animationType="fade" onRequestClose={() => {}}>
