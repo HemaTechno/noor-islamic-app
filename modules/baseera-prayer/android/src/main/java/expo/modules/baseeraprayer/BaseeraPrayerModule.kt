@@ -72,6 +72,12 @@ class BaseeraPrayerModule : Module() {
       } catch (e: Throwable) {}
     }
 
+    AsyncFunction("tarteelInit") { dir: String -> Tarteel.init(dir) }
+    Function("tarteelStart") { Tarteel.start() }
+    Function("tarteelPoll") { Tarteel.poll() }
+    AsyncFunction("tarteelStop") { Tarteel.stop() }
+    Function("tarteelCancel") { Tarteel.cancel() }
+
     Function("quranPlay") { payload: String, index: Int ->
       val i = Intent(ctx, QuranMediaService::class.java).setAction(QuranMediaService.ACTION_START)
         .putExtra(QuranMediaService.EXTRA_PAYLOAD, payload)
