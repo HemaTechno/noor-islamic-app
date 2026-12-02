@@ -11,7 +11,7 @@ export async function getCoords(): Promise<{ coords: Coords; source: 'gps' | 'sa
     const { status } = await Location.requestForegroundPermissionsAsync();
     if (status === 'granted') {
       let pos = await Location.getLastKnownPositionAsync();
-      if (!pos) pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      if (!pos) pos = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('gps timeout')), 8000))]);
       const coords = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
       await AsyncStorage.setItem(KEY, JSON.stringify(coords));
       return { coords, source: 'gps' };
