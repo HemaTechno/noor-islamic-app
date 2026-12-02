@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Animated } from 'react-native';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { Magnetometer, Accelerometer } from 'expo-sensors';
-import { lowPass, headingFrom, smoothAngle, qiblaDelta, wedgePath, V3 } from '../compass';
+import { lowPass, headingFrom, smoothAngle, qiblaDelta, wedgePath, angDiff, V3 } from '../compass';
 import { Coordinates, Qibla } from 'adhan';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
@@ -72,6 +73,12 @@ export default function QiblaScreen() {
   const accel = useRef<V3 | null>(null);
   const mag = useRef<V3 | null>(null);
   const wasAligned = useRef(false);
+  const anim = useRef(new Animated.Value(0)).current; // arrow angle, driven straight from the sensor (no React render)
+  const cont = useRef(0);
+  const lastD = useRef<number | null>(null);
+  const targetRef = useRef(0);
+  const lastShown = useRef(-999);
+  const lastAt = useRef(0);
 
   useEffect(() => { AsyncStorage.getItem(OFFSET_KEY).then((v) => v && setOffset(Number(v) || 0)); }, []);
 
@@ -86,23 +93,32 @@ export default function QiblaScreen() {
       const ok = await Magnetometer.isAvailableAsync().catch(() => false);
       if (!ok) { if (alive) setMsg('جهازك مافيهوش بوصلة. استخدم الزاوية المكتوبة تحت.'); return; }
       const hasAcc = await Accelerometer.isAvailableAsync().catch(() => false);
-      Magnetometer.setUpdateInterval(40);
-      if (hasAcc) Accelerometer.setUpdateInterval(40);
-      if (hasAcc) subs.push(Accelerometer.addListener((v: any) => { accel.current = lowPass(accel.current, v, 0.18); }));
+      Magnetometer.setUpdateInterval(16);
+      if (hasAcc) Accelerometer.setUpdateInterval(16);
+      if (hasAcc) subs.push(Accelerometer.addListener((v: any) => { accel.current = lowPass(accel.current, v, 0.3); }));
       subs.push(Magnetometer.addListener((v: any) => {
-        mag.current = lowPass(mag.current, v, 0.25);
+        mag.current = lowPass(mag.current, v, 0.4);
         const m = mag.current as V3;
         // with the accelerometer: tilt-compensated; without it: flat-phone fallback
         let raw = accel.current ? headingFrom(accel.current, m) : null;
         if (raw === null) raw = (((Math.atan2(m.y, m.x) * 180) / Math.PI - 90) + 360) % 360;
         const next = smoothAngle(smooth.current, raw);
-        if (next !== smooth.current) { smooth.current = next; if (alive) setHeading(next); }
+        if (next !== smooth.current) {
+          smooth.current = next;
+          const d = qiblaDelta(targetRef.current, next);
+          if (lastD.current === null) cont.current = d; else cont.current += angDiff(lastD.current, d);
+          lastD.current = d;
+          anim.setValue(cont.current);
+          const now = Date.now();
+          if (alive && (now - lastAt.current > 60 || Math.abs(next - lastShown.current) > 6)) { lastAt.current = now; lastShown.current = next; setHeading(next); }
+        }
       }));
     })();
     return () => { alive = false; subs.forEach((x) => x.remove()); };
   }, []);
 
   const target = qibla === null ? 0 : (qibla + offset + 360) % 360;
+  targetRef.current = target;
   const h = heading === null ? 0 : heading;
   const delta = heading === null ? 0 : qiblaDelta(target, h);
   const ad = Math.abs(delta);
@@ -124,7 +140,6 @@ export default function QiblaScreen() {
   const kOp = heading === null ? 0.2 : ad <= 5 ? 1 : ad >= 20 ? 0.2 : 1 - ((ad - 5) / 15) * 0.8;
   const wedge = heading === null ? '' : wedgePath(C, R - 22, delta);
   // arrow outside the tick ring, pointing outward, at the signed angle
-  const tip = pt(delta, R + 26), b1 = pt(delta - 5.2, R + 9), b2 = pt(delta + 5.2, R + 9);
   const shown = heading === null ? '···' : `${delta < 0 ? '-' : ''}${toAr(Math.round(ad))}°`;
 
   return (
@@ -136,10 +151,14 @@ export default function QiblaScreen() {
         <Svg width={S} height={S} style={StyleSheet.absoluteFill} pointerEvents="none">
           {aligned && <Circle cx={C} cy={C} r={R + 2} stroke={ring} strokeOpacity={0.3} strokeWidth={8} fill="none" />}
           {!!wedge && <Path d={wedge} fill={ring} fillOpacity={0.22} />}
-          {heading !== null && <Line x1={C} y1={C} x2={pt(delta, R - 24).x} y2={pt(delta, R - 24).y} stroke={ring} strokeOpacity={0.55} strokeWidth={1.6} />}
-          {heading !== null && <Polygon points={`${tip.x},${tip.y} ${b1.x},${b1.y} ${b2.x},${b2.y}`} fill={ring} />}
           <Circle cx={C} cy={C} r={5.5} fill={ring} />
         </Svg>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: heading === null ? 0 : 1, transform: [{ rotate: anim.interpolate({ inputRange: [-1, 1], outputRange: ['-1deg', '1deg'] }) }] }]}>
+          <Svg width={S} height={S} pointerEvents="none">
+            <Line x1={C} y1={C} x2={C} y2={C - (R - 24)} stroke={ring} strokeOpacity={0.55} strokeWidth={1.6} />
+            <Polygon points={`${C},${C - (R + 26)} ${pt(-5.2, R + 9).x},${pt(-5.2, R + 9).y} ${pt(5.2, R + 9).x},${pt(5.2, R + 9).y}`} fill={ring} />
+          </Svg>
+        </Animated.View>
       </View>
 
       <Text style={[s.deg, aligned && { color: ring }]} maxFontSizeMultiplier={1.1}>{shown}</Text>
