@@ -6,6 +6,7 @@ import { colors, lazyStyles } from '../theme';
 import { Sidebar, useRail, Title } from '../components/ui';
 import MushafView from './MushafView';
 import QuranAudioScreen from './QuranAudioScreen';
+import TarteelScreen from './TarteelScreen';
 import { Icon } from '../components/Icon';
 
 type Surah = { n: number; name: string; en: string; ayahs: string[]; pages?: number[] };
@@ -107,11 +108,13 @@ export default function QuranScreen() {
   const [jump, setJump] = useState<number | undefined>(undefined);
   return (
     <View style={{ flex: 1 }}>
-      <Sidebar top={50} items={[{ id: 'mushaf', label: 'المصحف', icon: 'book' }, { id: 'list', label: 'السور', icon: 'list' }, { id: 'audio', label: 'تلاوة', icon: 'volume' }]} value={mode} onChange={setMode} />
+      <Sidebar top={50} items={[{ id: 'mushaf', label: 'المصحف', icon: 'book' }, { id: 'list', label: 'السور', icon: 'list' }, { id: 'audio', label: 'تلاوة', icon: 'volume' }, { id: 'tarteel', label: 'ترتيل', icon: 'mic' }]} value={mode} onChange={setMode} />
       {mode === 'mushaf' ? (
         <MushafView initialPage={jump} onPickSurahList={() => setMode('list')} />
       ) : mode === 'list' ? (
         <View style={{ flex: 1, ...rail.pad() }}><SurahList /></View>
+      ) : mode === 'tarteel' ? (
+        <View style={{ flex: 1, ...rail.pad() }}><TarteelScreen /></View>
       ) : (
         <View style={{ flex: 1, ...rail.pad() }}><QuranAudioScreen /></View>
       )}
