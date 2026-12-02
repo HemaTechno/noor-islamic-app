@@ -16,6 +16,7 @@ class PrayerReceiver : BroadcastReceiver() {
           // fire every event that is due now (within the last 3 minutes)
           val due = Core.events(data).filter { it.t <= now + 1000 && it.t > now - 180000 }
           due.forEach { Core.postEvent(context, it) }
+          try { Core.fireDueDhikr(context, data) } catch (e: Throwable) {}
           if (data.optBoolean("lock", false)) {
             val hit = due.firstOrNull { it.title.startsWith("حان الآن موعد صلاة") }
             if (hit != null) {
