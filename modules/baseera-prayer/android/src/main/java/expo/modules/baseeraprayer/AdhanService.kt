@@ -16,14 +16,16 @@ import android.os.IBinder
 /** Plays the adhan at alarm volume from a foreground service, fully offline, so it is never cut short or muted like a channel sound. */
 class AdhanService : Service() {
   private var mp: MediaPlayer? = null
+  private var iqamaAt = 0L
+  private var prayerName = ""
 
   companion object {
     const val ACTION_STOP = "expo.modules.baseeraprayer.ADHAN_STOP"
     const val CHANNEL = "baseera_adhan_play"
     const val NOTIF_ID = 7050
 
-    fun start(ctx: Context, title: String, body: String, sound: String) {
-      val i = Intent(ctx, AdhanService::class.java).putExtra("title", title).putExtra("body", body).putExtra("sound", sound)
+    fun start(ctx: Context, title: String, body: String, sound: String, iqamaAt: Long = 0L) {
+      val i = Intent(ctx, AdhanService::class.java).putExtra("title", title).putExtra("body", body).putExtra("sound", sound).putExtra("iqamaAt", iqamaAt)
       if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
     }
   }
@@ -70,6 +72,7 @@ class AdhanService : Service() {
     try { mp?.release() } catch (e: Throwable) {}
     mp = null
     try { stopForeground(true) } catch (e: Throwable) {}
+    if (iqamaAt > 0L) { Core.iqamaNotify(this, prayerName, iqamaAt); iqamaAt = 0L }
     stopSelf()
   }
 
@@ -78,6 +81,8 @@ class AdhanService : Service() {
     val title = intent?.getStringExtra("title") ?: "الأذان"
     val body = intent?.getStringExtra("body") ?: ""
     val sound = intent?.getStringExtra("sound") ?: "adhan_1"
+    iqamaAt = intent?.getLongExtra("iqamaAt", 0L) ?: 0L
+    prayerName = title.replace("حان الآن موعد صلاة", "").trim()
     channel()
     fg(build(title, body))
     try { mp?.release() } catch (e: Throwable) {}
