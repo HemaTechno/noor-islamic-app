@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image, AppState, Linking } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image, AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import { showDialog } from '../components/Dialog';
@@ -18,7 +18,7 @@ import * as Application from 'expo-application';
 import { PREVIEW } from '../sounds';
 import { saveNow, restoreFromPicker } from '../backup';
 import { showAutostartGuide } from '../autostartGuide';
-import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock } from '../native';
+import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock, hasStorageAccess, openStorageSettings } from '../native';
 
 const BG = ['#10152E', '#0F1D3A', '#0B2B3A', '#1A1245', '#2A1250', '#3A1022', '#1B1405', '#000000', '#FFFFFF', '#0E4D3A', '#1F2937'];
 const TXT = ['#FFFFFF', '#F7F5EC', '#FFD479', '#4FE3BF', '#14231F', '#FFB3C7'];
@@ -289,6 +289,7 @@ export default function SettingsScreen() {
           <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
             <Chip label="احفظ نسخة الآن" on onPress={async () => { const ok = await saveNow(); showDialog({ title: ok ? 'اتحفظت' : 'ماتحفظتش', body: ok ? 'الملف: Documents/Baseera/baseera-backup.json' : 'جرّب تاني.' }); }} />
             <Chip label="استرجاع من ملف" on onPress={() => { restoreFromPicker(); }} />
+            <Chip label={hasStorageAccess() ? 'الوصول للملفات: مفعّل' : 'اسمح بالوصول للملفات'} on={hasStorageAccess()} onPress={async () => { if (Number(Platform.Version) >= 30) openStorageSettings(); else { try { await PermissionsAndroid.requestMultiple([PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE, PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE]); } catch {} } }} />
           </View>
         </Card>
         <TouchableOpacity activeOpacity={0.85} onPress={() => Linking.openURL('https://www.facebook.com/ibrahim.sobhy.5099?mibextid=ZbWKwL').catch(() => {})} style={s.devBtn}>
