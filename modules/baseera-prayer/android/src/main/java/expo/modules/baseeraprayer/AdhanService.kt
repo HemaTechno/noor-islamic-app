@@ -18,11 +18,33 @@ class AdhanService : Service() {
   private var mp: MediaPlayer? = null
   private var iqamaAt = 0L
   private var prayerName = ""
+  private var volumeRx: android.content.BroadcastReceiver? = null
+
+  fun mute() { try { mp?.setVolume(0f, 0f) } catch (e: Throwable) {} }
+
+  private fun screenIntent(): Intent =
+    Intent(this, AdhanActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("prayer", prayerName)
+
+  private fun watchVolume() {
+    try {
+      val rx = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { mute() }
+      }
+      val f = android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION")
+      if (Build.VERSION.SDK_INT >= 33) registerReceiver(rx, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(rx, f)
+      volumeRx = rx
+    } catch (e: Throwable) {}
+  }
 
   companion object {
     const val ACTION_STOP = "expo.modules.baseeraprayer.ADHAN_STOP"
     const val CHANNEL = "baseera_adhan_play"
     const val NOTIF_ID = 7050
+    const val ACTION_DONE = "expo.modules.baseeraprayer.ADHAN_DONE"
+    @Volatile var running = false
+    @Volatile var instance: AdhanService? = null
+
+    fun muteNow() { try { instance?.mute() } catch (e: Throwable) {} }
 
     fun start(ctx: Context, title: String, body: String, sound: String, iqamaAt: Long = 0L) {
       val i = Intent(ctx, AdhanService::class.java).putExtra("title", title).putExtra("body", body).putExtra("sound", sound).putExtra("iqamaAt", iqamaAt)
@@ -48,12 +70,13 @@ class AdhanService : Service() {
   private fun build(title: String, body: String): Notification {
     val stop = PendingIntent.getService(this, 3, Intent(this, AdhanService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
-    b.setSmallIcon(R.drawable.baseera_ic_moon)
+    b.setSmallIcon(R.drawable.baseera_ic_notif)
       .setContentTitle(title)
       .setContentText(body)
       .setContentIntent(Core.launchIntent(this))
       .setOngoing(true)
       .setCategory(Notification.CATEGORY_ALARM)
+      .setFullScreenIntent(PendingIntent.getActivity(this, 5, screenIntent(), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), true)
       .setVisibility(Notification.VISIBILITY_PUBLIC)
     val act = Notification.Action.Builder(android.R.drawable.ic_media_pause, "إيقاف الأذان", stop).build()
     b.addAction(act)
@@ -71,6 +94,11 @@ class AdhanService : Service() {
     try { mp?.stop() } catch (e: Throwable) {}
     try { mp?.release() } catch (e: Throwable) {}
     mp = null
+    try { volumeRx?.let { unregisterReceiver(it) } } catch (e: Throwable) {}
+    volumeRx = null
+    running = false
+    instance = null
+    try { sendBroadcast(Intent(ACTION_DONE).setPackage(packageName)) } catch (e: Throwable) {}
     try { stopForeground(true) } catch (e: Throwable) {}
     if (iqamaAt > 0L) { Core.iqamaNotify(this, prayerName, iqamaAt); iqamaAt = 0L }
     stopSelf()
@@ -84,7 +112,11 @@ class AdhanService : Service() {
     iqamaAt = intent?.getLongExtra("iqamaAt", 0L) ?: 0L
     prayerName = title.replace("حان الآن موعد صلاة", "").trim()
     channel()
+    running = true
+    instance = this
     fg(build(title, body))
+    if (LockOverlay.canDraw(this)) { try { startActivity(screenIntent()) } catch (e: Throwable) {} }
+    watchVolume()
     try { mp?.release() } catch (e: Throwable) {}
     mp = null
     try {
