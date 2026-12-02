@@ -6,6 +6,7 @@ import { showDialog } from '../components/Dialog';
 import { ColorPicker, Slider } from '../components/ColorPicker';
 import { Icon, IconName } from '../components/Icon';
 import { Screen } from '../components/Glass';
+import { PhotoCrop } from '../components/PhotoCrop';
 import { Card, Chip, Section, Sidebar, useRail, Stepper, Swatch, Title, ToggleRow } from '../components/ui';
 import { useSettings } from '../useSettings';
 import { PRAYER_KEYS, PrayerKey } from '../settings';
@@ -69,15 +70,18 @@ export default function SettingsScreen() {
       commit((x) => { x.customSounds = [...(x.customSounds || []), { id, label, uri }]; });
     } catch { showDialog({ title: 'تعذّر إضافة الملف', icon: 'info' }); }
   };
+  const [photoBusy, setPhotoBusy] = useState(false);
   const pickWidgetPhoto = async () => {
+    if (photoBusy) return;
+    setPhotoBusy(true);
     try {
       const r = await DocumentPicker.getDocumentAsync({ type: 'image/*', copyToCacheDirectory: true });
       if (r.canceled || !r.assets?.[0]) return;
       const src = r.assets[0].uri;
       const dir = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
       if (!dir) { showDialog({ title: 'تعذّر حفظ الصورة', body: 'مفيش مساحة تخزين متاحة للتطبيق.', icon: 'info' }); return; }
-      const dest = dir + 'widget-bg.jpg';
-      try { await FileSystem.deleteAsync(dest, { idempotent: true }); } catch {}
+      // a new file name every time: the old file may still be held by the preview, and a reused name shows a stale picture
+      const dest = dir + 'widget-bg-' + Date.now() + '.jpg';
       let saved = false;
       try { await FileSystem.copyAsync({ from: src, to: dest }); saved = true; } catch {}
       if (!saved) {
@@ -88,13 +92,17 @@ export default function SettingsScreen() {
         } catch {}
       }
       if (!saved) { showDialog({ title: 'تعذّر حفظ الصورة', body: 'جرّب صورة تانية من معرض الصور.', icon: 'info' }); return; }
-      commit((x) => { x.widget.photo = dest; });
-      reschedule();
+      const old = w.photo;
+      commit((x) => { x.widget.photo = dest; x.widget.photoZoom = 1; x.widget.photoX = 0.5; x.widget.photoY = 0.5; });
+      if (old && old !== dest) setTimeout(() => { FileSystem.deleteAsync(old, { idempotent: true }).catch(() => {}); }, 1500);
+      try { FileSystem.deleteAsync(src, { idempotent: true }).catch(() => {}); } catch {}
     } catch { showDialog({ title: 'تعذّر اختيار الصورة', body: 'جرّب صورة تانية من المعرض.', icon: 'info' }); }
+    finally { setPhotoBusy(false); }
   };
   const clearWidgetPhoto = () => {
+    const old = w.photo;
     commit((x) => { x.widget.photo = null; });
-    reschedule();
+    if (old) setTimeout(() => { FileSystem.deleteAsync(old, { idempotent: true }).catch(() => {}); }, 1500);
   };
   const removeSound = (id: string) => commit((x) => {
     x.customSounds = (x.customSounds || []).filter((c) => c.id !== id);
@@ -122,7 +130,7 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <Sidebar top={50} items={TABS as any} value={tab} onChange={(id) => setTab(id as any)} />
-      <ScrollView contentContainerStyle={[s.container, { ...rail.pad(20), ...(rail.side === 'right' ? { paddingLeft: 20 } : { paddingRight: 20 }) }]}>
+      <ScrollView contentContainerStyle={[s.container, { paddingTop: rail.top }]}>
         <Title icon="settings">الإعدادات</Title>
         {tab === 'look' && (<>
         <Section icon="palette">المظهر</Section>
@@ -142,21 +150,30 @@ export default function SettingsScreen() {
         {tab === 'widget' && (<>
         <Section icon="grid">الويدجت (شاشة الجهاز الرئيسية)</Section>
         <Card>
-          {w.photo
-            ? <Image source={{ uri: w.photo }} style={[s.preview, { borderRadius: w.radius }]} />
-            : <View style={[s.preview, { backgroundColor: w.bg, opacity: Math.max(0.25, w.alpha / 255), borderRadius: w.radius }]} />}
-          <View style={[s.preview, { borderRadius: w.radius, backgroundColor: 'rgba(0,0,0,0.38)' }]} pointerEvents="none" />
-          <View style={[s.previewTxt]} pointerEvents="none">
-            <Text style={{ color: w.accent, fontSize: 14, fontWeight: '700' }}>العشاء خلال</Text>
-            <Text style={{ color: w.text, fontSize: 34, fontWeight: '300' }}>1:23:45</Text>
-            <Text style={{ color: w.text, opacity: 0.7, fontSize: 12 }}>{[w.showCity ? 'القاهرة' : '', w.showHijri ? '٢٠ جمادى الآخرة' : ''].filter(Boolean).join('  •  ')}</Text>
+          <View style={{ height: 128 }}>
+            {w.photo
+              ? <Image source={{ uri: w.photo }} resizeMethod="resize" fadeDuration={0} style={[s.preview, { borderRadius: w.radius }]} />
+              : <View style={[s.preview, { backgroundColor: w.bg, opacity: Math.max(0.25, w.alpha / 255), borderRadius: w.radius }]} />}
+            <View style={[s.preview, { borderRadius: w.radius, backgroundColor: 'rgba(0,0,0,0.38)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }]} pointerEvents="none" />
+            <View style={[s.previewTxt, { position: 'absolute', top: 16, left: 16, right: 16 }]} pointerEvents="none">
+              <Text style={{ color: w.accent, fontSize: 14, fontWeight: '700' }}>العشاء خلال</Text>
+              <Text style={{ color: w.text, fontSize: 34, fontWeight: '300' }}>1:23:45</Text>
+              <Text style={{ color: w.text, opacity: 0.7, fontSize: 12 }}>{[w.showCity ? (st.cityLang === 'en' ? 'Cairo' : 'القاهرة') : '', w.showHijri ? '٢٠ جمادى الآخرة' : ''].filter(Boolean).join('  •  ')}</Text>
+            </View>
           </View>
           <View style={{ height: 8 }} />
           <Text style={s.lbl}>صورة خلفية للويدجت</Text>
           <View style={s.wrap}>
-            <Chip label={w.photo ? 'تغيير الصورة' : 'اختيار صورة من الجوال'} on onPress={pickWidgetPhoto} />
+            <Chip label={photoBusy ? 'جاري التجهيز...' : w.photo ? 'تغيير الصورة' : 'اختيار صورة من الجوال'} on onPress={pickWidgetPhoto} />
             {!!w.photo && <Chip label="إزالة الصورة" onPress={clearWidgetPhoto} />}
           </View>
+          {!!w.photo && (
+            <View style={{ marginTop: 10, marginBottom: 6 }}>
+              <Text style={s.lbl}>قصّ الصورة</Text>
+              <PhotoCrop uri={w.photo} radius={w.radius} zoom={w.photoZoom || 1} cx={w.photoX ?? 0.5} cy={w.photoY ?? 0.5}
+                onChange={(z, x, y) => commit((d) => { d.widget.photoZoom = z; d.widget.photoX = x; d.widget.photoY = y; })} />
+            </View>
+          )}
           <Text style={s.lbl}>لون الخلفية</Text>
           <ColorPicker value={w.bg} presets={BG} onChange={(c) => commit((x) => { x.widget.bg = c; })} />
           <Text style={s.lbl}>لون الخط</Text>
@@ -167,6 +184,12 @@ export default function SettingsScreen() {
           <Slider value={w.radius / 48} onChange={(v) => commit((x) => { x.widget.radius = Math.round(v * 48); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
           <Text style={s.lbl}>الشفافية: {Math.round((w.alpha / 255) * 100)}%</Text>
           <Slider value={w.alpha / 255} onChange={(v) => commit((x) => { x.widget.alpha = Math.max(25, Math.round(v * 255)); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
+          <Text style={s.lbl}>شكل الأيقونات</Text>
+          <View style={s.wrap}>
+            <Chip label="بلون التمييز" on={(w.iconStyle || 'accent') === 'accent'} onPress={() => commit((x) => { x.widget.iconStyle = 'accent'; })} />
+            <Chip label="بلون النص" on={w.iconStyle === 'text'} onPress={() => commit((x) => { x.widget.iconStyle = 'text'; })} />
+            <Chip label="بدون أيقونات" on={w.iconStyle === 'none'} onPress={() => commit((x) => { x.widget.iconStyle = 'none'; })} />
+          </View>
           <Text style={s.lbl}>لغة اسم المدينة</Text>
           <View style={s.wrap}>
             <Chip label="عربي" on={(st.cityLang || 'ar') === 'ar'} onPress={() => commit((x) => { x.cityLang = 'ar'; })} />
@@ -299,7 +322,7 @@ const s = lazyStyles(() => StyleSheet.create({
   ver: { color: colors.text, textAlign: 'center', fontSize: 15, fontWeight: '600' },
   theme: { alignItems: 'center', padding: 6, borderRadius: 14, borderWidth: 2, width: 74 },
   themeDot: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  preview: { position: 'absolute', top: 16, left: 16, right: 16, height: 120 },
+  preview: { position: 'absolute', top: 0, left: 0, right: 0, height: 120 },
   addSound: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, alignSelf: 'flex-end', marginTop: 12, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
   customRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, alignSelf: 'flex-end', marginTop: 6 },
   previewTxt: { height: 120, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
