@@ -19,7 +19,14 @@ class PrayerReceiver : BroadcastReceiver() {
           val now = System.currentTimeMillis()
           // fire every event that is due now (within the last 3 minutes)
           val due = Core.events(data).filter { it.t <= now + 1000 && it.t > now - 180000 }
-          due.forEach { Core.postEvent(context, it) }
+          val fp = context.getSharedPreferences(Core.PREFS, Context.MODE_PRIVATE)
+          val seen = HashSet<String>(fp.getStringSet("firedKeys", emptySet()) ?: emptySet())
+          due.forEach {
+            val key = "" + it.t + "|" + it.title.hashCode()
+            if (seen.add(key)) Core.postEvent(context, it)
+          }
+          if (seen.size > 60) { val keep = seen.sortedBy { k -> k.substringBefore("|").toLongOrNull() ?: 0L }.takeLast(40); seen.clear(); seen.addAll(keep) }
+          fp.edit().putStringSet("firedKeys", seen).apply()
           try { Core.fireDueDhikr(context, data) } catch (e: Throwable) {}
           if (data.optBoolean("lock", false)) {
             val hit = Core.events(data).filter { it.t <= now + 1000 && it.t > now - 20 * 60000L && it.title.startsWith("حان الآن موعد صلاة") }.maxByOrNull { it.t }
