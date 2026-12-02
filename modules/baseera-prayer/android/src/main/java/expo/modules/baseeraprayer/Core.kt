@@ -467,12 +467,39 @@ object Core {
     return rv
   }
 
-  private fun pageCount(kind: Int) = if (kind == 0) 2 else 5
+  private fun pageCount(kind: Int) = if (kind == 0) 4 else 6
   private fun pageOf(ctx: Context, kind: Int): Int = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("wpage$kind", 0).coerceIn(0, pageCount(kind) - 1)
   fun nextPage(ctx: Context, kind: Int) {
     val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     sp.edit().putInt("wpage$kind", (pageOf(ctx, kind) + 1) % pageCount(kind)).commit()
   }
+  private fun playerPage(ctx: Context, rv: RemoteViews, kind: Int) {
+    val live = QuranMedia.tracks.isNotEmpty()
+    val last = ExtraWidgets.lastList(ctx)
+    val tracks = if (live) QuranMedia.tracks else last.first
+    val idx = if (live) QuranMedia.index else last.second
+    val t = tracks.getOrNull(idx)
+    if (kind == 0) { rv.setViewVisibility(R.id.top, View.GONE); rv.setViewVisibility(R.id.row, View.GONE) } else rv.setViewVisibility(R.id.blk, View.GONE)
+    rv.setViewVisibility(R.id.pl_box, View.VISIBLE)
+    rv.setTextViewText(R.id.pl_title, t?.title ?: "تلاوة القرآن")
+    rv.setTextViewText(R.id.pl_artist, t?.artist ?: "اختر سورة من التطبيق")
+    rv.setImageViewResource(R.id.pl_play, if (QuranMedia.playing) R.drawable.baseera_mi_pause else R.drawable.baseera_mi_play)
+    rv.setInt(R.id.pl_play, "setColorFilter", 0xFF06231C.toInt())
+    rv.setOnClickPendingIntent(R.id.pl_prev, ExtraWidgets.svc(ctx, QuranMediaService.ACTION_PREV, 11))
+    rv.setOnClickPendingIntent(R.id.pl_play, ExtraWidgets.svc(ctx, QuranMediaService.ACTION_TOGGLE, 12))
+    rv.setOnClickPendingIntent(R.id.pl_next, ExtraWidgets.svc(ctx, QuranMediaService.ACTION_NEXT, 13))
+  }
+
+  /** Re-draw the prayer widgets when one of them is showing the player page (called when playback changes). */
+  fun refreshPlayerPages(ctx: Context) {
+    val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val on = (sp.getInt("wpage0", 0) == 3) || (sp.getInt("wpage1", 0) == 5) || (sp.getInt("wpage2", 0) == 5)
+    if (!on) return
+    val data = load(ctx) ?: return
+    val list = entries(data)
+    updateWidgets(ctx, data, list, try { iqamaEntry(data, System.currentTimeMillis()) } catch (e: Throwable) { null })
+  }
+
   private fun pagePi(ctx: Context, kind: Int): PendingIntent {
     val i = Intent(ctx, PrayerReceiver::class.java).setAction(ACTION_PAGE).putExtra("kind", kind)
     return PendingIntent.getBroadcast(ctx, 7300 + kind, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -596,13 +623,13 @@ object Core {
     val iconMode = w?.optString("iconStyle", "accent") ?: "accent"
     val streakObj = data?.optJSONObject("streak")
     val curStreak = streakObj?.optInt("cur", 0) ?: 0
-    if (kind == 0 || kind == 1) {
-      rv.setTextViewText(R.id.streak_txt, if (curStreak > 0) "" + curStreak + " يوم متتالي" else if (kind == 0) "ابدأ سلسلتك" else "")
-      rv.setTextColor(R.id.streak_txt, if (curStreak > 0) accent else soft)
-      if (kind == 0) rv.setInt(R.id.streak_ic, "setColorFilter", if (curStreak > 0) accent else soft)
+    if (kind == 1) {
+      rv.setTextViewText(R.id.streak_txt, "")
+      rv.setViewVisibility(R.id.streak_txt, View.GONE)
     }
     rv.setOnClickPendingIntent(R.id.root, pagePi(ctx, kind))
-    if (kind == 0) rv.setOnClickPendingIntent(R.id.city, launchIntent(ctx)) else rv.setOnClickPendingIntent(R.id.ic0, launchIntent(ctx))
+    if (kind == 0) rv.setOnClickPendingIntent(R.id.city, launchIntent(ctx))
+    if (kind == 1) rv.setOnClickPendingIntent(R.id.ic0, launchIntent(ctx)) else rv.setOnClickPendingIntent(R.id.wlogo, launchIntent(ctx))
     val page = pageOf(ctx, kind)
     rv.setTextColor(R.id.next_label, accent)
     rv.setTextColor(R.id.countdown, textC)
@@ -626,12 +653,24 @@ object Core {
       return rv
     }
     rv.setViewVisibility(R.id.countdown, View.VISIBLE)
-    rv.setTextViewText(R.id.next_label, if (iq != null) "${next.n} خلال" else "${next.n} خلال")
+    rv.setTextViewText(R.id.next_label, if (kind == 1) "${next.n} · ${hm(next.t)}" else "${next.n} خلال")
     if (kind != 1) rv.setTextViewText(R.id.hijri, if (showHijri) (realNext ?: next).hijri else "")
     val base = SystemClock.elapsedRealtime() + (next.t - now)
     rv.setChronometer(R.id.countdown, base, null, true)
     if (Build.VERSION.SDK_INT >= 24) rv.setChronometerCountDown(R.id.countdown, true)
     val icons = intArrayOf(R.drawable.baseera_ic_fajr, R.drawable.baseera_ic_sunrise, R.drawable.baseera_ic_sun, R.drawable.baseera_ic_sun, R.drawable.baseera_ic_sunset, R.drawable.baseera_ic_moon)
+    if (kind == 0 && page >= 2) {
+      rv.setViewVisibility(R.id.top, View.GONE)
+      rv.setViewVisibility(R.id.row, View.GONE)
+      if (page == 3) { playerPage(ctx, rv, 0); return rv }
+      val dt = try { java.text.SimpleDateFormat("EEEE d MMMM", Locale("ar")).format(Date(now)) } catch (e: Throwable) { "" }
+      val st = if (curStreak > 0) "" + curStreak + " يوم متتالي" else "ابدأ سلسلتك"
+      rv.setViewVisibility(R.id.pg_txt, View.VISIBLE)
+      rv.setTextViewText(R.id.pg_txt, (realNext ?: next).hijri + "\n" + dt + "\n" + st)
+      rv.setTextColor(R.id.pg_txt, textC)
+      return rv
+    }
+    if (kind != 0 && page == 5) { playerPage(ctx, rv, kind); return rv }
     if (kind != 0 && page > 0) {
       // pages: 1-2 today's times, 3 date, 4 streak (tap the widget to flip, tap the logo to open the app)
       val curDay = (realNext ?: next).day
@@ -648,7 +687,7 @@ object Core {
       rv.setTextViewText(R.id.next_label, title)
       rv.setViewVisibility(R.id.countdown, View.GONE)
       rv.setTextViewText(R.id.tm0, l1)
-      if (kind == 1) { rv.setTextViewText(R.id.streak_txt, l2); rv.setTextColor(R.id.streak_txt, soft) } else rv.setTextViewText(R.id.hijri, "")
+      if (kind == 1) { rv.setTextViewText(R.id.streak_txt, l2); rv.setTextColor(R.id.streak_txt, soft); rv.setViewVisibility(R.id.streak_txt, if (l2.isEmpty()) View.GONE else View.VISIBLE) } else rv.setTextViewText(R.id.hijri, "")
       rv.setTextColor(R.id.tm0, textC)
       rv.setImageViewResource(R.id.ic0, R.drawable.baseera_ic_notif)
       rv.setInt(R.id.ic0, "setColorFilter", if (iconMode == "text") textC else accent)
@@ -677,8 +716,8 @@ object Core {
       return rv
     }
     if (kind != 0) {
-      rv.setTextViewText(R.id.tm0, "الساعة ${hm(next.t)}")
-      rv.setImageViewResource(R.id.ic0, icons[if (iq != null) 5 else KEYS.indexOf(next.k).coerceAtLeast(0)])
+      if (kind == 1) rv.setViewVisibility(R.id.tm0, View.GONE) else rv.setTextViewText(R.id.tm0, "الساعة ${hm(next.t)}")
+      rv.setImageViewResource(R.id.ic0, if (kind == 1) R.drawable.baseera_ic_notif else icons[if (iq != null) 5 else KEYS.indexOf(next.k).coerceAtLeast(0)])
       rv.setInt(R.id.ic0, "setColorFilter", if (iconMode == "text") textC else accent)
       rv.setViewVisibility(R.id.ic0, if (iconMode == "none") View.GONE else View.VISIBLE)
       return rv
