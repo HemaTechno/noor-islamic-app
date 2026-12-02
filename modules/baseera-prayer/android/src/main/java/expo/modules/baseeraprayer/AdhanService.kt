@@ -78,7 +78,7 @@ class AdhanService : Service() {
       .setCategory(Notification.CATEGORY_ALARM)
       .setFullScreenIntent(PendingIntent.getActivity(this, 5, screenIntent(), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), true)
       .setVisibility(Notification.VISIBILITY_PUBLIC)
-    val act = Notification.Action.Builder(android.R.drawable.ic_media_pause, "إيقاف الأذان", stop).build()
+    val act = Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.baseera_mi_stop), "إيقاف الأذان", stop).build()
     b.addAction(act)
     return b.build()
   }
