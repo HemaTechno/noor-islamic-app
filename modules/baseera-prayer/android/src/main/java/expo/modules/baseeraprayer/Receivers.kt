@@ -18,12 +18,12 @@ class PrayerReceiver : BroadcastReceiver() {
           due.forEach { Core.postEvent(context, it) }
           try { Core.fireDueDhikr(context, data) } catch (e: Throwable) {}
           if (data.optBoolean("lock", false)) {
-            val hit = due.firstOrNull { it.title.startsWith("حان الآن موعد صلاة") }
+            val hit = Core.events(data).filter { it.t <= now + 1000 && it.t > now - 20 * 60000L && it.title.startsWith("حان الآن موعد صلاة") }.maxByOrNull { it.t }
             if (hit != null) {
               val prayer = hit.title.replace("حان الآن موعد صلاة", "").trim()
               val prefs = context.getSharedPreferences(Core.PREFS, Context.MODE_PRIVATE)
               val dayKey = "lock-" + (hit.t / 86400000L) + "-" + prayer
-              if (!prefs.getBoolean(dayKey, false)) {
+              if (!prefs.getBoolean(dayKey, false) && !Core.lockIsOff(context, prayer)) {
                 prefs.edit().putBoolean(dayKey, true).apply()
                 if (hit.iqama > 0) Core.scheduleLockAt(context, prayer, hit.t + hit.iqama * 60000L)
                 else LockOverlay.show(context, prayer)
@@ -34,7 +34,8 @@ class PrayerReceiver : BroadcastReceiver() {
       }
       Core.ACTION_LOCK -> {
         val prayer = intent.getStringExtra("prayer") ?: ""
-        if (prayer.isNotEmpty() && data != null && data.optBoolean("lock", false)) LockOverlay.show(context, prayer)
+        try { context.getSharedPreferences(Core.PREFS, Context.MODE_PRIVATE).edit().remove("pendLockPrayer").remove("pendLockAt").commit() } catch (e: Throwable) {}
+        if (prayer.isNotEmpty() && data != null && data.optBoolean("lock", false) && !Core.lockIsOff(context, prayer)) LockOverlay.show(context, prayer)
       }
       Core.ACTION_PRAYED -> {
         val prayer = intent.getStringExtra("prayer") ?: ""
