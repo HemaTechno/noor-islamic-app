@@ -117,7 +117,6 @@ export default function QiblaScreen() {
         </TouchableOpacity>
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Text style={s.calTitle}>ضبط يدوي {offset > 0 ? `+${offset}°` : `${offset}°`}</Text>
-          <Text style={s.calSub}>لو السهم مايل عن الحقيقة عدّله مرة واحدة وهيتحفظ</Text>
         </View>
         <TouchableOpacity onPress={() => nudge(2)} style={s.calBtn} hitSlop={8}>
           <Icon name="plus" size={16} color={colors.text} />
@@ -125,7 +124,6 @@ export default function QiblaScreen() {
       </Glass>
 
       {!!msg && <Text style={s.note}>{msg}</Text>}
-      <Text style={s.note}>امسك الهاتف أفقي، بعيد عن المعادن، وحرّكه على شكل ٨ لو البوصلة مش ثابتة</Text>
     </View></Screen>
   );
 }
