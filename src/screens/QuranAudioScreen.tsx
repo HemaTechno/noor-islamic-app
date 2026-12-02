@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, FlatList, ScrollView, Modal, TouchableOpacity, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Screen, Glass } from '../components/Glass';
 import { Icon } from '../components/Icon';
 import { colors, lazyStyles } from '../theme';
@@ -82,6 +83,30 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
   const [downloaded, setDownloaded] = useState<number[]>([]);
   const [busy, setBusy] = useState<Record<number, number>>({});
   const [st, setSt] = useState<QuranState | null>(null);
+  const [favs, setFavs] = useState<number[]>([]);
+  const [onlyFav, setOnlyFav] = useState(false);
+  const [sleepAt, setSleepAt] = useState<number | null>(null);
+  const [, setTick] = useState(0);
+  useEffect(() => { AsyncStorage.getItem('quran-favs').then((v) => { try { if (v) setFavs(JSON.parse(v)); } catch {} }); }, []);
+  const toggleFav = (n: number) => {
+    Haptics.selectionAsync();
+    setFavs((f) => {
+      const nx = f.indexOf(n) >= 0 ? f.filter((x) => x !== n) : [...f, n];
+      AsyncStorage.setItem('quran-favs', JSON.stringify(nx)).catch(() => {});
+      return nx;
+    });
+  };
+  useEffect(() => {
+    if (!sleepAt) return;
+    const id = setInterval(() => {
+      if (Date.now() >= sleepAt) { quranCommand(QURAN_STOP); setSleepAt(null); } else setTick((t) => t + 1);
+    }, 15000);
+    return () => clearInterval(id);
+  }, [sleepAt]);
+  const setSleep = (min: number) => {
+    Haptics.selectionAsync();
+    setSleepAt(min > 0 ? Date.now() + min * 60000 : null);
+  };
 
   useEffect(() => {
     (async () => {
@@ -180,6 +205,23 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
   return (
     <Screen>
       <View style={s.container}>
+        <Glass strong style={s.banner}>
+          <Text style={s.banLabel}>{curN > 0 ? (st && st.playing ? 'يُشغَّل الآن' : 'متوقف مؤقتًا') : 'تلاوة القرآن'}</Text>
+          <Text style={s.banName} numberOfLines={1} maxFontSizeMultiplier={1.1}>{curN > 0 ? nameOf(curN) : 'اختر سورة للاستماع'}</Text>
+          <Text style={s.banRec} numberOfLines={1} maxFontSizeMultiplier={1.1}>{recName}</Text>
+          <View style={s.fchipsRow}>
+            <TouchableOpacity onPress={() => { Haptics.selectionAsync(); setOnlyFav(false); }} style={[s.fchip, !onlyFav && s.fchipOn]}><Text style={[s.fchipTxt, !onlyFav && s.fchipTxtOn]}>كل السور</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => { Haptics.selectionAsync(); setOnlyFav(true); }} style={[s.fchip, onlyFav && s.fchipOn]}><Text style={[s.fchipTxt, onlyFav && s.fchipTxtOn]}>{`المفضلة${favs.length ? ' · ' + toAr(favs.length) : ''}`}</Text></TouchableOpacity>
+          </View>
+          <View style={s.sleepRow}>
+            <Icon name="clock" size={14} color={sleepAt ? colors.gold : colors.muted} />
+            <Text style={s.sleepLbl}>{sleepAt ? `هيقف بعد ${toAr(Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)))} د` : 'مؤقت النوم'}</Text>
+            {[15, 30, 60].map((m) => (
+              <TouchableOpacity key={m} onPress={() => setSleep(m)} style={s.sleepBtn}><Text style={s.sleepTxt}>{toAr(m)}</Text></TouchableOpacity>
+            ))}
+            {!!sleepAt && <TouchableOpacity onPress={() => setSleep(0)} style={s.sleepBtn}><Icon name="close" size={12} color={colors.muted} /></TouchableOpacity>}
+          </View>
+        </Glass>
         <TouchableOpacity onPress={() => setPick(true)} activeOpacity={0.8} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8 }}>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
             <Text style={{ color: colors.muted, fontSize: 11.5 }}>القارئ</Text>
@@ -211,7 +253,8 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
         </TouchableOpacity>
 
         <FlatList
-          data={QURAN}
+          data={onlyFav ? QURAN.filter((q) => favs.indexOf(q.n) >= 0) : QURAN}
+          ListEmptyComponent={<Text style={{ color: colors.muted, textAlign: 'center', marginTop: 30, fontSize: 13 }}>لسه مفيش سور في المفضلة. اضغط على النجمة جنب أي سورة.</Text>}
           keyExtractor={(x) => String(x.n)}
           contentContainerStyle={{ paddingBottom: showBar ? 300 : 150 }}
           renderItem={({ item }) => {
@@ -226,6 +269,9 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
                 <TouchableOpacity onLongPress={() => dl && removeDl(item.n)} activeOpacity={0.8} style={{ flex: 1 }}>
                   <Text style={[s.name, playing && { color: colors.gold }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>{item.name}</Text>
                   <Text style={s.sub} maxFontSizeMultiplier={1.1}>{toAr(item.ayahs.length)} آية · {dl ? 'محفوظة على الجهاز' : 'أون لاين'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => toggleFav(item.n)} hitSlop={10} style={{ paddingHorizontal: 8 }}>
+                  <Icon name="star" size={17} color={favs.indexOf(item.n) >= 0 ? colors.gold : colors.muted} />
                 </TouchableOpacity>
                 {p !== undefined ? (
                   <View style={s.dlBox}>
@@ -266,6 +312,19 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
 }
 
 const s = lazyStyles(() => StyleSheet.create({
+  banner: { alignItems: 'center', paddingVertical: 16, paddingHorizontal: 16, marginBottom: 10, borderRadius: 22 },
+  banLabel: { color: colors.muted, fontSize: 11.5, letterSpacing: 0.4 },
+  banName: { color: colors.gold, fontSize: 30, fontWeight: '600', marginTop: 4, textAlign: 'center' },
+  banRec: { color: colors.text, fontSize: 13.5, marginTop: 4, opacity: 0.85 },
+  fchipsRow: { flexDirection: 'row-reverse', gap: 8, marginTop: 14 },
+  fchip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
+  fchipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
+  fchipTxt: { color: colors.muted, fontSize: 12.5 },
+  fchipTxtOn: { color: '#1A1305', fontWeight: '700' },
+  sleepRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 12 },
+  sleepLbl: { color: colors.muted, fontSize: 12 },
+  sleepBtn: { minWidth: 34, height: 28, paddingHorizontal: 8, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder },
+  sleepTxt: { color: colors.text, fontSize: 12 },
   container: { flex: 1, paddingHorizontal: 16, paddingTop: 4 },
   hint: { color: colors.muted, fontSize: 12, textAlign: 'center', marginBottom: 10, marginTop: 2 },
   chips: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
