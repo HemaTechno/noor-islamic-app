@@ -6,7 +6,7 @@ import { showDialog } from '../components/Dialog';
 import { ColorPicker, Slider } from '../components/ColorPicker';
 import { Icon, IconName } from '../components/Icon';
 import { Screen } from '../components/Glass';
-import { Card, Chip, Section, Sidebar, RAIL_W, Stepper, Swatch, Title, ToggleRow } from '../components/ui';
+import { Card, Chip, Section, Sidebar, useRail, Stepper, Swatch, Title, ToggleRow } from '../components/ui';
 import { useSettings } from '../useSettings';
 import { PRAYER_KEYS, PrayerKey } from '../settings';
 import { THEMES, colors, lazyStyles } from '../theme';
@@ -33,6 +33,7 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
 ];
 
 export default function SettingsScreen() {
+  const rail = useRail();
   const [st, commit] = useSettings();
   const [tab, setTab] = useState<Tab>('look');
   const [prev, setPrev] = useState<string | null>(null);
@@ -121,7 +122,7 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <Sidebar top={50} items={TABS as any} value={tab} onChange={(id) => setTab(id as any)} />
-      <ScrollView contentContainerStyle={[s.container, { paddingRight: 20 + RAIL_W }]}>
+      <ScrollView contentContainerStyle={[s.container, { ...rail.pad(20), ...(rail.side === 'right' ? { paddingLeft: 20 } : { paddingRight: 20 }) }]}>
         <Title icon="settings">الإعدادات</Title>
         {tab === 'look' && (<>
         <Section icon="palette">المظهر</Section>
