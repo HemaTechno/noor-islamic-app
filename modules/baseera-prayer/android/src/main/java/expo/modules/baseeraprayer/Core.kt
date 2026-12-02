@@ -38,6 +38,7 @@ object Core {
   const val KEY = "data"
   const val ACTION_ALARM = "expo.modules.baseeraprayer.ALARM"
   const val ACTION_LOCK = "expo.modules.baseeraprayer.LOCK"
+  const val ACTION_PAGE = "expo.modules.baseeraprayer.PAGE"
   const val ACTION_REFRESH = "expo.modules.baseeraprayer.REFRESH"
   const val ACTION_LOCK_DONE = "expo.modules.baseeraprayer.LOCK_DONE"
   const val LOCK_NOTIF_ID = 7061
@@ -466,6 +467,17 @@ object Core {
     return rv
   }
 
+  private fun pageCount(kind: Int) = if (kind == 0) 2 else 5
+  private fun pageOf(ctx: Context, kind: Int): Int = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("wpage$kind", 0).coerceIn(0, pageCount(kind) - 1)
+  fun nextPage(ctx: Context, kind: Int) {
+    val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    sp.edit().putInt("wpage$kind", (pageOf(ctx, kind) + 1) % pageCount(kind)).commit()
+  }
+  private fun pagePi(ctx: Context, kind: Int): PendingIntent {
+    val i = Intent(ctx, PrayerReceiver::class.java).setAction(ACTION_PAGE).putExtra("kind", kind)
+    return PendingIntent.getBroadcast(ctx, 7300 + kind, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  }
+
   private fun selfPi(ctx: Context, action: String, code: Int): PendingIntent {
     val i = Intent(ctx, PrayerReceiver::class.java).setAction(action)
     return PendingIntent.getBroadcast(ctx, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -589,7 +601,9 @@ object Core {
       rv.setTextColor(R.id.streak_txt, if (curStreak > 0) accent else soft)
       if (kind == 0) rv.setInt(R.id.streak_ic, "setColorFilter", if (curStreak > 0) accent else soft)
     }
-    rv.setOnClickPendingIntent(R.id.root, launchIntent(ctx))
+    rv.setOnClickPendingIntent(R.id.root, pagePi(ctx, kind))
+    if (kind == 0) rv.setOnClickPendingIntent(R.id.city, launchIntent(ctx)) else rv.setOnClickPendingIntent(R.id.ic0, launchIntent(ctx))
+    val page = pageOf(ctx, kind)
     rv.setTextColor(R.id.next_label, accent)
     rv.setTextColor(R.id.countdown, textC)
     if (kind == 0) {
@@ -618,6 +632,50 @@ object Core {
     rv.setChronometer(R.id.countdown, base, null, true)
     if (Build.VERSION.SDK_INT >= 24) rv.setChronometerCountDown(R.id.countdown, true)
     val icons = intArrayOf(R.drawable.baseera_ic_fajr, R.drawable.baseera_ic_sunrise, R.drawable.baseera_ic_sun, R.drawable.baseera_ic_sun, R.drawable.baseera_ic_sunset, R.drawable.baseera_ic_moon)
+    if (kind != 0 && page > 0) {
+      // pages: 1-2 today's times, 3 date, 4 streak (tap the widget to flip, tap the logo to open the app)
+      val curDay = (realNext ?: next).day
+      val dl = list.filter { it.day == curDay }
+      fun tt(k: String): String = dl.firstOrNull { it.k == k }?.let { it.n + " " + hm(it.t) } ?: ""
+      val sep = " · "
+      var title = ""; var l1 = ""; var l2 = ""
+      when (page) {
+        1 -> { title = "مواقيت اليوم"; if (kind == 1) { l1 = tt("fajr") + sep + tt("sunrise"); l2 = tt("dhuhr") + sep + tt("asr") } else { l1 = tt("fajr") + "\n" + tt("sunrise") + "\n" + tt("dhuhr") } }
+        2 -> { title = "مواقيت اليوم"; if (kind == 1) { l1 = tt("maghrib") + sep + tt("isha"); l2 = "" } else { l1 = tt("asr") + "\n" + tt("maghrib") + "\n" + tt("isha") } }
+        3 -> { title = (realNext ?: next).hijri; l1 = try { java.text.SimpleDateFormat("EEEE d MMMM", Locale("ar")).format(Date(now)) } catch (e: Throwable) { "" }; l2 = if (showCity) (data?.optString("city", "") ?: "") else "" }
+        else -> { title = "سلسلة الصلاة"; l1 = if (curStreak > 0) "" + curStreak + " يوم متتالي" else "ابدأ سلسلتك"; l2 = "" }
+      }
+      rv.setTextViewText(R.id.next_label, title)
+      rv.setViewVisibility(R.id.countdown, View.GONE)
+      rv.setTextViewText(R.id.tm0, l1)
+      if (kind == 1) { rv.setTextViewText(R.id.streak_txt, l2); rv.setTextColor(R.id.streak_txt, soft) } else rv.setTextViewText(R.id.hijri, "")
+      rv.setTextColor(R.id.tm0, textC)
+      rv.setImageViewResource(R.id.ic0, R.drawable.baseera_ic_notif)
+      rv.setInt(R.id.ic0, "setColorFilter", if (iconMode == "text") textC else accent)
+      rv.setViewVisibility(R.id.ic0, if (iconMode == "none") View.GONE else View.VISIBLE)
+      return rv
+    }
+    if (kind == 0 && page == 1) {
+      val days = list.map { it.day }.distinct()
+      val nd = days.getOrNull(days.indexOf((realNext ?: next).day) + 1)
+      val dayN = list.filter { it.day == nd }
+      rv.setTextViewText(R.id.next_label, "مواقيت غدًا")
+      rv.setViewVisibility(R.id.countdown, View.GONE)
+      rv.setTextViewText(R.id.hijri, if (showHijri) (dayN.firstOrNull()?.hijri ?: "") else "")
+      val nmI = intArrayOf(R.id.nm0, R.id.nm1, R.id.nm2, R.id.nm3, R.id.nm4, R.id.nm5)
+      val tmI = intArrayOf(R.id.tm0, R.id.tm1, R.id.tm2, R.id.tm3, R.id.tm4, R.id.tm5)
+      val icI = intArrayOf(R.id.ic0, R.id.ic1, R.id.ic2, R.id.ic3, R.id.ic4, R.id.ic5)
+      val coI = intArrayOf(R.id.col0, R.id.col1, R.id.col2, R.id.col3, R.id.col4, R.id.col5)
+      for (i in 0 until 6) {
+        val e = dayN.firstOrNull { it.k == KEYS[i] }
+        rv.setTextViewText(nmI[i], e?.n ?: ""); rv.setTextViewText(tmI[i], if (e != null) hm(e.t) else "")
+        rv.setTextColor(nmI[i], soft); rv.setTextColor(tmI[i], textC)
+        rv.setImageViewResource(icI[i], icons[i]); rv.setInt(icI[i], "setColorFilter", if (iconMode == "text") textC else accent)
+        rv.setViewVisibility(icI[i], if (iconMode == "none") View.GONE else View.VISIBLE)
+        rv.setInt(coI[i], "setBackgroundResource", 0)
+      }
+      return rv
+    }
     if (kind != 0) {
       rv.setTextViewText(R.id.tm0, "الساعة ${hm(next.t)}")
       rv.setImageViewResource(R.id.ic0, icons[if (iq != null) 5 else KEYS.indexOf(next.k).coerceAtLeast(0)])
