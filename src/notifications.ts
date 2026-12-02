@@ -36,14 +36,33 @@ const SALAWAT = [
 ];
 const ISTIGHFAR = ['أستغفر الله العظيم وأتوب إليه', 'سبحان الله وبحمده، سبحان الله العظيم', 'لا إله إلا الله وحده لا شريك له', 'لا حول ولا قوة إلا بالله'];
 
-async function resolveCity(c: Coords): Promise<string> {
+const hasLatin = (x: string) => /[A-Za-z]/.test(x);
+const hasArabic = (x: string) => /[\u0600-\u06FF]/.test(x);
+
+/** City name in the language the user picked (Arabic by default). Cached per language so it also works offline. */
+async function resolveCity(c: Coords, lang: 'ar' | 'en' = 'ar'): Promise<string> {
+  const key = `${CITY_KEY}-${lang}`;
+  const cached = (await AsyncStorage.getItem(key)) || '';
   try {
-    const r = await Location.reverseGeocodeAsync(c);
-    const x = r[0];
-    const name = x?.city || x?.subregion || x?.region || '';
-    if (name) { await AsyncStorage.setItem(CITY_KEY, name); return name; }
+    const ctl = new AbortController();
+    const tm = setTimeout(() => ctl.abort(), 4000);
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=${lang}&lat=${c.latitude}&lon=${c.longitude}`, { signal: ctl.signal, headers: { 'Accept-Language': lang } });
+    clearTimeout(tm);
+    const j: any = await res.json();
+    const a = j?.address || {};
+    const name: string = a.city || a.town || a.village || a.county || a.state || '';
+    if (name && (lang === 'ar' ? hasArabic(name) : !hasArabic(name))) { await AsyncStorage.setItem(key, name); return name; }
   } catch {}
-  return (await AsyncStorage.getItem(CITY_KEY)) || '';
+  if (cached) return cached;
+  if (lang === 'en') {
+    try {
+      const r = await Location.reverseGeocodeAsync(c);
+      const x = r[0];
+      const name = x?.city || x?.subregion || x?.region || '';
+      if (name && hasLatin(name)) { await AsyncStorage.setItem(key, name); return name; }
+    } catch {}
+  }
+  return '';
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -140,7 +159,8 @@ export async function schedulePrayerAlerts(coords: Coords): Promise<boolean> {
       let perm = await Notifications.getPermissionsAsync();
       if (!perm.granted) perm = await Notifications.requestPermissionsAsync();
     }
-    const city = await Promise.race([resolveCity(coords), new Promise<string>((r) => setTimeout(async () => r((await AsyncStorage.getItem(CITY_KEY)) || ''), 2500))]);
+    const lang = (s.cityLang === 'en' ? 'en' : 'ar') as 'ar' | 'en';
+    const city = await Promise.race([resolveCity(coords, lang), new Promise<string>((r) => setTimeout(async () => r((await AsyncStorage.getItem(`${CITY_KEY}-${lang}`)) || ''), 5000))]);
     let doneMap: Record<string, boolean> = {};
     try { const rawDone = await AsyncStorage.getItem('prayer-done'); doneMap = rawDone ? JSON.parse(rawDone) : {}; } catch {}
     const nowD = new Date();
