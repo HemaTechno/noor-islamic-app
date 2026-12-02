@@ -96,7 +96,7 @@ export default function MushafView({ initialPage }: { initialPage?: number; onPi
 
   if (!ready) return <View style={{ flex: 1 }} />;
   return (
-    <View style={{ flex: 1, ...rail.both, backgroundColor: colors.light ? '#FBF8EE' : '#0A0E1E' }} {...pan.panHandlers}>
+    <View style={{ flex: 1, ...rail.both, backgroundColor: colors.light ? '#FBF8EE' : colors.bgTop }} {...pan.panHandlers}>
       <Page page={page} size={size} />
       <View style={s.bottom}>
         <TouchableOpacity onPress={() => setIdx(true)} style={s.btn}><Icon name="menu" size={18} /></TouchableOpacity>
@@ -141,7 +141,7 @@ const s = lazyStyles(() => {
     basmala: { color: ink, fontSize: 21, marginTop: 6 },
     pageNo: { textAlign: 'center', color: colors.muted, fontSize: 14, marginTop: 16 },
     bottom: { position: 'absolute', bottom: 96, left: 14, right: 14, flexDirection: 'row-reverse', alignItems: 'center', gap: 8 },
-    btn: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, backgroundColor: 'rgba(22,27,60,0.85)', borderWidth: 1, borderColor: colors.glassBorder },
+    btn: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, backgroundColor: colors.tabBg, borderWidth: 1, borderColor: colors.glassBorder },
     btnTxt: { color: colors.text, fontSize: 15 },
     modalWrap: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
     modal: { maxHeight: '80%', backgroundColor: colors.bgMid, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16 },
