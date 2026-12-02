@@ -122,7 +122,6 @@ export default function TasbihScreen() {
         </TouchableOpacity>
       </Animated.View>
 
-      <Text style={s.tapHint}>اضغط للتسبيح · اضغط مطوّل لتصفير الذكر</Text>
 
       <View style={s.targets}>
         {TARGETS.map((t) => (
