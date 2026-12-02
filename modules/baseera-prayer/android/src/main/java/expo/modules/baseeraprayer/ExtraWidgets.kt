@@ -44,6 +44,32 @@ object ExtraWidgets {
     return Pair(QuranMedia.readTracks(sp.getString("payload", "") ?: ""), sp.getInt("index", 0))
   }
 
+  /** Bottom half of the all-in-one widget: streak line and the Quran player with a progress bar. */
+  fun fillAll(ctx: Context, rv: RemoteViews) {
+    try {
+      val last = lastList(ctx)
+      val live = QuranMedia.tracks.isNotEmpty()
+      val tracks = if (live) QuranMedia.tracks else last.first
+      val idx = if (live) QuranMedia.index else last.second
+      val t = tracks.getOrNull(idx)
+      rv.setTextViewText(R.id.u_title, t?.title ?: "تلاوة القرآن")
+      rv.setTextViewText(R.id.u_artist, t?.artist ?: "اختر سورة من التطبيق")
+      rv.setImageViewResource(R.id.u_play, if (QuranMedia.playing) R.drawable.baseera_mi_pause else R.drawable.baseera_mi_play)
+      rv.setInt(R.id.u_play, "setColorFilter", 0xFF06231C.toInt())
+      rv.setOnClickPendingIntent(R.id.u_prev, svc(ctx, QuranMediaService.ACTION_PREV, 21))
+      rv.setOnClickPendingIntent(R.id.u_play, svc(ctx, QuranMediaService.ACTION_TOGGLE, 22))
+      rv.setOnClickPendingIntent(R.id.u_next, svc(ctx, QuranMediaService.ACTION_NEXT, 23))
+      val dur = if (live && QuranMedia.prepared) QuranMedia.durationMs else 0
+      val pos = if (live && QuranMedia.prepared) (QuranMedia.player?.currentPosition ?: 0) else 0
+      rv.setProgressBar(R.id.u_prog, 1000, if (dur > 0) (pos.toLong() * 1000L / dur).toInt().coerceIn(0, 1000) else 0, false)
+      val so = Core.load(ctx)?.optJSONObject("streak")
+      val cur = so?.optInt("cur", 0) ?: 0
+      val best = so?.optInt("best", 0) ?: 0
+      rv.setTextViewText(R.id.u_streak, if (cur > 0) "سلسلة الصلاة: " + cur + " يوم" + (if (best > 0) " · الأفضل " + best else "") else "ابدأ سلسلة الصلاة")
+      rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
+    } catch (e: Throwable) {}
+  }
+
   fun quran(ctx: Context) {
     try { Core.refreshPlayerPages(ctx) } catch (e: Throwable) {}
     val all = ids(ctx, QuranWidgetProvider::class.java)
@@ -59,6 +85,13 @@ object ExtraWidgets {
     val n1 = tracks.getOrNull(idx + 1)?.title
     val n2 = tracks.getOrNull(idx + 2)?.title
     rv.setTextViewText(R.id.q_queue, if (n1 == null) "" else "التالي: " + n1 + (if (n2 != null) " · " + n2 else ""))
+    try {
+      val dur = if (live && QuranMedia.prepared) QuranMedia.durationMs else 0
+      val pos = if (live && QuranMedia.prepared) (QuranMedia.player?.currentPosition ?: 0) else 0
+      fun mmss(ms: Int): String { val sec = ms / 1000; return "" + (sec / 60) + ":" + (if (sec % 60 < 10) "0" else "") + (sec % 60) }
+      rv.setProgressBar(R.id.q_prog, 1000, if (dur > 0) (pos.toLong() * 1000L / dur).toInt().coerceIn(0, 1000) else 0, false)
+      rv.setTextViewText(R.id.q_pos, mmss(pos)); rv.setTextViewText(R.id.q_dur, if (dur > 0) mmss(dur) else "")
+    } catch (e: Throwable) {}
     rv.setImageViewResource(R.id.q_play, if (QuranMedia.playing) R.drawable.baseera_mi_pause else R.drawable.baseera_mi_play)
     rv.setInt(R.id.q_play, "setColorFilter", 0xFF06231C.toInt())
     rv.setOnClickPendingIntent(R.id.q_prev, svc(ctx, QuranMediaService.ACTION_PREV, 1))
@@ -114,6 +147,10 @@ object ExtraWidgets {
   }
 }
 
+class AllWidgetProvider : AppWidgetProvider() {
+  override fun onUpdate(context: Context, m: AppWidgetManager, ids: IntArray) { try { Core.refresh(context) } catch (e: Throwable) {} }
+  override fun onEnabled(context: Context) { try { Core.refresh(context) } catch (e: Throwable) {} }
+}
 class QuranWidgetProvider : AppWidgetProvider() {
   override fun onUpdate(context: Context, m: AppWidgetManager, ids: IntArray) { ExtraWidgets.quran(context) }
   override fun onEnabled(context: Context) { ExtraWidgets.quran(context) }
