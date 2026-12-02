@@ -277,7 +277,7 @@ object Core {
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val ch = alertChannel(ctx, e.sound)
     val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, ch) else Notification.Builder(ctx)
-    b.setSmallIcon(R.drawable.baseera_ic_notif)
+    b.setSmallIcon(R.drawable.baseera_ic_notif).setLargeIcon(logoBmp(ctx))
       .setContentTitle(e.title)
       .setContentText(e.body)
       .setStyle(Notification.BigTextStyle().bigText(e.body))
@@ -312,7 +312,7 @@ object Core {
         nm.createNotificationChannel(ch)
       }
       val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, IQAMA_CHANNEL) else Notification.Builder(ctx)
-      b.setSmallIcon(R.drawable.baseera_ic_notif)
+      b.setSmallIcon(R.drawable.baseera_ic_notif).setLargeIcon(logoBmp(ctx))
         .setContentTitle("حان الآن وقت الصلاة")
         .setContentText("صلاة $prayer، الإقامة بعد")
         .setContentIntent(launchIntent(ctx))
@@ -409,6 +409,8 @@ object Core {
     } catch (e: Throwable) {}
   }
 
+  private fun logoBmp(ctx: Context): Bitmap? = try { BitmapFactory.decodeResource(ctx.resources, R.drawable.baseera_logo) } catch (e: Throwable) { null }
+
   fun updateStatus(ctx: Context, next: Entry?, data: JSONObject? = null, list: List<Entry> = emptyList()) {
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (next == null) { nm.cancel(STATUS_ID); return }
@@ -419,10 +421,11 @@ object Core {
       nm.createNotificationChannel(ch)
     }
     val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, STATUS_CHANNEL) else Notification.Builder(ctx)
-    b.setSmallIcon(R.drawable.baseera_ic_notif)
+    b.setSmallIcon(R.drawable.baseera_ic_notif).setLargeIcon(logoBmp(ctx))
       .setContentTitle("${next.n} بعد")
       .setContentText("الساعة ${hm(next.t)}")
       .setCustomContentView(statusViews(ctx, next))
+      .setStyle(Notification.DecoratedCustomViewStyle())
       .setContentIntent(launchIntent(ctx))
       .setOngoing(true)
       .setOnlyAlertOnce(true)
