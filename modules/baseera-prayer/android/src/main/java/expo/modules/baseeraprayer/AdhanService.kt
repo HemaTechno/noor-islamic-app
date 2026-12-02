@@ -92,7 +92,8 @@ class AdhanService : Service() {
       p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
       if (sound.startsWith("uri:")) p.setDataSource(this, Uri.parse(sound.substring(4)))
       else {
-        val rid = resources.getIdentifier(sound, "raw", packageName)
+        val rn = Core.rawName(this, sound)
+        val rid = if (rn == null) 0 else resources.getIdentifier(rn, "raw", packageName)
         if (rid == 0) { finish(); return START_NOT_STICKY }
         val afd = resources.openRawResourceFd(rid)
         p.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
