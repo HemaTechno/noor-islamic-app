@@ -54,7 +54,17 @@ export default function SettingsScreen() {
     return () => sub.remove();
   }, []);
 
-  const w = st.widget;
+  const [wd, setWd] = useState(() => ({ ...st.widget }));
+  const [dCity, setDCity] = useState<string>(st.cityLang || 'ar');
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => { if (!dirty) { setWd({ ...st.widget }); setDCity(st.cityLang || 'ar'); } }, [st.widget, st.cityLang]);
+  const editW = (fn: (x: typeof wd) => void) => { setWd((p) => { const n = { ...p }; fn(n); return n; }); setDirty(true); };
+  const saveW = () => {
+    commit((x) => { x.widget = { ...wd }; x.cityLang = dCity as any; });
+    setDirty(false);
+    showDialog({ title: 'تم الحفظ', body: 'الويدجت اتحدّث على الشاشة الرئيسية.', icon: 'check' as any });
+  };
+  const w = wd;
   const pickSound = (keys: PrayerKey[], id: string) => {
     commit((x) => { keys.forEach((k) => { x.sound[k] = id; }); });
     if (srcFor(id)) { setPrev(null); setTimeout(() => setPrev(id), 60); } else { try { player.pause(); } catch {} }
@@ -94,7 +104,7 @@ export default function SettingsScreen() {
       }
       if (!saved) { showDialog({ title: 'تعذّر حفظ الصورة', body: 'جرّب صورة تانية من معرض الصور.', icon: 'info' }); return; }
       const old = w.photo;
-      commit((x) => { x.widget.photo = dest; x.widget.photoZoom = 1; x.widget.photoX = 0.5; x.widget.photoY = 0.5; });
+      editW((x) => { x.photo = dest; x.photoZoom = 1; x.photoX = 0.5; x.photoY = 0.5; });
       if (old && old !== dest) setTimeout(() => { FileSystem.deleteAsync(old, { idempotent: true }).catch(() => {}); }, 1500);
       try { FileSystem.deleteAsync(src, { idempotent: true }).catch(() => {}); } catch {}
     } catch { showDialog({ title: 'تعذّر اختيار الصورة', body: 'جرّب صورة تانية من المعرض.', icon: 'info' }); }
@@ -102,7 +112,7 @@ export default function SettingsScreen() {
   };
   const clearWidgetPhoto = () => {
     const old = w.photo;
-    commit((x) => { x.widget.photo = null; });
+    editW((x) => { x.photo = null; });
     if (old) setTimeout(() => { FileSystem.deleteAsync(old, { idempotent: true }).catch(() => {}); }, 1500);
   };
   const removeSound = (id: string) => commit((x) => {
@@ -159,7 +169,7 @@ export default function SettingsScreen() {
             <View style={[s.previewTxt, { position: 'absolute', top: 16, left: 16, right: 16 }]} pointerEvents="none">
               <Text style={{ color: w.accent, fontSize: 14, fontWeight: '700' }}>العشاء خلال</Text>
               <Text style={{ color: w.text, fontSize: 34, fontWeight: '300' }}>1:23:45</Text>
-              <Text style={{ color: w.text, opacity: 0.7, fontSize: 12 }}>{[w.showCity ? (st.cityLang === 'en' ? 'Cairo' : 'القاهرة') : '', w.showHijri ? '٢٠ جمادى الآخرة' : ''].filter(Boolean).join('  •  ')}</Text>
+              <Text style={{ color: w.text, opacity: 0.7, fontSize: 12 }}>{[w.showCity ? (dCity === 'en' ? 'Cairo' : 'القاهرة') : '', w.showHijri ? '٢٠ جمادى الآخرة' : ''].filter(Boolean).join('  •  ')}</Text>
             </View>
           </View>
           <View style={{ height: 8 }} />
@@ -172,33 +182,34 @@ export default function SettingsScreen() {
             <View style={{ marginTop: 10, marginBottom: 6 }}>
               <Text style={s.lbl}>قصّ الصورة</Text>
               <PhotoCrop uri={w.photo} radius={w.radius} zoom={w.photoZoom || 1} cx={w.photoX ?? 0.5} cy={w.photoY ?? 0.5}
-                onChange={(z, x, y) => commit((d) => { d.widget.photoZoom = z; d.widget.photoX = x; d.widget.photoY = y; })} />
+                onChange={(z, x, y) => editW((d) => { d.photoZoom = z; d.photoX = x; d.photoY = y; })} />
             </View>
           )}
           <Text style={s.lbl}>لون الخلفية</Text>
-          <ColorPicker value={w.bg} presets={BG} onChange={(c) => commit((x) => { x.widget.bg = c; })} />
+          <ColorPicker value={w.bg} presets={BG} onChange={(c) => editW((x) => { x.bg = c; })} />
           <Text style={s.lbl}>لون الخط</Text>
-          <ColorPicker value={w.text} presets={TXT} onChange={(c) => commit((x) => { x.widget.text = c; })} />
+          <ColorPicker value={w.text} presets={TXT} onChange={(c) => editW((x) => { x.text = c; })} />
           <Text style={s.lbl}>لون التمييز (الصلاة القادمة)</Text>
-          <ColorPicker value={w.accent} presets={ACC} onChange={(c) => commit((x) => { x.widget.accent = c; })} />
+          <ColorPicker value={w.accent} presets={ACC} onChange={(c) => editW((x) => { x.accent = c; })} />
           <Text style={s.lbl}>استدارة الزوايا: {w.radius}</Text>
-          <Slider value={w.radius / 48} onChange={(v) => commit((x) => { x.widget.radius = Math.round(v * 48); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
+          <Slider value={w.radius / 48} onChange={(v) => editW((x) => { x.radius = Math.round(v * 48); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
           <Text style={s.lbl}>الشفافية: {Math.round((w.alpha / 255) * 100)}%</Text>
-          <Slider value={w.alpha / 255} onChange={(v) => commit((x) => { x.widget.alpha = Math.max(25, Math.round(v * 255)); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
+          <Slider value={w.alpha / 255} onChange={(v) => editW((x) => { x.alpha = Math.max(25, Math.round(v * 255)); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
           <Text style={s.lbl}>شكل الأيقونات</Text>
           <View style={s.wrap}>
-            <Chip label="بلون التمييز" on={(w.iconStyle || 'accent') === 'accent'} onPress={() => commit((x) => { x.widget.iconStyle = 'accent'; })} />
-            <Chip label="بلون النص" on={w.iconStyle === 'text'} onPress={() => commit((x) => { x.widget.iconStyle = 'text'; })} />
-            <Chip label="بدون أيقونات" on={w.iconStyle === 'none'} onPress={() => commit((x) => { x.widget.iconStyle = 'none'; })} />
+            <Chip label="بلون التمييز" on={(w.iconStyle || 'accent') === 'accent'} onPress={() => editW((x) => { x.iconStyle = 'accent'; })} />
+            <Chip label="بلون النص" on={w.iconStyle === 'text'} onPress={() => editW((x) => { x.iconStyle = 'text'; })} />
+            <Chip label="بدون أيقونات" on={w.iconStyle === 'none'} onPress={() => editW((x) => { x.iconStyle = 'none'; })} />
           </View>
           <Text style={s.lbl}>لغة اسم المدينة</Text>
           <View style={s.wrap}>
-            <Chip label="عربي" on={(st.cityLang || 'ar') === 'ar'} onPress={() => commit((x) => { x.cityLang = 'ar'; })} />
-            <Chip label="English" on={st.cityLang === 'en'} onPress={() => commit((x) => { x.cityLang = 'en'; })} />
+            <Chip label="عربي" on={dCity === 'ar'} onPress={() => { setDCity('ar'); setDirty(true); }} />
+            <Chip label="English" on={dCity === 'en'} onPress={() => { setDCity('en'); setDirty(true); }} />
           </View>
-          <ToggleRow label="إظهار المدينة" value={w.showCity} onChange={(v) => commit((x) => { x.widget.showCity = v; })} />
-          <ToggleRow label="إظهار التاريخ الهجري" value={w.showHijri} onChange={(v) => commit((x) => { x.widget.showHijri = v; })} />
-          <Chip label="تطبيق على الشاشة الرئيسية الآن" on onPress={() => { reschedule(); showDialog({ title: 'تم', body: 'الويدجت اتحدّث على الشاشة الرئيسية.', icon: 'check' as any }); }} style={{ alignSelf: 'flex-end', marginTop: 10 }} />
+          <ToggleRow label="إظهار المدينة" value={w.showCity} onChange={(v) => editW((x) => { x.showCity = v; })} />
+          <ToggleRow label="إظهار التاريخ الهجري" value={w.showHijri} onChange={(v) => editW((x) => { x.showHijri = v; })} />
+          <Chip label={dirty ? 'حفظ التعديلات' : 'محفوظ'} on={dirty} onPress={() => { if (dirty) saveW(); }} style={{ alignSelf: 'flex-end', marginTop: 10, opacity: dirty ? 1 : 0.55 }} />
+          {dirty && <Text style={{ color: colors.muted, fontSize: 11.5, textAlign: 'right', marginTop: 6 }}>التعديلات مش هتظهر على الويدجت غير بعد ما تدوس حفظ.</Text>}
         </Card>
 
         </>)}
