@@ -12,6 +12,7 @@ import ToolsScreen from './src/screens/ToolsScreen';
 import RemindersScreen from './src/screens/RemindersScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import { colors, applyThemeLive } from './src/theme';
+import { AppBackground } from './src/components/Glass';
 import { loadSettings, onSettings } from './src/settings';
 import { WelcomeAndUpdate, useRemote } from './src/components/RemoteUI';
 import { DialogHost } from './src/components/Dialog';
@@ -56,10 +57,10 @@ function Dock({ state, descriptors, navigation }: any) {
           const on = state.index === i;
           const label = descriptors[r.key].options.title || r.name;
           return (
-            <TouchableOpacity key={r.key} activeOpacity={0.8} style={[ds.item, on && { backgroundColor: 'rgba(255,255,255,0.16)' }]}
+            <TouchableOpacity key={r.key} activeOpacity={0.8} style={[ds.item, on && { backgroundColor: colors.primary + '55', borderColor: colors.primary + '88' }]}
               onPress={() => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!on && !e.defaultPrevented) navigation.navigate(r.name); }}>
-              <Icon name={ICONS[r.name] || 'star'} size={22} color={on ? colors.text : colors.muted} />
-              <Text style={{ color: on ? colors.text : colors.muted, fontSize: 10, marginTop: 2 }} numberOfLines={1} maxFontSizeMultiplier={1.1}>{label}</Text>
+              <Icon name={ICONS[r.name] || 'star'} size={20} color={on ? colors.gold : colors.text} />
+              <Text style={{ color: on ? colors.gold : colors.muted, fontSize: 10, marginTop: 2 }} numberOfLines={1} maxFontSizeMultiplier={1.1}>{label}</Text>
             </TouchableOpacity>
           );
         })}
@@ -69,8 +70,8 @@ function Dock({ state, descriptors, navigation }: any) {
 }
 const ds = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  pill: { flexDirection: 'row-reverse', width: '92%', maxWidth: 440, padding: 5, borderRadius: 30, borderWidth: 1, elevation: 12 },
-  item: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 24 },
+  pill: { flexDirection: 'row-reverse', width: '92%', maxWidth: 440, height: 60, padding: 5, borderRadius: 28, borderWidth: 1, elevation: 12 },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 23, borderWidth: 1, borderColor: 'transparent' },
 });
 
 function BackupInit() { React.useEffect(() => { initDoneSync(); const t = setTimeout(() => { initBackup(); }, 1500); return () => clearTimeout(t); }, []); return null; }
@@ -99,9 +100,10 @@ export default function App() {
     </View>
   );
   return (
-    <NavigationContainer key={key} theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, background: colors.bgTop, card: colors.tabBg, primary: colors.gold, text: colors.text } }}>
+    <AppBackground key={key}>
+    <NavigationContainer theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, background: 'transparent', card: colors.tabBg, primary: colors.gold, text: colors.text } }}>
       <StatusBar style={colors.light ? 'dark' : 'light'} />
-      <Tab.Navigator tabBar={(p) => <Dock {...p} />} screenOptions={{ headerShown: false }}>
+      <Tab.Navigator tabBar={(p) => <Dock {...p} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: 'transparent' } } as any}>
         <Tab.Screen name="Prayer" component={PrayerScreen} options={{ title: 'الصلوات' }} />
         <Tab.Screen name="Quran" component={QuranScreen} options={{ title: 'القرآن' }} />
         <Tab.Screen name="Azkar" component={AzkarScreen} options={{ title: 'الأذكار' }} />
@@ -116,5 +118,6 @@ export default function App() {
       <PermissionsGate />
       <BackgroundGuide />
     </NavigationContainer>
+    </AppBackground>
   );
 }
