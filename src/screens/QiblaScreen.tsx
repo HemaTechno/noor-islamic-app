@@ -8,14 +8,20 @@ import { Screen, Glass } from '../components/Glass';
 import { getCoords } from '../location';
 import { colors, lazyStyles } from '../theme';
 import { Icon } from '../components/Icon';
+import Svg, { Circle, Line, G, Path, Defs, RadialGradient, Stop, Text as SText } from 'react-native-svg';
 
 const OFFSET_KEY = 'qibla-offset';
-const D = 300;
+const D = 310;
+const C = D / 2;
+const KAABA = { lat: 21.4225, lon: 39.8262 };
+const km = (la: number, lo: number) => { const r = Math.PI / 180, dl = (KAABA.lat - la) * r, dn = (KAABA.lon - lo) * r; const x = Math.sin(dl / 2) ** 2 + Math.cos(la * r) * Math.cos(KAABA.lat * r) * Math.sin(dn / 2) ** 2; return Math.round(12742 * Math.asin(Math.sqrt(x))); };
+const toAr = (n: number | string) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
 export default function QiblaScreen() {
   const [qibla, setQibla] = useState<number | null>(null);
   const [heading, setHeading] = useState<number | null>(null);
   const [msg, setMsg] = useState('');
+  const [dist, setDist] = useState<number | null>(null);
   const [offset, setOffset] = useState(0);
   const smooth = useRef<number | null>(null);
   const wasAligned = useRef(false);
@@ -29,6 +35,7 @@ export default function QiblaScreen() {
       const { coords, source } = await getCoords();
       if (source !== 'gps') setMsg(source === 'saved' ? 'بنستخدم آخر موقع محفوظ' : 'الموقع مش متاح، بنستخدم القاهرة');
       setQibla(Qibla(new Coordinates(coords.latitude, coords.longitude)));
+      setDist(km(coords.latitude, coords.longitude));
       const ok = await Magnetometer.isAvailableAsync().catch(() => false);
       if (!ok) { if (alive) setMsg('جهازك مافيهوش بوصلة. استخدم الزاوية المكتوبة تحت.'); return; }
       Magnetometer.setUpdateInterval(100);
@@ -66,49 +73,75 @@ export default function QiblaScreen() {
     Haptics.selectionAsync();
   };
 
+  const ring = aligned ? colors.primary : colors.gold;
+  const ticks = Array.from({ length: 72 }, (_, i) => i * 5);
+  const cardinals = [{ a: 0, l: 'ش' }, { a: 90, l: 'ق' }, { a: 180, l: 'ج' }, { a: 270, l: 'غ' }];
+  const pt = (deg: number, r: number) => { const rad = ((deg - 90) * Math.PI) / 180; return { x: C + r * Math.cos(rad), y: C + r * Math.sin(rad) }; };
+  const kp = pt(target, 119);
+
   return (
     <Screen><View style={s.wrap}>
       <View style={s.stage}>
-        <View style={[s.dial, aligned && { borderColor: colors.primary }]}>
-          <View style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${-h}deg` }] }]}>
-            {Array.from({ length: 36 }).map((_, i) => (
-              <View key={i} style={[s.tickLayer, { transform: [{ rotate: `${i * 10}deg` }] }]} pointerEvents="none">
-                <View style={[s.tick, i % 9 === 0 && s.tickMajor]} />
-              </View>
-            ))}
-            {[{ a: 0, l: 'ش' }, { a: 90, l: 'ق' }, { a: 180, l: 'ج' }, { a: 270, l: 'غ' }].map((c) => (
-              <View key={c.l} style={[s.tickLayer, { transform: [{ rotate: `${c.a}deg` }] }]} pointerEvents="none">
-                <Text style={[s.card, c.l === 'ش' && { color: colors.text }]}>{c.l}</Text>
-              </View>
-            ))}
-            <View style={[s.needleLayer, { transform: [{ rotate: `${target}deg` }] }]} pointerEvents="none">
-              <View style={[s.needle, aligned && { backgroundColor: colors.primary }]} />
-              <View style={[s.arrowHead, aligned && { borderBottomColor: colors.primary }]} />
-              <View style={[s.kaaba, aligned && { borderColor: colors.primary }]}>
-                <Icon name="cube" size={17} color={aligned ? colors.primary : colors.gold} stroke={2} />
-              </View>
+        <Svg width={D} height={D} style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Defs>
+            <RadialGradient id="disc" cx="50%" cy="50%" r="50%">
+              <Stop offset="0" stopColor={colors.primary} stopOpacity="0.16" />
+              <Stop offset="0.7" stopColor={colors.primary} stopOpacity="0.05" />
+              <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0.04" />
+            </RadialGradient>
+          </Defs>
+          <Circle cx={C} cy={C} r={C - 3} fill="url(#disc)" />
+          {aligned && <Circle cx={C} cy={C} r={C - 3} stroke={colors.primary} strokeOpacity={0.25} strokeWidth={9} fill="none" />}
+          <Circle cx={C} cy={C} r={C - 3} stroke={ring} strokeOpacity={aligned ? 0.95 : 0.55} strokeWidth={1.6} fill="none" />
+          <Circle cx={C} cy={C} r={C - 40} stroke="rgba(255,255,255,0.14)" strokeWidth={1} fill="none" />
+          <Circle cx={C} cy={C} r={62} fill={colors.glassStrong} stroke="rgba(255,255,255,0.18)" strokeWidth={1} />
+          <Path d={`M ${C - 9} 9 L ${C + 9} 9 L ${C} 26 Z`} fill={ring} />
+        </Svg>
+        <View style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${-h}deg` }] }]} pointerEvents="none">
+          <Svg width={D} height={D}>
+            {ticks.map((a) => {
+              const major = a % 30 === 0;
+              const p1 = pt(a, C - 8), p2 = pt(a, C - (major ? 22 : 15));
+              return <Line key={a} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={major ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.2)'} strokeWidth={major ? 2 : 1} strokeLinecap="round" />;
+            })}
+            {cardinals.map((c) => {
+              const p = pt(c.a, C - 52);
+              return <SText key={c.l} x={p.x} y={p.y + 5} fontSize={c.a === 0 ? 17 : 14} fontWeight="700" fill={c.a === 0 ? colors.gold : colors.muted} textAnchor="middle">{c.l}</SText>;
+            })}
+            {[30, 60, 120, 150, 210, 240, 300, 330].map((a) => {
+              const p = pt(a, C - 52);
+              return <SText key={a} x={p.x} y={p.y + 3.5} fontSize={9.5} fill="rgba(255,255,255,0.38)" textAnchor="middle">{toAr(a)}</SText>;
+            })}
+            {qibla !== null && (
+              <G>
+                <Line x1={C} y1={C - 64} x2={kp.x} y2={kp.y} stroke={ring} strokeOpacity={0.85} strokeWidth={1.6} strokeDasharray="2 5" strokeLinecap="round" transform={`rotate(0 ${C} ${C})`} />
+                <Circle cx={kp.x} cy={kp.y} r={15} fill={colors.glassStrong} stroke={ring} strokeWidth={1.6} />
+              </G>
+            )}
+          </Svg>
+          {qibla !== null && (
+            <View style={{ position: 'absolute', left: kp.x - 9, top: kp.y - 9, width: 18, height: 18, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: `${h}deg` }] }}>
+              <Icon name="cube" size={16} color={ring} stroke={2} />
             </View>
-          </View>
-
-          <View style={[s.topMark, aligned && { backgroundColor: colors.primary }]} pointerEvents="none" />
-          <View style={s.center} pointerEvents="none">
-            <Text style={s.deg} maxFontSizeMultiplier={1.1}>{qibla === null ? '···' : `${Math.round(target)}°`}</Text>
-            <Text style={[s.state, aligned && { color: colors.primary }]} maxFontSizeMultiplier={1.1}>
-              {heading === null ? 'جاري قراءة البوصلة' : aligned ? 'أنت في اتجاه القبلة' : 'لفّ الهاتف ببطء'}
-            </Text>
-          </View>
+          )}
+        </View>
+        <View style={s.center} pointerEvents="none">
+          <Text style={s.deg} maxFontSizeMultiplier={1.1}>{heading === null ? '···' : `${toAr(Math.round(h))}°`}</Text>
+          <Text style={[s.state, aligned && { color: colors.primary }]} maxFontSizeMultiplier={1.1}>
+            {heading === null ? 'جاري قراءة البوصلة' : aligned ? 'اتجاه القبلة' : delta > 0 ? 'لفّ لليمين' : 'لفّ لليسار'}
+          </Text>
         </View>
       </View>
 
       <View style={s.meta}>
-        <View style={s.pill}>
-          <Icon name="qibla" size={15} color={colors.gold} />
-          <Text style={s.pillTxt}>{qibla === null ? '···' : `القبلة ${Math.round(qibla)}° من الشمال`}</Text>
-        </View>
-        <View style={s.pill}>
-          <Icon name="compass" size={15} color={colors.muted} />
-          <Text style={s.pillTxt}>{heading === null ? '···' : `اتجاه هاتفك ${Math.round(h)}°`}</Text>
-        </View>
+        <Glass style={s.tile}>
+          <Text style={s.tileLbl}>زاوية القبلة</Text>
+          <Text style={s.tileVal}>{qibla === null ? '···' : `${toAr(Math.round(target))}°`}</Text>
+        </Glass>
+        <Glass style={s.tile}>
+          <Text style={s.tileLbl}>المسافة لمكة</Text>
+          <Text style={s.tileVal}>{dist === null ? '···' : `${toAr(dist)} كم`}</Text>
+        </Glass>
       </View>
 
       <Glass style={s.cal}>
@@ -116,7 +149,7 @@ export default function QiblaScreen() {
           <Icon name="minus" size={16} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={s.calTitle}>ضبط يدوي {offset > 0 ? `+${offset}°` : `${offset}°`}</Text>
+          <Text style={s.calTitle}>ضبط يدوي {offset > 0 ? `+${toAr(offset)}°` : `${toAr(offset)}°`}</Text>
         </View>
         <TouchableOpacity onPress={() => nudge(2)} style={s.calBtn} hitSlop={8}>
           <Icon name="plus" size={16} color={colors.text} />
@@ -130,39 +163,16 @@ export default function QiblaScreen() {
 
 const s = lazyStyles(() => StyleSheet.create({
   wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingBottom: 20 },
-  stage: { alignItems: 'center', justifyContent: 'center', marginBottom: 22 },
-  dial: {
-    width: D, height: D, borderRadius: D / 2, borderWidth: 2, borderColor: colors.glassBorder,
-    backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center',
-  },
-  tickLayer: { position: 'absolute', width: D - 4, height: D - 4, alignItems: 'center' },
-  tick: { width: 1.5, height: 7, marginTop: 9, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.16)' },
-  tickMajor: { width: 2.5, height: 13, backgroundColor: 'rgba(255,255,255,0.38)' },
-  card: { marginTop: 22, fontSize: 13, fontWeight: '700', color: colors.muted },
-  needleLayer: { position: 'absolute', width: D - 4, height: D - 4, alignItems: 'center' },
-  needle: { width: 2, height: 74, marginTop: 30, borderRadius: 1, backgroundColor: colors.gold, opacity: 0.75 },
-  arrowHead: {
-    width: 0, height: 0, marginTop: -2, backgroundColor: 'transparent',
-    borderLeftWidth: 6, borderRightWidth: 6, borderBottomWidth: 11,
-    borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: colors.gold,
-  },
-  kaaba: {
-    width: 38, height: 38, borderRadius: 19, marginTop: 6, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.glassStrong, borderWidth: 1.5, borderColor: colors.gold,
-  },
-  topMark: { position: 'absolute', top: -1, width: 4, height: 18, borderRadius: 2, backgroundColor: colors.text },
-  center: { alignItems: 'center', paddingHorizontal: 46 },
-  deg: { fontSize: 44, fontWeight: '300', color: colors.text, fontVariant: ['tabular-nums'] },
+  stage: { width: D, height: D, alignItems: 'center', justifyContent: 'center', marginBottom: 22 },
+  center: { alignItems: 'center', justifyContent: 'center', width: 120 },
+  deg: { fontSize: 34, fontWeight: '300', color: colors.text },
   state: { fontSize: 12, color: colors.muted, marginTop: 2, textAlign: 'center' },
-  meta: { flexDirection: 'row-reverse', gap: 10, marginBottom: 16 },
-  pill: {
-    flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7,
-    borderRadius: 14, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass,
-  },
-  pillTxt: { color: colors.text, fontSize: 12.5 },
-  cal: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, width: '100%', paddingVertical: 12, paddingHorizontal: 14 },
+  meta: { flexDirection: 'row-reverse', gap: 10, marginBottom: 12, width: '100%' },
+  tile: { flex: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 8 },
+  tileLbl: { color: colors.muted, fontSize: 11.5, marginBottom: 4 },
+  tileVal: { color: colors.gold, fontSize: 20, fontWeight: '300' },
+  cal: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, width: '100%', paddingVertical: 10, paddingHorizontal: 14 },
   calBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
   calTitle: { color: colors.text, fontSize: 13.5 },
-  calSub: { color: colors.muted, fontSize: 10.5, marginTop: 3, textAlign: 'center' },
   note: { color: colors.muted, fontSize: 11, textAlign: 'center', marginTop: 10, lineHeight: 18, paddingHorizontal: 6 },
 }));
