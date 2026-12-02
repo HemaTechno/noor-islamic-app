@@ -55,6 +55,7 @@ class PrayerReceiver : BroadcastReceiver() {
           try { (context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(Core.IQAMA_ID) } catch (e: Throwable) {}
         }
       }
+      Core.ACTION_PAGE -> { Core.nextPage(context, intent.getIntExtra("kind", 0)) }
       Core.ACTION_TOGGLE -> {
         if (data != null) {
           data.put("enabled", !data.optBoolean("enabled", true))
