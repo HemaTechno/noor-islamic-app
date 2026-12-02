@@ -232,7 +232,10 @@ export default function SettingsScreen() {
           <Text style={s.lbl}>تنبيه كل صلاة</Text>
           {PRAYER_KEYS.map((k) => <ToggleRow key={k} label={PRAYER_NAMES[k]} value={st.alert[k]} onChange={(v) => commit((x) => { x.alert[k] = v; })} />)}
           <Stepper label="تذكير قبل الصلاة (دقيقة، 0 = إيقاف)" value={st.preMin} min={0} max={60} step={5} onChange={(v) => commit((x) => { x.preMin = v; })} />
-          <Stepper label="الإقامة بعد الأذان (دقيقة، 0 = إيقاف)" value={st.iqamaMin} min={0} max={45} step={5} onChange={(v) => commit((x) => { x.iqamaMin = v; })} />
+          <ToggleRow label="الإقامة بعد الأذان (رسالة وعدّاد، والقفل يبدأ بعدها)" value={st.iqamaOn !== false} onChange={(v) => commit((x) => { x.iqamaOn = v; })} />
+          {st.iqamaOn !== false && (['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((k) => (
+            <Stepper key={k} label={`إقامة ${PRAYER_NAMES[k]} بعد الأذان (دقيقة)`} value={st.iqamaMins?.[k] ?? 15} min={1} max={60} step={1} onChange={(v) => commit((x) => { x.iqamaMins = { ...(x.iqamaMins || {}), [k]: v } as any; })} />
+          ))}
         </Card>
 
         </>)}
