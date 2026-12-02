@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+<ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/baseera_prev_bg" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="8dp" android:layoutDirection="rtl">
+<ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/baseera_ic_flame" />
+<TextView android:id="@+id/s_num" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="٧" android:textColor="#FFFFFFFF" android:textSize="34sp" android:gravity="center" android:textStyle="bold" android:fontFamily="sans-serif-light" />
+<TextView android:id="@+id/s_lbl" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="يوم متتالي" android:textColor="#FF4FE3BF" android:textSize="12sp" android:gravity="center"  />
+<TextView android:id="@+id/s_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="صلّيت اليوم ٣ من ٥" android:textColor="#99FFFFFF" android:textSize="10sp" android:gravity="center" android:layout_marginTop="2dp" android:singleLine="true" />
+</LinearLayout>
+</FrameLayout>
