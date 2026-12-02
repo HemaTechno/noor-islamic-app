@@ -3,7 +3,7 @@ export type Theme = {
   bgTop: string; bgMid: string; bgBottom: string;
   glass: string; glassStrong: string; glassBorder: string; glassEdge: string; card: string;
   primary: string; gold: string; text: string; muted: string;
-  orb1: string; orb2: string; orb3: string; tabBg: string;
+  orb1: string; orb2: string; orb3: string; tabBg: string; surface?: string;
 };
 
 const dark = (o: Partial<Theme> & Pick<Theme, 'id' | 'name' | 'bgTop' | 'bgMid' | 'bgBottom' | 'primary' | 'gold' | 'orb1' | 'orb2' | 'orb3' | 'tabBg'>): Theme => ({
@@ -30,8 +30,17 @@ export const THEMES: Theme[] = [
 
 // Mutable on purpose: App remounts its tree with a new key when the theme changes.
 export const colors: Theme = { ...THEMES[0] };
+const rgb = (hex: string) => { const h = hex.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
+const rgba = (hex: string, a: number) => { const [r, g, b] = rgb(hex); return `rgba(${r},${g},${b},${a})`; };
+/** One design system: spacing / radius tokens shared by every screen. */
+export const ds = { radius: 24, radiusSm: 16, radiusPill: 28, pad: 16, gap: 12, bar: 60 };
 export function applyTheme(id: string) {
-  Object.assign(colors, THEMES.find((t) => t.id === id) || THEMES[0]);
+  const t = THEMES.find((x) => x.id === id) || THEMES[0];
+  Object.assign(colors, t);
+  // Every surface (cards, both bars, sheets) is tinted from the theme's own background so they always match.
+  colors.surface = t.light ? '#FFFFFF' : t.bgMid;
+  if (!t.light) { colors.card = rgba(t.bgMid, 0.78); colors.tabBg = rgba(t.bgMid, 0.97); }
+  else { colors.card = 'rgba(255,255,255,0.82)'; colors.tabBg = 'rgba(255,255,255,0.92)'; }
 }
 
 let version = 0;
