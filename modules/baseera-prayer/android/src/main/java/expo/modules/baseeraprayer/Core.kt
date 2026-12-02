@@ -148,6 +148,13 @@ object Core {
     return out.sortedBy { it.t }
   }
 
+  /** Between the adhan and the iqama: a synthetic entry whose time is the iqama, so notification and widgets count down to it. */
+  fun iqamaEntry(data: JSONObject, now: Long): Entry? {
+    val e = events(data).filter { it.iqama > 0 && it.title.startsWith("حان الآن موعد صلاة") && it.t <= now && now < it.t + it.iqama * 60000L }.maxByOrNull { it.t } ?: return null
+    val prayer = e.title.replace("حان الآن موعد صلاة", "").trim()
+    return Entry("iqama", "إقامة $prayer", e.t + e.iqama * 60000L, false, "", "")
+  }
+
   fun launchIntent(ctx: Context): PendingIntent {
     val i = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
     return PendingIntent.getActivity(ctx, 0, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -176,6 +183,7 @@ object Core {
     val times = java.util.TreeSet<Long>()
     list.filter { it.t > lim }.take(8).forEach { times.add(it.t) }
     evs.filter { it.t > lim }.take(12).forEach { times.add(it.t) }
+    evs.filter { it.iqama > 0 && it.t + it.iqama * 60000L > lim }.take(6).forEach { times.add(it.t + it.iqama * 60000L) }
     if (data != null && data.optBoolean("enabled", true)) nextDhikr(data, lim)?.let { times.add(it) }
     val ordered = times.toList().take(7)
     if (ordered.isEmpty()) return
@@ -561,7 +569,7 @@ object Core {
     rv.setInt(R.id.bg, "setImageAlpha", alpha)
   }
 
-  private fun render(ctx: Context, layout: Int, kind: Int, data: JSONObject?, list: List<Entry>): RemoteViews {
+  private fun render(ctx: Context, layout: Int, kind: Int, data: JSONObject?, list: List<Entry>, iq: Entry? = null): RemoteViews {
     val rv = RemoteViews(ctx.packageName, layout)
     val w = data?.optJSONObject("widget")
     val textC = parseColor(w?.optString("text", "#FFFFFF"), -1)
@@ -570,7 +578,8 @@ object Core {
     val showCity = w?.optBoolean("showCity", true) ?: true
     val showHijri = w?.optBoolean("showHijri", true) ?: true
     val now = System.currentTimeMillis()
-    val next = list.firstOrNull { it.t > now }
+    val realNext = list.firstOrNull { it.t > now }
+    val next = iq ?: realNext
     styleBg(ctx, rv, w, kind)
     val iconMode = w?.optString("iconStyle", "accent") ?: "accent"
     val streakObj = data?.optJSONObject("streak")
@@ -603,20 +612,20 @@ object Core {
       return rv
     }
     rv.setViewVisibility(R.id.countdown, View.VISIBLE)
-    rv.setTextViewText(R.id.next_label, "${next.n} خلال")
-    if (kind != 1) rv.setTextViewText(R.id.hijri, if (showHijri) next.hijri else "")
+    rv.setTextViewText(R.id.next_label, if (iq != null) "${next.n} خلال" else "${next.n} خلال")
+    if (kind != 1) rv.setTextViewText(R.id.hijri, if (showHijri) (realNext ?: next).hijri else "")
     val base = SystemClock.elapsedRealtime() + (next.t - now)
     rv.setChronometer(R.id.countdown, base, null, true)
     if (Build.VERSION.SDK_INT >= 24) rv.setChronometerCountDown(R.id.countdown, true)
     val icons = intArrayOf(R.drawable.baseera_ic_fajr, R.drawable.baseera_ic_sunrise, R.drawable.baseera_ic_sun, R.drawable.baseera_ic_sun, R.drawable.baseera_ic_sunset, R.drawable.baseera_ic_moon)
     if (kind != 0) {
       rv.setTextViewText(R.id.tm0, "الساعة ${hm(next.t)}")
-      rv.setImageViewResource(R.id.ic0, icons[KEYS.indexOf(next.k).coerceAtLeast(0)])
+      rv.setImageViewResource(R.id.ic0, icons[if (iq != null) 5 else KEYS.indexOf(next.k).coerceAtLeast(0)])
       rv.setInt(R.id.ic0, "setColorFilter", if (iconMode == "text") textC else accent)
       rv.setViewVisibility(R.id.ic0, if (iconMode == "none") View.GONE else View.VISIBLE)
       return rv
     }
-    val day = list.filter { it.day == next.day }
+    val day = list.filter { it.day == (realNext ?: next).day }
     val nmIds = intArrayOf(R.id.nm0, R.id.nm1, R.id.nm2, R.id.nm3, R.id.nm4, R.id.nm5)
     val tmIds = intArrayOf(R.id.tm0, R.id.tm1, R.id.tm2, R.id.tm3, R.id.tm4, R.id.tm5)
     val icIds = intArrayOf(R.id.ic0, R.id.ic1, R.id.ic2, R.id.ic3, R.id.ic4, R.id.ic5)
@@ -628,14 +637,14 @@ object Core {
       rv.setTextColor(nmIds[i], soft)
       rv.setTextColor(tmIds[i], textC)
       rv.setImageViewResource(icIds[i], icons[i])
-      rv.setInt(icIds[i], "setColorFilter", if (iconMode == "text") textC else if (e != null && e.k == next.k) accent else textC)
+      rv.setInt(icIds[i], "setColorFilter", if (iconMode == "text") textC else if (e != null && realNext != null && e.k == realNext.k) accent else textC)
       rv.setViewVisibility(icIds[i], if (iconMode == "none") View.GONE else View.VISIBLE)
-      rv.setInt(colIds[i], "setBackgroundResource", if (e != null && e.k == next.k) R.drawable.baseera_active_bg else 0)
+      rv.setInt(colIds[i], "setBackgroundResource", if (e != null && realNext != null && e.k == realNext.k) R.drawable.baseera_active_bg else 0)
     }
     return rv
   }
 
-  fun updateWidgets(ctx: Context, data: JSONObject?, list: List<Entry>) {
+  fun updateWidgets(ctx: Context, data: JSONObject?, list: List<Entry>, iq: Entry? = null) {
     val mgr = AppWidgetManager.getInstance(ctx)
     val defs = listOf(
       Triple(PrayerWidgetProvider::class.java, R.layout.baseera_widget, 0),
@@ -645,7 +654,7 @@ object Core {
     for ((cls, layout, kind) in defs) {
       val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls))
       if (ids.isEmpty()) continue
-      val rv = render(ctx, layout, kind, data, list)
+      val rv = render(ctx, layout, kind, data, list, iq)
       for (id in ids) mgr.updateAppWidget(id, rv)
     }
   }
@@ -690,9 +699,11 @@ object Core {
     if (data == null) { updateWidgets(ctx, null, emptyList()); return }
     val list = entries(data)
     val enabled = data.optBoolean("enabled", true)
-    val next = list.firstOrNull { it.t > System.currentTimeMillis() }
-    updateStatus(ctx, if (data.optBoolean("statusNotif", true)) next else null, data, list)
-    updateWidgets(ctx, data, list)
+    val nowMs = System.currentTimeMillis()
+    val next = list.firstOrNull { it.t > nowMs }
+    val iq = try { iqamaEntry(data, nowMs) } catch (e: Throwable) { null }
+    updateStatus(ctx, if (data.optBoolean("statusNotif", true)) (iq ?: next) else null, data, list)
+    updateWidgets(ctx, data, list, iq)
     scheduleNext(ctx, list, events(data), data)
     restoreLock(ctx)
   }
