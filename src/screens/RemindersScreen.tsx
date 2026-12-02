@@ -15,7 +15,7 @@ export default function RemindersScreen() {
 
   const timed = (k: TimeKey, icon: IconName, label: string, sub: string) => (
     <Card key={k}>
-      <ToggleRow label={label} icon={icon} sub={sub} value={r[k].on} onChange={(v) => commit((x) => { x.reminders[k].on = v; })} />
+      <ToggleRow label={label} icon={icon} value={r[k].on} onChange={(v) => commit((x) => { x.reminders[k].on = v; })} />
       {r[k].on && (
         <>
           <Stepper label="الساعة" value={r[k].hour} min={0} max={23} onChange={(v) => commit((x) => { x.reminders[k].hour = v; })} fmt={(v) => fmtHM(v, r[k].minute)} />
@@ -29,11 +29,10 @@ export default function RemindersScreen() {
     <Screen>
       <ScrollView contentContainerStyle={s.container}>
         <Title icon="bell">المنبهات</Title>
-        <Text style={s.note}>كل التذكيرات تعمل بدون إنترنت وتُجدول على الجهاز مباشرة.</Text>
 
         <Section icon="sparkles">الصلاة على النبي ﷺ</Section>
         <Card>
-          <ToggleRow label="تذكير بالصلاة على النبي" icon="sparkles" sub="إشعار متكرر خلال اليوم" value={r.salawat.on} onChange={(v) => commit((x) => { x.reminders.salawat.on = v; })} />
+          <ToggleRow label="تذكير بالصلاة على النبي" icon="sparkles" value={r.salawat.on} onChange={(v) => commit((x) => { x.reminders.salawat.on = v; })} />
           {r.salawat.on && (
             <>
               <Stepper label="كل (دقيقة)" value={r.salawat.everyMin} min={15} max={360} step={15} onChange={(v) => commit((x) => { x.reminders.salawat.everyMin = v; })} />
@@ -43,7 +42,7 @@ export default function RemindersScreen() {
           )}
         </Card>
         <Card>
-          <ToggleRow label="تذكير بالاستغفار والذكر" icon="heart" sub="جمل قصيرة تتجدد كل مرة" value={r.istighfar.on} onChange={(v) => commit((x) => { x.reminders.istighfar.on = v; })} />
+          <ToggleRow label="تذكير بالاستغفار والذكر" icon="heart" value={r.istighfar.on} onChange={(v) => commit((x) => { x.reminders.istighfar.on = v; })} />
           {r.istighfar.on && <Stepper label="كل (دقيقة)" value={r.istighfar.everyMin} min={30} max={480} step={30} onChange={(v) => commit((x) => { x.reminders.istighfar.everyMin = v; })} />}
         </Card>
 
@@ -56,7 +55,7 @@ export default function RemindersScreen() {
 
         <Section icon="leaf">السنن</Section>
         <Card>
-          <ToggleRow label="صيام الاثنين والخميس" icon="leaf" sub="تذكير مساء الأحد والأربعاء" value={r.sunnahFast.on} onChange={(v) => commit((x) => { x.reminders.sunnahFast.on = v; })} />
+          <ToggleRow label="صيام الاثنين والخميس" icon="leaf" value={r.sunnahFast.on} onChange={(v) => commit((x) => { x.reminders.sunnahFast.on = v; })} />
         </Card>
       </ScrollView>
     </Screen>
