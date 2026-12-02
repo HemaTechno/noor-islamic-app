@@ -103,11 +103,11 @@ export default function QiblaScreen() {
       <View style={s.meta}>
         <View style={s.pill}>
           <Icon name="qibla" size={15} color={colors.gold} />
-          <Text style={s.pillTxt}>{qibla === null ? '···' : `${Math.round(qibla)}° من الشمال`}</Text>
+          <Text style={s.pillTxt}>{qibla === null ? '···' : `القبلة ${Math.round(qibla)}° من الشمال`}</Text>
         </View>
         <View style={s.pill}>
           <Icon name="compass" size={15} color={colors.muted} />
-          <Text style={s.pillTxt}>{heading === null ? '···' : `${Math.round(h)}°`}</Text>
+          <Text style={s.pillTxt}>{heading === null ? '···' : `اتجاه هاتفك ${Math.round(h)}°`}</Text>
         </View>
       </View>
 
