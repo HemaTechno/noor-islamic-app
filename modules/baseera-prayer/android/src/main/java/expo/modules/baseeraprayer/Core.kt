@@ -493,6 +493,7 @@ object Core {
       radius <= 28 -> R.drawable.baseera_bg_r28
       else -> R.drawable.baseera_bg_r44
     }
+    try { rv.setImageViewResource(R.id.sheen, when { radius <= 0 -> R.drawable.baseera_sheen_r0; radius <= 16 -> R.drawable.baseera_sheen_r16; radius <= 28 -> R.drawable.baseera_sheen_r28; else -> R.drawable.baseera_sheen_r44 }) } catch (e: Throwable) {}
     rv.setImageViewResource(R.id.bg, res)
     rv.setInt(R.id.bg, "setColorFilter", bg)
     rv.setInt(R.id.bg, "setImageAlpha", alpha)
@@ -524,6 +525,8 @@ object Core {
       rv.setOnClickPendingIntent(R.id.btn_alarm, selfPi(ctx, ACTION_TOGGLE, 3))
       val enabled = data?.optBoolean("enabled", true) ?: true
       rv.setInt(R.id.btn_alarm, "setAlpha", if (enabled) 255 else 90)
+      rv.setInt(R.id.btn_alarm, "setColorFilter", accent)
+      rv.setInt(R.id.btn_refresh, "setColorFilter", soft)
       rv.setTextViewText(R.id.city, if (showCity) (data?.optString("city", "") ?: "") else "")
       rv.setTextColor(R.id.city, textC)
       rv.setTextColor(R.id.hijri, soft)
