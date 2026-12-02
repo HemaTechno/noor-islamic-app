@@ -229,15 +229,18 @@ class QuranMediaService : Service() {
     QuranMedia.playing = true
     pushState()
     publish()
-    try { tickH.removeCallbacks(tick); tickH.postDelayed(tick, 15000) } catch (e: Throwable) {}
+    try { tickH.removeCallbacks(tick); tickH.postDelayed(tick, 1000) } catch (e: Throwable) {}
   }
 
   private val tickH = android.os.Handler(android.os.Looper.getMainLooper())
   private val tick = object : Runnable {
     override fun run() {
       if (!QuranMedia.playing) return
-      try { ExtraWidgets.quran(this@QuranMediaService) } catch (e: Throwable) {}
-      tickH.postDelayed(this, 15000)
+      try {
+        val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        if (pm.isInteractive) ExtraWidgets.tickProgress(this@QuranMediaService)
+      } catch (e: Throwable) {}
+      tickH.postDelayed(this, 1000)
     }
   }
 
@@ -315,7 +318,7 @@ class QuranMediaService : Service() {
       .setOngoing(QuranMedia.playing)
       .setShowWhen(false)
     val art = icon()
-    if (art != null) b.setLargeIcon(art)
+    if (art != null) b.setLargeIcon(art) else Core.logoBmp(this)?.let { b.setLargeIcon(it) }
     val ic = { id: Int -> android.graphics.drawable.Icon.createWithResource(this, id) }
     b.addAction(Notification.Action.Builder(ic(R.drawable.baseera_mi_prev), "السابق", act(ACTION_PREV)).build())
     b.addAction(Notification.Action.Builder(ic(if (QuranMedia.playing) R.drawable.baseera_mi_pause else R.drawable.baseera_mi_play), if (QuranMedia.playing) "إيقاف مؤقت" else "تشغيل", act(ACTION_TOGGLE)).build())
