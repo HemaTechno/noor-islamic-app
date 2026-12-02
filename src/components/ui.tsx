@@ -125,7 +125,7 @@ export function Sidebar({ items, value, onChange, top = 56 }: { items: { id: str
     return (
       <View pointerEvents="box-none" style={[{ position: 'absolute', top: top + 40, zIndex: 30 }, side === 'right' ? { right: 0 } : { left: 0 }]} {...pan.panHandlers}>
         <TouchableOpacity activeOpacity={0.7} onPress={() => setRail({ hidden: false })} hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
-          style={{ width: 14, height: 54, backgroundColor: colors.tabBg, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center', opacity: 0.85 }}>
+          style={{ width: 14, height: 54, backgroundColor: colors.light ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.09)', borderColor: colors.light ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.18)', borderWidth: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={side === 'right' ? 'chevL' : 'chevR'} size={12} color={colors.muted} />
         </TouchableOpacity>
       </View>
@@ -133,7 +133,7 @@ export function Sidebar({ items, value, onChange, top = 56 }: { items: { id: str
   }
   return (
     <View pointerEvents="box-none" style={[{ position: 'absolute', top, zIndex: 30 }, pos, { alignItems: side === 'right' ? 'flex-end' : 'flex-start' }]} {...pan.panHandlers}>
-      <View style={[s.rail, { backgroundColor: colors.tabBg, borderColor: colors.glassBorder }]}>
+      <View style={[s.rail, { backgroundColor: colors.light ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.07)', borderColor: colors.light ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.16)', shadowColor: '#000' }]}>
         <TouchableOpacity activeOpacity={0.7} onPress={() => setOpen((o) => !o)} style={[s.railItem, { flexDirection: dir, justifyContent: 'flex-end' }]}>
           {open && <Text style={[s.railTxt, { color: colors.muted }]}>القائمة</Text>}
           <View style={s.railIcon}><Icon name={open ? 'close' : 'menu'} size={17} color={colors.muted} /></View>
@@ -142,7 +142,7 @@ export function Sidebar({ items, value, onChange, top = 56 }: { items: { id: str
           const on = value === i.id;
           return (
             <TouchableOpacity key={i.id} activeOpacity={0.75} onPress={() => { onChange(i.id); setOpen(false); }}
-              style={[s.railItem, { flexDirection: dir, justifyContent: 'flex-end' }, on && { backgroundColor: colors.primary + '40' }]}>
+              style={[s.railItem, { flexDirection: dir, justifyContent: 'flex-end' }, on && { backgroundColor: colors.primary + '55' }]}>
               {open && <Text numberOfLines={1} style={[s.railTxt, { color: on ? colors.gold : colors.text }]}>{i.label}</Text>}
               <View style={s.railIcon}><Icon name={i.icon} size={19} color={on ? colors.gold : colors.text} /></View>
             </TouchableOpacity>
@@ -173,7 +173,7 @@ export const fmtHM = (h: number, m: number) => {
 };
 
 const s = StyleSheet.create({
-  rail: { borderRadius: 18, borderWidth: 1, padding: 3, gap: 2, elevation: 10, opacity: 0.96 },
+  rail: { borderRadius: 18, borderWidth: 1, padding: 3, gap: 2, elevation: 6, shadowOpacity: 0.28, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
   railItem: { alignItems: 'center', borderRadius: 14, minHeight: 36, paddingHorizontal: 2 },
   railIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   railTxt: { fontSize: 13, marginHorizontal: 4, minWidth: 84, textAlign: 'right' },
