@@ -39,6 +39,7 @@ object Core {
   const val ACTION_ALARM = "expo.modules.baseeraprayer.ALARM"
   const val ACTION_LOCK = "expo.modules.baseeraprayer.LOCK"
   const val ACTION_REFRESH = "expo.modules.baseeraprayer.REFRESH"
+  const val ACTION_PRAYED = "expo.modules.baseeraprayer.PRAYED"
   const val ACTION_TOGGLE = "expo.modules.baseeraprayer.TOGGLE"
   const val ACTION_DL_CANCEL = "expo.modules.baseeraprayer.DL_CANCEL"
   const val DL_CHANNEL = "baseera_download"
@@ -252,7 +253,7 @@ object Core {
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val ch = alertChannel(ctx, e.sound)
     val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, ch) else Notification.Builder(ctx)
-    b.setSmallIcon(R.drawable.baseera_ic_moon)
+    b.setSmallIcon(R.drawable.baseera_ic_notif)
       .setContentTitle(e.title)
       .setContentText(e.body)
       .setStyle(Notification.BigTextStyle().bigText(e.body))
@@ -287,7 +288,7 @@ object Core {
         nm.createNotificationChannel(ch)
       }
       val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, IQAMA_CHANNEL) else Notification.Builder(ctx)
-      b.setSmallIcon(R.drawable.baseera_ic_moon)
+      b.setSmallIcon(R.drawable.baseera_ic_notif)
         .setContentTitle("حان الآن وقت الصلاة")
         .setContentText("صلاة $prayer، الإقامة بعد")
         .setContentIntent(launchIntent(ctx))
@@ -297,6 +298,8 @@ object Core {
         .setShowWhen(true)
         .setWhen(iqamaAt)
         .setUsesChronometer(true)
+        .addAction(Notification.Action.Builder(android.R.drawable.ic_menu_agenda, "صليتها",
+          PendingIntent.getBroadcast(ctx, 7720, Intent(ctx, PrayerReceiver::class.java).setAction(ACTION_PRAYED).putExtra("prayer", prayer), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build())
       if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true)
       if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(left + 60000L)
       nm.notify(IQAMA_ID, b.build())
@@ -324,7 +327,7 @@ object Core {
       nm.createNotificationChannel(ch)
     }
     val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, STATUS_CHANNEL) else Notification.Builder(ctx)
-    b.setSmallIcon(R.drawable.baseera_ic_moon)
+    b.setSmallIcon(R.drawable.baseera_ic_notif)
       .setContentTitle("${next.n} بعد")
       .setContentText("الساعة ${hm(next.t)}")
       .setCustomContentView(statusViews(ctx, next))
@@ -507,6 +510,31 @@ object Core {
       val rv = render(ctx, layout, kind, data, list)
       for (id in ids) mgr.updateAppWidget(id, rv)
     }
+  }
+
+  private fun prayerKey(ar: String): String? = when (ar.trim()) {
+    "الفجر" -> "fajr"; "الظهر" -> "dhuhr"; "العصر" -> "asr"; "المغرب" -> "maghrib"; "العشاء" -> "isha"; else -> null
+  }
+
+  /** Records "I prayed" from the lock screen. The app merges these into its prayer log the next time it runs. */
+  fun markDone(ctx: Context, prayer: String) {
+    val k = prayerKey(prayer) ?: return
+    val cal = java.util.Calendar.getInstance()
+    if (k == "isha" && cal.get(java.util.Calendar.HOUR_OF_DAY) < 5) cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+    val key = "" + cal.get(java.util.Calendar.YEAR) + "-" + (cal.get(java.util.Calendar.MONTH) + 1) + "-" + cal.get(java.util.Calendar.DAY_OF_MONTH) + "-" + k
+    val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val set = HashSet<String>(prefs.getStringSet("pendingDone", emptySet()) ?: emptySet())
+    set.add(key)
+    prefs.edit().putStringSet("pendingDone", set).commit()
+  }
+
+  fun takePendingDone(ctx: Context): String {
+    val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val set = prefs.getStringSet("pendingDone", emptySet()) ?: emptySet()
+    val arr = org.json.JSONArray()
+    set.forEach { arr.put(it) }
+    if (set.isNotEmpty()) prefs.edit().remove("pendingDone").commit()
+    return arr.toString()
   }
 
   fun launchApp(ctx: Context) {
