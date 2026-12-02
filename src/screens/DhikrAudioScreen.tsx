@@ -79,10 +79,6 @@ export default function DhikrAudioScreen() {
           </Glass>
         );
       })}
-
-      <Text style={s.note}>
-        الأصوات من تسجيلات مجانية بترخيص Creative Commons 0 (ملك عام)، ومدمجة في التطبيق فبتشتغل أوف لاين.
-      </Text>
     </ScrollView>
   );
 }
