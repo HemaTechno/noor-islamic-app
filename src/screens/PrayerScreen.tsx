@@ -1,3 +1,4 @@
+import { useTopPad } from '../components/ui';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, ScrollView, TouchableOpacity } from 'react-native';
 import { showDialog } from '../components/Dialog';
@@ -71,6 +72,7 @@ const cd = StyleSheet.create({
 });
 
 export default function PrayerScreen() {
+  const topPad = useTopPad();
   const [coords, setCoords] = useState<Coords | null>(null);
   const [source, setSource] = useState('');
   const [st, setSt] = useState<Settings | null>(null);
@@ -183,7 +185,7 @@ export default function PrayerScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={s.container}>
+      <ScrollView contentContainerStyle={[s.container, { paddingTop: topPad }]}>
         <View style={s.headRow}>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
             <Text style={s.headLbl}>الصلاة القادمة</Text>
