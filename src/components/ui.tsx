@@ -94,18 +94,17 @@ export function Segmented({ items, value, onChange }: { items: { id: string; lab
 
 /** Per-section top bar in the same frosted-glass style as the widgets: icon over a short label. */
 export function useRail() {
-  const top = Math.max(useSafeAreaInsets().top, StatusBar.currentHeight || 0) + BAR_H + 14;
-  const pad = (_extra = 0) => ({ paddingTop: top });
+  const top = Math.max(useSafeAreaInsets().top, StatusBar.currentHeight || 0) + BAR_H + 22;
+  const pad = (_extra = 0) => ({ marginTop: top - 12, overflow: 'hidden' as const });
   return { top, pad, both: { paddingTop: top } };
 }
-const BAR_H = 56;
+const BAR_H = 60;
 export function Sidebar({ items, value, onChange }: { items: { id: string; label: string; icon: IconName }[]; value: string; onChange: (id: string) => void; top?: number }) {
   const ins = Math.max(useSafeAreaInsets().top, StatusBar.currentHeight || 0);
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', top: ins + 6, left: 12, right: 12, zIndex: 30 }}>
-      <View style={[s.bar, { backgroundColor: colors.light ? 'rgba(255,255,255,0.72)' : 'rgba(18,26,48,0.78)', borderColor: colors.light ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.18)' }]}>
-        <View pointerEvents="none" style={s.barSheen} />
-        {items.map((i) => {
+    <View pointerEvents="box-none" style={{ position: 'absolute', top: ins + 8, left: '4%', right: '4%', alignItems: 'center', zIndex: 30 }}>
+      <View style={[s.bar, { width: '100%', maxWidth: 440, backgroundColor: colors.tabBg, borderColor: colors.glassBorder }]}>
+                {items.map((i) => {
           const on = value === i.id;
           return (
             <TouchableOpacity key={i.id} activeOpacity={0.75} onPress={() => onChange(i.id)}
@@ -120,6 +119,9 @@ export function Sidebar({ items, value, onChange }: { items: { id: string; label
   );
 }
 
+/** Top padding for pages without a top bar: clears the status bar the same way everywhere. */
+export function useTopPad() { return Math.max(useSafeAreaInsets().top, StatusBar.currentHeight || 0) + 16; }
+
 export const pad2 = (n: number) => String(n).padStart(2, '0');
 export const fmtHM = (h: number, m: number) => {
   const ap = h >= 12 ? 'م' : 'ص';
@@ -128,10 +130,10 @@ export const fmtHM = (h: number, m: number) => {
 };
 
 const s = StyleSheet.create({
-  bar: { flexDirection: 'row-reverse', height: BAR_H, borderRadius: 24, borderWidth: 1, padding: 4, gap: 2, overflow: 'hidden', elevation: 8, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  bar: { flexDirection: 'row-reverse', height: BAR_H, borderRadius: 28, borderWidth: 1, padding: 5, gap: 2, overflow: 'hidden', elevation: 12 },
   barSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 22, backgroundColor: 'rgba(255,255,255,0.07)' },
-  barItem: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 19, borderWidth: 1, borderColor: 'transparent', gap: 2, minWidth: 0 },
-  barTxt: { fontSize: 10.5 },
+  barItem: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 23, borderWidth: 1, borderColor: 'transparent', gap: 2, minWidth: 0 },
+  barTxt: { fontSize: 10 },
   rail: { borderRadius: 18, borderWidth: 1, padding: 3, gap: 2, elevation: 6, shadowOpacity: 0.28, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
   railItem: { alignItems: 'center', borderRadius: 14, minHeight: 36, paddingHorizontal: 2 },
   railIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
