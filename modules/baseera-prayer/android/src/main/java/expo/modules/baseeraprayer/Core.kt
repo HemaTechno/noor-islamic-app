@@ -50,14 +50,14 @@ object Core {
   val KEYS = listOf("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")
 
   class Entry(val k: String, val n: String, val t: Long, val alert: Boolean, val day: String, val hijri: String)
-  class Event(val t: Long, val title: String, val body: String, val sound: String)
+  class Event(val t: Long, val title: String, val body: String, val sound: String, val iqama: Int = 0)
 
   fun events(o: JSONObject): List<Event> {
     val a = o.optJSONArray("events") ?: JSONArray()
     val out = ArrayList<Event>()
     for (i in 0 until a.length()) {
       val e = a.getJSONObject(i)
-      out.add(Event(e.getLong("t"), e.optString("title"), e.optString("body"), e.optString("sound", "default")))
+      out.add(Event(e.getLong("t"), e.optString("title"), e.optString("body"), e.optString("sound", "default"), e.optInt("iqama", 0)))
     }
     return out.sortedBy { it.t }
   }
@@ -184,7 +184,7 @@ object Core {
 
   fun postEvent(ctx: Context, e: Event) {
     if (e.title.startsWith("حان الآن موعد صلاة") && (e.sound.startsWith("adhan_") || e.sound.startsWith("uri:"))) {
-      try { AdhanService.start(ctx, e.title, e.body, e.sound); return } catch (t: Throwable) {}
+      try { AdhanService.start(ctx, e.title, e.body, e.sound, if (e.iqama > 0) e.t + e.iqama * 60000L else 0L); return } catch (t: Throwable) {}
     }
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val ch = alertChannel(ctx, e.sound)
@@ -204,6 +204,51 @@ object Core {
       else if (rid != 0 && e.sound != "default" && e.sound != "none") b.setSound(Uri.parse("android.resource://${ctx.packageName}/raw/${e.sound}"))
     }
     nm.notify(ALERT_BASE_ID + (("${e.t}${e.title}").hashCode() and 0xFFFFF), b.build())
+    if (e.iqama > 0 && e.title.startsWith("حان الآن موعد صلاة")) iqamaNotify(ctx, e.title.replace("حان الآن موعد صلاة", "").trim(), e.t + e.iqama * 60000L)
+  }
+
+  const val IQAMA_CHANNEL = "baseera_iqama"
+  const val IQAMA_ID = 7060
+
+  /** After the adhan: "it is now prayer time" with a live countdown to the iqama. */
+  fun iqamaNotify(ctx: Context, prayer: String, iqamaAt: Long) {
+    val left = iqamaAt - System.currentTimeMillis()
+    if (left <= 0) return
+    try {
+      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(IQAMA_CHANNEL) == null) {
+        val ch = NotificationChannel(IQAMA_CHANNEL, "الإقامة", NotificationManager.IMPORTANCE_HIGH)
+        ch.setSound(null, null)
+        ch.enableVibration(true)
+        ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        nm.createNotificationChannel(ch)
+      }
+      val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, IQAMA_CHANNEL) else Notification.Builder(ctx)
+      b.setSmallIcon(R.drawable.baseera_ic_moon)
+        .setContentTitle("حان الآن وقت الصلاة")
+        .setContentText("صلاة $prayer، الإقامة بعد")
+        .setContentIntent(launchIntent(ctx))
+        .setOnlyAlertOnce(true)
+        .setCategory(Notification.CATEGORY_REMINDER)
+        .setVisibility(Notification.VISIBILITY_PUBLIC)
+        .setShowWhen(true)
+        .setWhen(iqamaAt)
+        .setUsesChronometer(true)
+      if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true)
+      if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(left + 60000L)
+      nm.notify(IQAMA_ID, b.build())
+    } catch (e: Throwable) {}
+  }
+
+  /** Arms the prayer lock screen for a given moment (after the iqama). */
+  fun scheduleLockAt(ctx: Context, prayer: String, at: Long) {
+    try {
+      val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+      val i = Intent(ctx, PrayerReceiver::class.java).setAction(ACTION_LOCK).putExtra("prayer", prayer)
+      val pi = PendingIntent.getBroadcast(ctx, 7712, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+      else am.setExact(AlarmManager.RTC_WAKEUP, at, pi)
+    } catch (e: Throwable) {}
   }
 
   fun updateStatus(ctx: Context, next: Entry?, data: JSONObject? = null, list: List<Entry> = emptyList()) {
