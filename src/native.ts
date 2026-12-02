@@ -34,6 +34,11 @@ type Native = {
   openStorageSettings(): void;
   restartApp(): void;
   takePendingDone(): string;
+  tarteelInit(dir: string): Promise<string>;
+  tarteelStart(): string;
+  tarteelPoll(): string;
+  tarteelStop(): Promise<string>;
+  tarteelCancel(): void;
 };
 const mod: Native | null = Platform.OS === 'android' ? requireOptionalNativeModule<Native>('BaseeraPrayer') : null;
 
@@ -77,3 +82,10 @@ export const openNotificationSettings = () => { try { mod?.openNotificationSetti
 export const openAppDetails = () => { try { mod?.openAppDetails(); } catch {} };
 export const restartApp = () => { try { mod?.restartApp(); } catch {} };
 export const takePendingDone = (): string[] => { try { const r = mod ? mod.takePendingDone() : '[]'; const a = JSON.parse(r || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+
+// Offline recitation recognizer (sherpa-onnx). Errors come back as text, '' = ok.
+export const tarteelInit = async (dir: string): Promise<string> => { try { return mod ? await mod.tarteelInit(dir) : 'not android'; } catch (e: any) { return String(e?.message || e); } };
+export const tarteelStart = (): string => { try { return mod ? mod.tarteelStart() : 'not android'; } catch (e: any) { return String(e?.message || e); } };
+export const tarteelPoll = (): { text: string; level: number; rec: boolean; err: string } | null => { try { const r = mod ? mod.tarteelPoll() : ''; return r ? JSON.parse(r) : null; } catch { return null; } };
+export const tarteelStop = async (): Promise<string> => { try { return mod ? await mod.tarteelStop() : ''; } catch { return ''; } };
+export const tarteelCancel = () => { try { mod?.tarteelCancel(); } catch {} };
