@@ -18,6 +18,7 @@ import * as Application from 'expo-application';
 import { PREVIEW } from '../sounds';
 import { saveNow, restoreFromPicker } from '../backup';
 import { showAutostartGuide } from '../autostartGuide';
+import { openBackgroundGuide } from '../components/BackgroundGuide';
 import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock, hasStorageAccess, openStorageSettings } from '../native';
 
 const BG = ['#10152E', '#0F1D3A', '#0B2B3A', '#1A1245', '#2A1250', '#3A1022', '#1B1405', '#000000', '#FFFFFF', '#0E4D3A', '#1F2937'];
@@ -235,6 +236,7 @@ export default function SettingsScreen() {
             <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
               {!isIgnoringBattery() && <Chip label="السماح في الخلفية" on onPress={openBatterySettings} />}
               <Chip label="التشغيل التلقائي" on onPress={showAutostartGuide} />
+              <Chip label="شغّل الأذان في الخلفية" on onPress={openBackgroundGuide} />
             </View>
           </View>
           <Text style={s.lbl}>صوت أذان الفجر</Text>
