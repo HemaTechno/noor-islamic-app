@@ -20,25 +20,53 @@
       </intent-filter>
     </receiver>
 
-    <receiver android:name="expo.modules.baseeraprayer.PrayerWidgetProvider" android:exported="false" android:label="بصيرة - مواقيت الصلاة">
+    <receiver android:name="expo.modules.baseeraprayer.PrayerWidgetProvider" android:exported="false" android:label="المواقيت">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_info" />
     </receiver>
 
-    <receiver android:name="expo.modules.baseeraprayer.CompactWidgetProvider" android:exported="false" android:label="بصيرة - شريط مصغّر">
+    <receiver android:name="expo.modules.baseeraprayer.CompactWidgetProvider" android:exported="false" android:label="شريط مصغّر">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_compact_info" />
     </receiver>
 
-    <receiver android:name="expo.modules.baseeraprayer.MiniWidgetProvider" android:exported="false" android:label="بصيرة - مربّع">
+    <receiver android:name="expo.modules.baseeraprayer.MiniWidgetProvider" android:exported="false" android:label="مربّع">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_mini_info" />
+    </receiver>
+
+    <receiver android:name="expo.modules.baseeraprayer.QuranWidgetProvider" android:exported="false" android:label="القرآن">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_quran_info" />
+    </receiver>
+
+    <receiver android:name="expo.modules.baseeraprayer.AyahWidgetProvider" android:exported="false" android:label="آية اليوم">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_ayah_info" />
+    </receiver>
+
+    <receiver android:name="expo.modules.baseeraprayer.DhikrWidgetProvider" android:exported="false" android:label="ذكر اليوم">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_dhikr_info" />
+    </receiver>
+
+    <receiver android:name="expo.modules.baseeraprayer.StreakWidgetProvider" android:exported="false" android:label="السلسلة">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_streak_info" />
     </receiver>
   </application>
 </manifest>
