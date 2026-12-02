@@ -215,10 +215,10 @@ object Core {
   fun alertChannel(ctx: Context, sound: String): String {
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val isUri = sound.startsWith("uri:")
-    val id = if (isUri) "baseera_alert3_u" + (sound.hashCode().toLong() and 0xFFFFFFFFL) else "baseera_alert3_$sound"
+    val id = if (isUri) "baseera_alert4_u" + (sound.hashCode().toLong() and 0xFFFFFFFFL) else "baseera_alert4_$sound"
     if (Build.VERSION.SDK_INT >= 26) {
       // old channels stored a numeric resource id that moved between builds, so sounds got swapped
-      try { nm.notificationChannels.filter { it.id.startsWith("baseera_alert_") || it.id.startsWith("baseera_alert2_") }.forEach { nm.deleteNotificationChannel(it.id) } } catch (e: Throwable) {}
+      try { nm.notificationChannels.filter { it.id.startsWith("baseera_alert_") || it.id.startsWith("baseera_alert2_") || it.id.startsWith("baseera_alert3_") }.forEach { nm.deleteNotificationChannel(it.id) } } catch (e: Throwable) {}
     }
     if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(id) == null) {
       val label = when {
