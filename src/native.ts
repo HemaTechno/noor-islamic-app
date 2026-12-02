@@ -14,6 +14,7 @@ type Native = {
   hasDndAccess(): boolean;
   openDndSettings(): void;
   testLock(): void;
+  cancelLock(prayer: string): void;
   previewSound(name: string): boolean;
   stopPreview(): void;
   testDhikr(clip: string, title: string, body: string): boolean;
@@ -40,6 +41,7 @@ export const hasOverlayPermission = (): boolean => { try { return mod ? mod.hasO
 export const openOverlaySettings = () => { try { mod?.openOverlaySettings(); } catch {} };
 export const hasDndAccess = (): boolean => { try { return mod ? mod.hasDndAccess() : false; } catch { return false; } };
 export const openDndSettings = () => { try { mod?.openDndSettings(); } catch {} };
+export const cancelLock = (k: string) => { try { mod?.cancelLock(k); } catch {} };
 export const testLock = () => { try { mod?.testLock(); } catch {} };
 export const previewSound = (name: string): boolean => { try { return mod ? mod.previewSound(name) : false; } catch { return false; } };
 export const stopPreview = () => { try { mod?.stopPreview(); } catch {} };
