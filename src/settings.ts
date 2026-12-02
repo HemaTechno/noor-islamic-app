@@ -18,12 +18,9 @@ export type Reminders = {
 
 export type DhikrAudioItem = { id: string; on: boolean; everyMin: number; loud: boolean };
 export const DHIKR_CLIPS: { id: string; text: string; clip: string }[] = [
-  { id: 'tahlil', text: 'لا إله إلا الله محمد رسول الله', clip: 'dhikr_1' },
-  { id: 'subhan', text: 'سبحان الله وبحمده، سبحان الله العظيم', clip: 'dhikr_2' },
-  { id: 'salli', text: 'صلِّ على محمد', clip: 'dhikr_3' },
-  { id: 'sallam', text: 'صلى الله عليه وسلم', clip: 'dhikr_4' },
-  { id: 'zikr', text: 'لا تنسَ ذكر الله', clip: 'dhikr_5' },
-  { id: 'huwa', text: 'الله هو', clip: 'dhikr_6' },
+  { id: 'salli', text: 'صلِّ على محمد', clip: 'dhikr_1' },
+  { id: 'tasbih', text: 'سبحان الله والحمد لله والله أكبر', clip: 'dhikr_2' },
+  { id: 'zikr3', text: 'إن الله وملائكته يصلون على النبي', clip: 'dhikr_3' },
 ];
 
 export type Settings = {
