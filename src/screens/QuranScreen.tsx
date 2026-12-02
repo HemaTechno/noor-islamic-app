@@ -3,7 +3,7 @@ import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Screen, Glass } from '../components/Glass';
 import { colors, lazyStyles } from '../theme';
-import { Sidebar, RAIL_W, Title } from '../components/ui';
+import { Sidebar, useRail, Title } from '../components/ui';
 import MushafView from './MushafView';
 import QuranAudioScreen from './QuranAudioScreen';
 import { Icon } from '../components/Icon';
@@ -102,6 +102,7 @@ const s = lazyStyles(() => StyleSheet.create({
 }));
 
 export default function QuranScreen() {
+  const rail = useRail();
   const [mode, setMode] = useState('mushaf');
   const [jump, setJump] = useState<number | undefined>(undefined);
   return (
@@ -110,10 +111,10 @@ export default function QuranScreen() {
       {mode === 'mushaf' ? (
         <MushafView initialPage={jump} onPickSurahList={() => setMode('list')} />
       ) : mode === 'list' ? (
-        <View style={{ flex: 1, paddingTop: 44, paddingRight: RAIL_W }}><SurahList /></View>
+        <View style={{ flex: 1, paddingTop: 44, ...rail.pad() }}><SurahList /></View>
       ) : (
-        <View style={{ flex: 1, paddingTop: 44, paddingRight: RAIL_W }}><QuranAudioScreen /></View>
+        <View style={{ flex: 1, paddingTop: 44, ...rail.pad() }}><QuranAudioScreen /></View>
       )}
     </View>
   );
-}
+        }
