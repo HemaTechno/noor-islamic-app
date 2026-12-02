@@ -73,7 +73,6 @@ export default function DhikrAudioScreen() {
                     trackColor={{ true: colors.gold, false: 'rgba(128,128,128,0.35)' }}
                     thumbColor="#fff"
                   />
-                  <Text style={s.sub}>{it.loud ? 'بصوت عالي (بيعدّي الصامت)' : 'صامت (بيحترم الصامت وعدم الإزعاج)'}</Text>
                 </View>
               </>
             )}
