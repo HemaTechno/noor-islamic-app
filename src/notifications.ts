@@ -39,6 +39,13 @@ const ISTIGHFAR = ['أستغفر الله العظيم وأتوب إليه', 'س
 const hasLatin = (x: string) => /[A-Za-z]/.test(x);
 const hasArabic = (x: string) => /[\u0600-\u06FF]/.test(x);
 
+const GOV: [string, number, number][] = [['القاهرة',30.04,31.24],['الجيزة',30.01,31.21],['الإسكندرية',31.2,29.92],['الغربية',30.79,31.0],['الدقهلية',31.04,31.38],['الشرقية',30.59,31.5],['المنوفية',30.56,31.0],['القليوبية',30.18,31.2],['البحيرة',31.04,30.47],['كفر الشيخ',31.11,30.94],['دمياط',31.42,31.81],['بورسعيد',31.26,32.3],['الإسماعيلية',30.6,32.27],['السويس',29.97,32.55],['الفيوم',29.31,30.84],['بني سويف',29.07,31.1],['المنيا',28.11,30.75],['أسيوط',27.18,31.18],['سوهاج',26.56,31.69],['قنا',26.16,32.72],['الأقصر',25.69,32.64],['أسوان',24.09,32.9],['مطروح',31.35,27.24],['شمال سيناء',31.13,33.8],['جنوب سيناء',28.24,33.62],['البحر الأحمر',27.26,33.81],['الوادي الجديد',25.44,30.55]];
+function govName(c: Coords): string {
+  let best = '', bd = 1e9;
+  for (const [n, la, lo] of GOV) { const d = Math.hypot(la - c.latitude, (lo - c.longitude) * Math.cos((c.latitude * Math.PI) / 180)); if (d < bd) { bd = d; best = n; } }
+  return bd < 1.2 ? best : '';
+}
+
 /** City name in the language the user picked (Arabic by default). Cached per language so it also works offline. */
 async function resolveCity(c: Coords, lang: 'ar' | 'en' = 'ar'): Promise<string> {
   const key = `${CITY_KEY}-${lang}`;
@@ -54,6 +61,7 @@ async function resolveCity(c: Coords, lang: 'ar' | 'en' = 'ar'): Promise<string>
     if (name && (lang === 'ar' ? hasArabic(name) : !hasArabic(name))) { await AsyncStorage.setItem(key, name); return name; }
   } catch {}
   if (cached) return cached;
+  if (lang === 'ar') return govName(c);
   if (lang === 'en') {
     try {
       const r = await Location.reverseGeocodeAsync(c);
