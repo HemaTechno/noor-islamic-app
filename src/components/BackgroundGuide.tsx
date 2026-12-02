@@ -17,6 +17,7 @@ export function BackgroundGuide() {
   const [show, setShow] = useState(false);
   const [, tick] = useState(0);
   const [marked, setMarked] = useState<Record<string, boolean>>({});
+  useEffect(() => { AsyncStorage.multiGet(['bg-m-auto', 'bg-m-notif', 'bg-m-lock']).then((r) => { const m: Record<string, boolean> = {}; r.forEach(([k, v]) => { if (v === '1') m[k.replace('bg-m-', '')] = true; }); setMarked(m); }).catch(() => {}); }, []);
 
   const check = useCallback(async () => {
     try {
@@ -37,13 +38,13 @@ export function BackgroundGuide() {
   }, [check]);
 
   if (!show) return null;
-  const mark = (id: string) => setMarked((m) => ({ ...m, [id]: true }));
+  const mark = (id: string) => { const on = !marked[id]; setMarked((m) => ({ ...m, [id]: on })); AsyncStorage.setItem('bg-m-' + id, on ? '1' : '0').catch(() => {}); };
   const steps: Step[] = [
     { id: 'battery', title: '١. السماح بالتشغيل في الخلفية', sub: 'هتظهر رسالة: اختار «سماح». ده بيمنع النظام إنه يوقف بصيرة وقت الأذان.', btn: 'افتح', act: () => openBatterySettings(), ok: isIgnoringBattery() },
-    { id: 'auto', title: '٢. التشغيل التلقائي (هواوي وغيرها)', sub: 'هتفتح صفحة التطبيقات. دوّر على بصيرة، وقف «إدارة تلقائية»، وفعّل: تشغيل تلقائي، تشغيل ثانوي، تشغيل في الخلفية.', btn: 'افتح', act: () => { if (!openAutostartSettings()) openAppDetails(); }, ok: marked.auto || null },
-    { id: 'notif', title: '٣. الإشعارات والصوت', sub: 'تأكد إن الإشعارات شغالة، والبانر شغال، والصوت شغال لكل القنوات.', btn: 'افتح', act: () => openNotificationSettings(), ok: marked.notif || null },
+    { id: 'auto', title: '٢. التشغيل التلقائي (هواوي وغيرها) · يدوي', sub: 'الجهاز مابيقولناش لو فعّلتها، فاضغط «عملتها» بعد ما تخلص. هتفتح صفحة التطبيقات. دوّر على بصيرة، وقف «إدارة تلقائية»، وفعّل: تشغيل تلقائي، تشغيل ثانوي، تشغيل في الخلفية.', btn: 'افتح', act: () => { if (!openAutostartSettings()) openAppDetails(); }, ok: marked.auto || null },
+    { id: 'notif', title: '٣. الإشعارات والصوت · يدوي', sub: 'تأكد إن الإشعارات شغالة، والبانر شغال، والصوت شغال لكل القنوات.', btn: 'افتح', act: () => openNotificationSettings(), ok: marked.notif || null },
     { id: 'alarm', title: '٤. المنبّهات الدقيقة', sub: 'عشان الأذان يوصل في ثانيته. لو الصفحة مش بتفتح يبقى مفعّلة تلقائياً.', btn: 'افتح', act: () => openExactAlarmSettings(), ok: canScheduleExact() },
-    { id: 'lock', title: '٥. تثبيت التطبيق في الأخيرة', sub: 'افتح شاشة التطبيقات الأخيرة، واسحب بطاقة بصيرة لتحت أو اضغط على القفل عشان ما يتقفلش.', ok: marked.lock || null },
+    { id: 'lock', title: '٥. تثبيت التطبيق في الأخيرة · يدوي', sub: 'افتح شاشة التطبيقات الأخيرة، واسحب بطاقة بصيرة لتحت أو اضغط على القفل عشان ما يتقفلش.', ok: marked.lock || null },
   ];
   const finish = async () => { await AsyncStorage.setItem(DONE_KEY, '1'); setShow(false); };
   const later = () => setShow(false);
@@ -62,8 +63,11 @@ export function BackgroundGuide() {
                 <Text style={s.rs}>{st.sub}</Text>
                 <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 10 }}>
                   {!!st.act && <TouchableOpacity activeOpacity={0.8} onPress={() => { st.act!(); }} style={s.btn}><Text style={s.btnTxt}>{st.btn}</Text></TouchableOpacity>}
-                  {st.ok !== true && ['auto', 'notif', 'lock'].includes(st.id) && <TouchableOpacity activeOpacity={0.8} onPress={() => mark(st.id)} style={s.btnGhost}><Text style={s.ghostTxt}>تم</Text></TouchableOpacity>}
-                  {st.ok === true && <View style={s.okPill}><Icon name="check" size={14} color={colors.bgTop} /><Text style={s.okTxt}>تمام</Text></View>}
+                  {['auto', 'notif', 'lock'].includes(st.id)
+                    ? (st.ok === true
+                      ? <TouchableOpacity activeOpacity={0.8} onPress={() => mark(st.id)} style={s.okPill}><Icon name="check" size={14} color={colors.bgTop} /><Text style={s.okTxt}>عملتها</Text></TouchableOpacity>
+                      : <TouchableOpacity activeOpacity={0.8} onPress={() => mark(st.id)} style={s.btnGhost}><Text style={s.ghostTxt}>عملتها</Text></TouchableOpacity>)
+                    : (st.ok === true && <View style={s.okPill}><Icon name="check" size={14} color={colors.bgTop} /><Text style={s.okTxt}>تمام</Text></View>)}
                 </View>
               </View>
             </View>
