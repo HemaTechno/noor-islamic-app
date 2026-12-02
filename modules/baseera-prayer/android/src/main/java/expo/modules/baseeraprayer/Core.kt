@@ -321,7 +321,7 @@ object Core {
         .setShowWhen(true)
         .setWhen(iqamaAt)
         .setUsesChronometer(true)
-        .addAction(Notification.Action.Builder(android.R.drawable.ic_menu_agenda, "صليتها",
+        .addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.baseera_mi_check), "صليتها",
           PendingIntent.getBroadcast(ctx, 7720, Intent(ctx, PrayerReceiver::class.java).setAction(ACTION_PRAYED).putExtra("prayer", prayer), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build())
       if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true)
       if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(left + 60000L)
@@ -447,7 +447,7 @@ object Core {
       .setContentIntent(launchIntent(ctx))
       .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
       .setProgress(total, done, total <= 0)
-      .addAction(Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel, "إيقاف", selfPi(ctx, ACTION_DL_CANCEL, 9)).build())
+      .addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.baseera_mi_close), "إيقاف", selfPi(ctx, ACTION_DL_CANCEL, 9)).build())
     nm.notify(DL_ID, b.build())
   }
 
@@ -706,5 +706,6 @@ object Core {
     updateWidgets(ctx, data, list, iq)
     scheduleNext(ctx, list, events(data), data)
     restoreLock(ctx)
+    try { ExtraWidgets.updateAll(ctx) } catch (e: Throwable) {}
   }
 }
