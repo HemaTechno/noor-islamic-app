@@ -3,7 +3,7 @@ import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Screen, Glass } from '../components/Glass';
 import { colors, lazyStyles } from '../theme';
-import { Segmented, Title } from '../components/ui';
+import { Sidebar, RAIL_W, Title } from '../components/ui';
 import MushafView from './MushafView';
 import QuranAudioScreen from './QuranAudioScreen';
 import { Icon } from '../components/Icon';
@@ -53,7 +53,6 @@ function SurahList() {
               );
             }}
           />
-          <Text style={s.hint}>اضغط مطولًا على آية لحفظ علامة القراءة</Text>
         </View>
       </Screen>
     );
@@ -107,15 +106,13 @@ export default function QuranScreen() {
   const [jump, setJump] = useState<number | undefined>(undefined);
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5, paddingTop: 44, paddingHorizontal: 20 }} pointerEvents="box-none">
-        <Segmented items={[{ id: 'mushaf', label: 'المصحف', icon: 'book' }, { id: 'list', label: 'السور', icon: 'list' }, { id: 'audio', label: 'تلاوة', icon: 'volume' }]} value={mode} onChange={setMode} />
-      </View>
+      <Sidebar top={50} items={[{ id: 'mushaf', label: 'المصحف', icon: 'book' }, { id: 'list', label: 'السور', icon: 'list' }, { id: 'audio', label: 'تلاوة', icon: 'volume' }]} value={mode} onChange={setMode} />
       {mode === 'mushaf' ? (
         <MushafView initialPage={jump} onPickSurahList={() => setMode('list')} />
       ) : mode === 'list' ? (
-        <View style={{ flex: 1, paddingTop: 104 }}><SurahList /></View>
+        <View style={{ flex: 1, paddingTop: 44, paddingRight: RAIL_W }}><SurahList /></View>
       ) : (
-        <View style={{ flex: 1, paddingTop: 104 }}><QuranAudioScreen /></View>
+        <View style={{ flex: 1, paddingTop: 44, paddingRight: RAIL_W }}><QuranAudioScreen /></View>
       )}
     </View>
   );
