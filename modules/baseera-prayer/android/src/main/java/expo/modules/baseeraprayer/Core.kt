@@ -95,8 +95,8 @@ object Core {
       cal.add(java.util.Calendar.DAY_OF_YEAR, d)
       cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0); cal.set(java.util.Calendar.SECOND, 0); cal.set(java.util.Calendar.MILLISECOND, 0)
       val base = cal.timeInMillis
-      var m = 7 * 60
-      while (m <= 22 * 60) {
+      var m = 6 * 60
+      while (m <= 23 * 60 + 30) {
         val c2 = java.util.Calendar.getInstance(); c2.timeInMillis = base
         c2.add(java.util.Calendar.MINUTE, m)
         out.add(c2.timeInMillis)
@@ -120,7 +120,7 @@ object Core {
     val now = System.currentTimeMillis()
     val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     for (r in dhikrRules(o)) {
-      val slot = dhikrSlots(r, now, 0, 0).filter { it <= now + 1000 && it > now - 180000 }.maxOrNull() ?: continue
+      val slot = dhikrSlots(r, now, 0, 0).filter { it <= now + 1000 && it > now - 900000 }.maxOrNull() ?: continue
       val key = "dh-" + r.clip + "-" + slot
       if (prefs.getBoolean(key, false)) continue
       prefs.edit().putBoolean(key, true).apply()
@@ -185,8 +185,12 @@ object Core {
     list.filter { it.t > lim }.take(8).forEach { times.add(it.t) }
     evs.filter { it.t > lim }.take(12).forEach { times.add(it.t) }
     evs.filter { it.iqama > 0 && it.t + it.iqama * 60000L > lim }.take(6).forEach { times.add(it.t + it.iqama * 60000L) }
-    if (data != null && data.optBoolean("enabled", true)) nextDhikr(data, lim)?.let { times.add(it) }
-    val ordered = times.toList().take(7)
+    val dh = java.util.TreeSet<Long>()
+    if (data != null && data.optBoolean("enabled", true)) {
+      var a = lim
+      for (k in 0 until 2) { val n = nextDhikr(data, a) ?: break; dh.add(n); a = n }
+    }
+    val ordered = (times.filter { it !in dh }.take(7 - dh.size) + dh.toList()).sorted().take(7)
     if (ordered.isEmpty()) return
     ordered.forEachIndexed { idx, at ->
       val pi = alarmIntent(ctx, idx + 1)
