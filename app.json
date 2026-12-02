@@ -64,7 +64,7 @@
         {
           "backgroundColor": "#06201C",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 520,
+          "imageWidth": 300,
           "resizeMode": "contain"
         }
       ],
