@@ -246,6 +246,20 @@ export default function PrayerScreen() {
               <Text style={s.streakLbl}>صلوات اليوم</Text>
             </View>
           </View>
+          {(() => {
+            const MS = [3, 7, 14, 30, 60, 100, 365];
+            const got = [...MS].reverse().find((m) => streakInfo.best >= m);
+            const nxt = MS.find((m) => m > streakInfo.cur);
+            return (
+              <View style={s.badgeRow}>
+                <View style={[s.badge, !got && { opacity: 0.45 }]}>
+                  <Icon name="sparkles" size={14} color={colors.gold} />
+                  <Text style={s.badgeTxt}>{got ? `وسام ${toAr(got)} يوم` : 'لسه مفيش وسام'}</Text>
+                </View>
+                {!!nxt && <Text style={s.badgeNext}>{`باقي ${toAr(nxt - streakInfo.cur)} يوم على وسام ${toAr(nxt)}`}</Text>}
+              </View>
+            );
+          })()}
           <View style={s.week}>
             {streakInfo.week.map((d, i) => (
               <View key={i} style={s.weekItem}>
@@ -320,6 +334,10 @@ const s = lazyStyles(() => StyleSheet.create({
   nightTime: { color: colors.gold, fontSize: 17, marginTop: 4 },
   cardTitle: { color: colors.text, fontSize: 17, textAlign: 'right', fontWeight: '600', marginBottom: 6 },
   cardHead: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginBottom: 8 },
+  badgeRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
+  badge: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.gold },
+  badgeTxt: { color: colors.gold, fontSize: 12, fontWeight: '600' },
+  badgeNext: { color: colors.muted, fontSize: 11 },
   streakRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
   streakBox: { flex: 1, alignItems: 'center' },
   streakTop: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
