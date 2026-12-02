@@ -18,6 +18,7 @@ import { DialogHost } from './src/components/Dialog';
 import { OnboardingGate } from './src/components/Onboarding';
 import { PermissionsGate } from './src/components/PermissionsGate';
 import { initBackup } from './src/backup';
+import { initDoneSync } from './src/doneSync';
 import * as Font from 'expo-font';
 
 // One refined UI font everywhere (regular / semibold), applied to every <Text> that has no font of its own.
@@ -71,7 +72,7 @@ const ds = StyleSheet.create({
   item: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 24 },
 });
 
-function BackupInit() { React.useEffect(() => { const t = setTimeout(() => { initBackup(); }, 1500); return () => clearTimeout(t); }, []); return null; }
+function BackupInit() { React.useEffect(() => { initDoneSync(); const t = setTimeout(() => { initBackup(); }, 1500); return () => clearTimeout(t); }, []); return null; }
 
 export default function App() {
   const [ready, setReady] = useState(false);
