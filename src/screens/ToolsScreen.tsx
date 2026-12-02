@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { Screen, Glass } from '../components/Glass';
-import { Segmented } from '../components/ui';
+import { Sidebar, RAIL_W } from '../components/ui';
 import QiblaScreen from './QiblaScreen';
 import TasbihScreen from './TasbihScreen';
 import DhikrAudioScreen from './DhikrAudioScreen';
@@ -34,10 +34,8 @@ export default function ToolsScreen() {
   const [tab, setTab] = useState('qibla');
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5, paddingTop: 44, paddingHorizontal: 20 }}>
-        <Segmented items={[{ id: 'qibla', label: 'القبلة', icon: 'qibla' }, { id: 'tasbih', label: 'السبحة', icon: 'tasbih' }, { id: 'salawat', label: 'الصلاة ﷺ', icon: 'sparkles' }, { id: 'audio', label: 'ذكر صوتي', icon: 'volume' }]} value={tab} onChange={setTab} />
-      </View>
-      <View style={{ flex: 1, paddingTop: 104 }}>
+      <Sidebar top={50} items={[{ id: 'qibla', label: 'القبلة', icon: 'qibla' }, { id: 'tasbih', label: 'السبحة', icon: 'tasbih' }, { id: 'salawat', label: 'الصلاة ﷺ', icon: 'sparkles' }, { id: 'audio', label: 'ذكر صوتي', icon: 'volume' }]} value={tab} onChange={setTab} />
+      <View style={{ flex: 1, paddingTop: 30, paddingRight: RAIL_W }}>
         {tab === 'qibla' && <QiblaScreen />}
         {tab === 'tasbih' && <TasbihScreen />}
         {tab === 'salawat' && <Screen><Salawat /></Screen>}
