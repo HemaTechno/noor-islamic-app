@@ -30,8 +30,8 @@ function PlayerBar({ st, title, saved, onClose, onToggle, onPrev, onNext, onSeek
   const pct = dur > 0 ? Math.min(1, cur / dur) : 0;
 
   return (
-    <View style={[s.barWrap, { bottom: Math.max(12, ins.bottom + 4) + 70 }]}>
-      <Glass strong style={[s.bar, { backgroundColor: colors.light ? 'rgba(255,255,255,0.97)' : 'rgba(14,20,24,0.97)' }]}>
+    <View style={[s.barWrap, { bottom: Math.max(12, ins.bottom + 4) + 60 + 14 }]}>
+      <Glass strong style={[s.bar, { backgroundColor: colors.card }]}>
         <View style={s.barTop}>
           <View style={s.barText}>
             <Text style={s.barTitle} numberOfLines={1} maxFontSizeMultiplier={1.1}>{title}</Text>
@@ -189,7 +189,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
         </TouchableOpacity>
         <Modal visible={pick} transparent animationType="fade" onRequestClose={() => setPick(false)}>
           <TouchableOpacity activeOpacity={1} onPress={() => setPick(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }}>
-            <View style={{ backgroundColor: '#10171a', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderColor: colors.glassBorder, maxHeight: '75%', paddingTop: 14, paddingBottom: 24 }}>
+            <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderColor: colors.glassBorder, maxHeight: '75%', paddingTop: 14, paddingBottom: 24 }}>
               <Text style={{ color: colors.text, fontSize: 17, fontWeight: '700', textAlign: 'center', marginBottom: 10 }}>اختر القارئ</Text>
               <ScrollView>
                 {RECITERS.map((r) => {
@@ -213,7 +213,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
         <FlatList
           data={QURAN}
           keyExtractor={(x) => String(x.n)}
-          contentContainerStyle={{ paddingBottom: showBar ? 230 : 150 }}
+          contentContainerStyle={{ paddingBottom: showBar ? 300 : 150 }}
           renderItem={({ item }) => {
             const p = busy[item.n];
             const dl = isDl(item.n);
