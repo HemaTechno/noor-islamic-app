@@ -175,11 +175,12 @@ export async function schedulePrayerAlerts(coords: Coords): Promise<boolean> {
     const dk = doneKey(nowD);
     const fardDone = PRAYER_KEYS.filter((k) => k !== 'sunrise' && doneMap[`${dk}-${k}`]).length;
     const { entries, events } = buildEvents(coords, s, fardDone, doneMap);
-    let streak = { cur: 0, best: 0, done: 0 };
+    let streak: any = { cur: 0, best: 0, done: 0, day: '' };
     try {
       const raw = await AsyncStorage.getItem('prayer-done');
       const st = streakStats(raw ? JSON.parse(raw) : {});
-      streak = { cur: st.cur, best: st.best, done: st.doneToday };
+      const nd = new Date();
+      streak = { cur: st.cur, best: st.best, done: st.doneToday, day: `${nd.getFullYear()}-${nd.getMonth() + 1}-${nd.getDate()}` };
     } catch {}
     const dhikr = (s.dhikrAudio || []).filter((it) => it.on && DHIKR_CLIPS.some((c) => c.id === it.id)).map((it) => { const c = DHIKR_CLIPS.find((x) => x.id === it.id)!; return { clip: c.clip, text: c.text, everyMin: it.everyMin, loud: it.loud }; });
     nativeSchedule(JSON.stringify({ enabled: s.alertsOn, city, statusNotif: s.statusNotif, lock: !!s.lock, lockMin: s.lockMin ?? 10, lockSnooze: s.lockSnooze ?? 2, widget: s.widget, streak, entries, events, dhikr }));
