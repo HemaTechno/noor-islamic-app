@@ -9,4 +9,8 @@ export const PREVIEW: Record<string, any> = {
   adhan_5: require('../assets/sounds/adhan_5.mp3'),
   adhan_6: require('../assets/sounds/adhan_6.mp3'),
   adhan_7: require('../assets/sounds/adhan_7.mp3'),
+  dhikr_1: require('../assets/sounds/dhikr_1.mp3'),
+  dhikr_2: require('../assets/sounds/dhikr_2.mp3'),
+  dhikr_3: require('../assets/sounds/dhikr_3.mp3'),
+  success: require('../assets/sounds/success.wav'),
 };
