@@ -160,6 +160,8 @@ class BaseeraPrayerModule : Module() {
       android.os.Process.killProcess(android.os.Process.myPid())
     }
 
+    Function("takePendingDone") { Core.takePendingDone(ctx) }
+
     Function("testLock") {
       LockOverlay.show(ctx, "الفجر")
     }
