@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { azkar, Category } from '../data/azkar';
 import { Screen, Glass } from '../components/Glass';
-import { Title } from '../components/ui';
+import { Title, useTopPad } from '../components/ui';
 import { colors, lazyStyles } from '../theme';
 import { Icon, IconName } from '../components/Icon';
 
@@ -18,6 +18,7 @@ const KEY = () => `azkar-${today()}`;
 type Store = Record<string, Record<string, number>>;
 
 export default function AzkarScreen() {
+  const topPad = useTopPad();
   const [cat, setCat] = useState<Category | null>(null);
   const { width } = useWindowDimensions();
   const tileW = Math.max(130, Math.floor((width - 32 - 12) / 2));
@@ -62,7 +63,7 @@ export default function AzkarScreen() {
   if (!cat) {
     return (
       <Screen>
-        <ScrollView contentContainerStyle={s.container}>
+        <ScrollView contentContainerStyle={[s.container, { paddingTop: topPad }]}>
           <Title icon="heart">الأذكار</Title>
           <View style={s.summary}>
             <Icon name="checkCircle" size={16} color={completedCats ? colors.primary : colors.muted} />
@@ -99,7 +100,7 @@ export default function AzkarScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={[s.container, { paddingBottom: 170 }]}>
+      <ScrollView contentContainerStyle={[s.container, { paddingTop: topPad, paddingBottom: 170 }]}>
         <TouchableOpacity onPress={() => setCat(null)} style={s.backRow}>
           <Icon name="chevR" size={18} color={colors.gold} />
           <Text style={s.back}>رجوع</Text>
