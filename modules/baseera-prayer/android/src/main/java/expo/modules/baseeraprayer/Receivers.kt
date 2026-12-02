@@ -7,7 +7,7 @@ import android.content.Intent
 
 class PrayerReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
-    try { handle(context, intent) } catch (t: Throwable) {}
+    try { handle(context, intent) } catch (t: Throwable) { try { Core.refresh(context) } catch (e: Throwable) {} }
   }
 
   private fun handle(context: Context, intent: Intent) {
