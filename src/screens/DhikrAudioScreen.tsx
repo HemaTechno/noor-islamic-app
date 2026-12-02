@@ -8,7 +8,7 @@ import { DHIKR_CLIPS, DhikrAudioItem } from '../settings';
 import { useSettings } from '../useSettings';
 import { previewSound, testDhikr } from '../native';
 
-const STEPS = [15, 30, 60, 120, 180, 240];
+const STEPS = [5, 10, 15, 30, 45, 60, 90, 120, 180, 240];
 
 export default function DhikrAudioScreen() {
   const [cfg, commit] = useSettings();
@@ -17,8 +17,9 @@ export default function DhikrAudioScreen() {
   const patch = (id: string, fn: (x: DhikrAudioItem) => void) => {
     commit((x) => {
       const list = x.dhikrAudio || (x.dhikrAudio = DHIKR_CLIPS.map((c) => ({ id: c.id, on: false, everyMin: 60, loud: false })));
-      const it = list.find((i: DhikrAudioItem) => i.id === id);
-      if (it) fn(it);
+      let it = list.find((i: DhikrAudioItem) => i.id === id);
+      if (!it) { it = { id, on: false, everyMin: 60, loud: false }; list.push(it); }
+      fn(it);
     });
     Haptics.selectionAsync();
   };
@@ -34,7 +35,7 @@ export default function DhikrAudioScreen() {
 
       {DHIKR_CLIPS.map((c) => {
         const it = items.find((i: DhikrAudioItem) => i.id === c.id) || { id: c.id, on: false, everyMin: 60, loud: false };
-        const stepIdx = Math.max(0, STEPS.indexOf(it.everyMin));
+        const stepIdx = Math.max(0, STEPS.indexOf(it.everyMin) >= 0 ? STEPS.indexOf(it.everyMin) : STEPS.findIndex((v) => v >= it.everyMin));
         return (
           <Glass key={c.id} style={[s.card, it.on && { borderColor: colors.primary }]}>
             <View style={s.head}>
