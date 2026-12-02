@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image, AppState } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image, AppState, Linking } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import { showDialog } from '../components/Dialog';
@@ -259,11 +259,17 @@ export default function SettingsScreen() {
         <Card>
           <Text style={s.ver}>الإصدار {Application.nativeApplicationVersion || '—'} (كود {Application.nativeBuildVersion || '—'})</Text>
         </Card>
-        <Card>
-          <Text style={s.hint}>كل شيء يعمل بدون إنترنت: المواقيت تُحسب على الجهاز، والقرآن والأذكار مضمّنة. الإنترنت يُستخدم فقط لاسم المدينة إن توفّر.</Text>
-          <Text style={s.hint}>نص القرآن: Tanzil.net (رسم عثماني) — خط المصحف: Amiri Quran (SIL OFL).</Text>
-          <Text style={s.hint}>الأذان ١ و٢: CC0 (Aishatu98, Adam-synagda). الأذان ٣ و٤: CC BY-SA 4.0 (Andrewler, Aaqib Azeez/Atcovi) عبر Wikimedia Commons. يمكنك إضافة أي ملف أذان من جوالك (يُحفظ على جهازك فقط).</Text>
-        </Card>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => Linking.openURL('https://www.facebook.com/ibrahim.sobhy.5099?mibextid=ZbWKwL').catch(() => {})} style={s.devBtn}>
+          <Icon name="heart" size={18} color={colors.bgTop} />
+          <Text style={s.devTxt}>تواصل مع المطور</Text>
+        </TouchableOpacity>
+        <TouchableOpacity activeOpacity={0.7} onPress={() => showDialog({
+          title: 'التراخيص',
+          body: 'نص القرآن: Tanzil.net (رسم عثماني). خط المصحف: Amiri Quran (SIL OFL).\n\nالأذان ١ و٢: CC0 (Aishatu98, Adam-synagda). الأذان ٣ و٤: CC BY-SA 4.0 (Andrewler, Aaqib Azeez/Atcovi) عبر Wikimedia Commons.\n\nأصوات الأذكار: CC0 (ibrahim_baig, Freesound).',
+          icon: 'info',
+        })} style={s.licRow}>
+          <Text style={s.licTxt}>التراخيص</Text>
+        </TouchableOpacity>
         </>)}
       </ScrollView>
     </Screen>
@@ -277,6 +283,10 @@ const s = lazyStyles(() => StyleSheet.create({
   wrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
   lbl: { color: colors.muted, textAlign: 'right', marginTop: 12, marginBottom: 8, fontSize: 14 },
   hint: { color: colors.muted, textAlign: 'right', fontSize: 12, marginTop: 8, lineHeight: 19 },
+  devBtn: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.gold, paddingVertical: 14, borderRadius: 18, marginTop: 4 },
+  devTxt: { color: colors.bgTop, fontSize: 16, fontWeight: '700' },
+  licRow: { alignItems: 'center', paddingVertical: 14, marginTop: 6 },
+  licTxt: { color: colors.muted, fontSize: 12.5 },
   ver: { color: colors.text, textAlign: 'center', fontSize: 15, fontWeight: '600' },
   theme: { alignItems: 'center', padding: 6, borderRadius: 14, borderWidth: 2, width: 74 },
   themeDot: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
