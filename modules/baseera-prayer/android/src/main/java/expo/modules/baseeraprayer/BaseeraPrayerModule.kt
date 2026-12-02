@@ -129,7 +129,11 @@ class BaseeraPrayerModule : Module() {
     Function("openAutostartSettings") {
       val tries = listOf(
         "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+        "com.huawei.systemmanager" to "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity",
+        "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupAwakedAppListActivity",
         "com.huawei.systemmanager" to "com.huawei.systemmanager.optimize.process.ProtectActivity",
+        "com.huawei.systemmanager" to "com.huawei.systemmanager.power.ui.HwPowerManagerActivity",
+        "com.hihonor.systemmanager" to "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
         "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity",
         "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity",
         "com.samsung.android.lool" to "com.samsung.android.sm.ui.battery.BatteryActivity"
@@ -151,6 +155,7 @@ class BaseeraPrayerModule : Module() {
           ctx.startActivity(i)
         } catch (e: Throwable) {}
       }
+      done
     }
 
     Function("openExactAlarmSettings") {
