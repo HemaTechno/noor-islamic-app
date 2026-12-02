@@ -68,5 +68,11 @@
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_streak_info" />
     </receiver>
+    <receiver android:name="expo.modules.baseeraprayer.AllWidgetProvider" android:exported="false" android:label="بصيرة الشاملة">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_all_info" />
+    </receiver>
   </application>
 </manifest>
