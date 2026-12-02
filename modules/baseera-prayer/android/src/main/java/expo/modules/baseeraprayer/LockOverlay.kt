@@ -116,7 +116,7 @@ object LockOverlay {
     done.isClickable = true
     done.setOnClickListener {
       hide()
-      Core.launchApp(ctx)
+      Core.markDone(ctx, prayer)
     }
     val doneLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(58))
     card.addView(done, doneLp)
