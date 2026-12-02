@@ -24,7 +24,8 @@ class PrayerReceiver : BroadcastReceiver() {
               val dayKey = "lock-" + (hit.t / 86400000L) + "-" + prayer
               if (!prefs.getBoolean(dayKey, false)) {
                 prefs.edit().putBoolean(dayKey, true).apply()
-                LockOverlay.show(context, prayer)
+                if (hit.iqama > 0) Core.scheduleLockAt(context, prayer, hit.t + hit.iqama * 60000L)
+                else LockOverlay.show(context, prayer)
               }
             }
           }
