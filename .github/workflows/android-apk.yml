@@ -31,6 +31,10 @@ jobs:
           node scripts/assemble-sounds.mjs
           node scripts/fetch-dhikr.mjs
           node scripts/fetch-fonts.mjs
+      - name: Show bundled sounds (diagnostic)
+        run: |
+          ls -la assets/sounds || true
+          node -e "const a=require('./app.json');console.log(JSON.stringify(a.expo.plugins.find(p=>Array.isArray(p)&&p[0]==='expo-notifications')[1].sounds))"
       - run: npx tsc --noEmit
       - name: Set version code
         run: node -e "const f=require('fs');const a=JSON.parse(f.readFileSync('app.json'));const vc=100+${{ github.run_number }};a.expo.android.versionCode=vc;a.expo.version='1.1.'+vc;f.writeFileSync('app.json',JSON.stringify(a,null,2))"
