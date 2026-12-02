@@ -28,6 +28,7 @@ type Native = {
   saveBackup(json: string): boolean;
   readBackup(): string;
   restartApp(): void;
+  takePendingDone(): string;
 };
 const mod: Native | null = Platform.OS === 'android' ? requireOptionalNativeModule<Native>('BaseeraPrayer') : null;
 
@@ -65,3 +66,4 @@ export const downloadResetCancel = () => { try { mod?.downloadResetCancel(); } c
 export const saveBackupFile = (json: string): boolean => { try { return !!mod?.saveBackup(json); } catch { return false; } };
 export const readBackupFile = (): string => { try { return mod?.readBackup() || ''; } catch { return ''; } };
 export const restartApp = () => { try { mod?.restartApp(); } catch {} };
+export const takePendingDone = (): string[] => { try { const r = mod ? mod.takePendingDone() : '[]'; const a = JSON.parse(r || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
