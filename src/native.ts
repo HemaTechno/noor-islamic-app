@@ -8,7 +8,7 @@ type Native = {
   openExactAlarmSettings(): void;
   isIgnoringBattery(): boolean;
   openBatterySettings(): void;
-  openAutostartSettings(): void;
+  openAutostartSettings(): boolean;
   hasOverlayPermission(): boolean;
   openOverlaySettings(): void;
   hasDndAccess(): boolean;
@@ -52,7 +52,7 @@ export const testDhikr = (clip: string, title: string, body: string): boolean =>
 
 export const isIgnoringBattery = (): boolean => { try { return mod ? mod.isIgnoringBattery() : true; } catch { return true; } };
 export const openBatterySettings = () => { try { mod?.openBatterySettings(); } catch {} };
-export const openAutostartSettings = () => { try { mod?.openAutostartSettings(); } catch {} };
+export const openAutostartSettings = (): boolean => { try { return !!mod?.openAutostartSettings(); } catch { return false; } };
 
 export const downloadNotify = (text: string, done: number, total: number) => { try { mod?.downloadNotify(text, done, total); } catch {} };
 export const downloadClear = () => { try { mod?.downloadClear(); } catch {} };
