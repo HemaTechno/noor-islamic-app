@@ -17,6 +17,7 @@ import { WelcomeAndUpdate, useRemote } from './src/components/RemoteUI';
 import { DialogHost } from './src/components/Dialog';
 import { OnboardingGate } from './src/components/Onboarding';
 import { PermissionsGate } from './src/components/PermissionsGate';
+import { BackgroundGuide } from './src/components/BackgroundGuide';
 import { initBackup } from './src/backup';
 import { initDoneSync } from './src/doneSync';
 import * as Font from 'expo-font';
@@ -113,6 +114,7 @@ export default function App() {
       <BackupInit />
       <OnboardingGate />
       <PermissionsGate />
+      <BackgroundGuide />
     </NavigationContainer>
   );
 }
