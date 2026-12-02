@@ -70,6 +70,60 @@ object Core {
     return null
   }
 
+  class DhikrRule(val clip: String, val text: String, val everyMin: Int, val loud: Boolean)
+
+  fun dhikrRules(o: JSONObject): List<DhikrRule> {
+    val a = o.optJSONArray("dhikr") ?: return emptyList()
+    val out = ArrayList<DhikrRule>()
+    for (i in 0 until a.length()) {
+      val e = a.getJSONObject(i)
+      out.add(DhikrRule(e.optString("clip"), e.optString("text"), maxOf(5, e.optInt("everyMin", 60)), e.optBoolean("loud", true)))
+    }
+    return out
+  }
+
+  /** Slots are every N minutes between 07:00 and 22:00 local time; computed here so they keep going while the app stays closed. */
+  fun dhikrSlots(r: DhikrRule, around: Long, daysBack: Int, daysFwd: Int): List<Long> {
+    val out = ArrayList<Long>()
+    for (d in -daysBack..daysFwd) {
+      val cal = java.util.Calendar.getInstance()
+      cal.timeInMillis = around
+      cal.add(java.util.Calendar.DAY_OF_YEAR, d)
+      cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0); cal.set(java.util.Calendar.SECOND, 0); cal.set(java.util.Calendar.MILLISECOND, 0)
+      val base = cal.timeInMillis
+      var m = 7 * 60
+      while (m <= 22 * 60) {
+        val c2 = java.util.Calendar.getInstance(); c2.timeInMillis = base
+        c2.add(java.util.Calendar.MINUTE, m)
+        out.add(c2.timeInMillis)
+        m += r.everyMin
+      }
+    }
+    return out
+  }
+
+  fun nextDhikr(o: JSONObject, after: Long): Long? {
+    var best: Long? = null
+    for (r in dhikrRules(o)) {
+      val t = dhikrSlots(r, after, 0, 1).filter { it > after }.minOrNull() ?: continue
+      if (best == null || t < best!!) best = t
+    }
+    return best
+  }
+
+  /** Posts every dhikr slot that is due right now (within the last 3 minutes) once. */
+  fun fireDueDhikr(ctx: Context, o: JSONObject) {
+    val now = System.currentTimeMillis()
+    val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    for (r in dhikrRules(o)) {
+      val slot = dhikrSlots(r, now, 0, 0).filter { it <= now + 1000 && it > now - 180000 }.maxOrNull() ?: continue
+      val key = "dh-" + r.clip + "-" + slot
+      if (prefs.getBoolean(key, false)) continue
+      prefs.edit().putBoolean(key, true).apply()
+      try { postEvent(ctx, Event(slot, r.text, "", if (r.loud) r.clip else "none")) } catch (e: Throwable) {}
+    }
+  }
+
   fun parseColor(s: String?, def: Int): Int = try { android.graphics.Color.parseColor(s) } catch (e: Exception) { def }
 
   fun save(ctx: Context, json: String) {
@@ -108,7 +162,7 @@ object Core {
     return PendingIntent.getBroadcast(ctx, 1, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   }
 
-  fun scheduleNext(ctx: Context, list: List<Entry>, evs: List<Event>) {
+  fun scheduleNext(ctx: Context, list: List<Entry>, evs: List<Event>, data: JSONObject? = null) {
     val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val pi = alarmIntent(ctx)
     am.cancel(pi)
@@ -116,6 +170,7 @@ object Core {
     val cand = ArrayList<Long>()
     list.firstOrNull { it.t > lim }?.let { cand.add(it.t) }
     evs.firstOrNull { it.t > lim }?.let { cand.add(it.t) }
+    if (data != null && data.optBoolean("enabled", true)) nextDhikr(data, lim)?.let { cand.add(it) }
     val at = cand.minOrNull() ?: return
     try {
       if (canExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
@@ -483,6 +538,6 @@ object Core {
     val next = list.firstOrNull { it.t > System.currentTimeMillis() }
     updateStatus(ctx, if (data.optBoolean("statusNotif", true)) next else null, data, list)
     updateWidgets(ctx, data, list)
-    scheduleNext(ctx, list, events(data))
+    scheduleNext(ctx, list, events(data), data)
   }
 }
