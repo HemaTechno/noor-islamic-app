@@ -3,5 +3,6 @@
     <string name="baseera_widget_quran_desc">مشغّل القرآن: السورة والقارئ والتالي والسابق</string>
     <string name="baseera_widget_ayah_desc">آية مختارة تتغير كل يوم</string>
     <string name="baseera_widget_dhikr_desc">ذكر قصير يتغير بضغطة</string>
+    <string name="baseera_widget_all_desc">المواقيت والعد التنازلي والسلسلة وقارئ القرآن في ويدجت واحدة</string>
     <string name="baseera_widget_streak_desc">سلسلة أيام الصلاة</string>
 </resources>
