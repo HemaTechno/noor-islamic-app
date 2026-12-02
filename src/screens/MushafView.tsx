@@ -1,3 +1,4 @@
+import { useRail } from '../components/ui';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, FlatList, ScrollView, StyleSheet, TouchableOpacity, Modal, PanResponder } from 'react-native';
 import { Icon } from '../components/Icon';
@@ -58,6 +59,7 @@ function Page({ page, size }: { page: number; size: number }) {
 }
 
 export default function MushafView({ initialPage }: { initialPage?: number; onPickSurahList?: () => void }) {
+  const rail = useRail();
   const [ready, setReady] = useState(false);
   const [page, setPage] = useState(initialPage || 1);
   const [size, setSize] = useState(26);
@@ -94,7 +96,7 @@ export default function MushafView({ initialPage }: { initialPage?: number; onPi
 
   if (!ready) return <View style={{ flex: 1 }} />;
   return (
-    <View style={{ flex: 1, paddingTop: 44, paddingRight: 58, backgroundColor: colors.light ? '#FBF8EE' : '#0A0E1E' }} {...pan.panHandlers}>
+    <View style={{ flex: 1, paddingTop: 44, ...rail.both, backgroundColor: colors.light ? '#FBF8EE' : '#0A0E1E' }} {...pan.panHandlers}>
       <Page page={page} size={size} />
       <View style={s.bottom}>
         <TouchableOpacity onPress={() => setIdx(true)} style={s.btn}><Icon name="menu" size={18} /></TouchableOpacity>
