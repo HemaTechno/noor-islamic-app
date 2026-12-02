@@ -1,12 +1,14 @@
 import React from 'react';
-import { View, StyleSheet, ViewStyle, StyleProp, TouchableOpacity, useWindowDimensions } from 'react-native';
-import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg';
+import { View, StatusBar, StyleSheet, ViewStyle, StyleProp, TouchableOpacity, useWindowDimensions } from 'react-native';
+import Svg, { Defs, RadialGradient, Stop, Rect, LinearGradient as SvgLG } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '../theme';
 
 /** Full-screen dark background with soft color glows (same look as the ScriptNest site). */
 export function Screen({ children }: { children: React.ReactNode }) {
   const { width, height } = useWindowDimensions();
+  const topIns = Math.max(useSafeAreaInsets().top, StatusBar.currentHeight || 0);
   const glow = (id: string, c: string) => (
     <RadialGradient id={id} cx="50%" cy="50%" r="50%">
       <Stop offset="0" stopColor={c} stopOpacity={colors.light ? 0.22 : 0.34} />
@@ -23,6 +25,18 @@ export function Screen({ children }: { children: React.ReactNode }) {
         <Rect x={width * 0.2} y={height * 0.15} width={width * 1.1} height={height * 0.4} fill="url(#g3)" opacity={0.22} />
       </Svg>
       {children}
+      {topIns > 0 && (
+        <Svg pointerEvents="none" width={width} height={topIns + 16} style={{ position: 'absolute', top: 0, left: 0, zIndex: 40 }}>
+          <Defs>
+            <SvgLG id="topfade" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={colors.bgTop} stopOpacity={1} />
+              <Stop offset="0.72" stopColor={colors.bgTop} stopOpacity={0.96} />
+              <Stop offset="1" stopColor={colors.bgTop} stopOpacity={0} />
+            </SvgLG>
+          </Defs>
+          <Rect x={0} y={0} width={width} height={topIns + 16} fill="url(#topfade)" />
+        </Svg>
+      )}
     </View>
   );
 }
