@@ -162,6 +162,8 @@ class BaseeraPrayerModule : Module() {
 
     Function("takePendingDone") { Core.takePendingDone(ctx) }
 
+    Function("cancelLock") { prayer: String -> Core.cancelLock(ctx, prayer) }
+
     Function("testLock") {
       LockOverlay.show(ctx, "الفجر")
     }
