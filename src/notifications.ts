@@ -63,7 +63,7 @@ function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<s
   const events: Ev[] = [];
   const now = Date.now();
   const push = (t: Date, title: string, body: string, sound: string, iqama?: number) => { if (t.getTime() > now) events.push(iqama ? { t: t.getTime(), title, body, sound, iqama } : { t: t.getTime(), title, body, sound }); };
-  for (let d = 0; d < 8; d++) {
+  for (let d = 0; d < 14; d++) {
     const day = new Date();
     day.setDate(day.getDate() + d);
     const t = computeDay(c, day, s);
@@ -91,14 +91,6 @@ function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<s
     if (r.kahf.on && dow === 5) push(at(day, r.kahf.hour, r.kahf.minute), 'يوم الجمعة', 'لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ', 'default');
     if (r.khatma.on) push(at(day, r.khatma.hour, r.khatma.minute), 'وردك من القرآن', 'حان وقت وردك اليومي من القرآن الكريم', 'default');
     if (r.sunnahFast.on && (dow === 0 || dow === 3)) push(at(day, 20, 0), 'صيام سنّة', dow === 0 ? 'غداً الاثنين، يُستحب صيامه' : 'غداً الخميس، يُستحب صيامه', 'default');
-    // recorded dhikr audio: each clip on its own interval, offline, from the bundled files
-    for (const it of (s.dhikrAudio || [])) {
-      const clip = DHIKR_CLIPS.find((c) => c.id === it.id);
-      if (!it.on || !clip || d > 2) continue;
-      for (let m = 7 * 60; m <= 22 * 60; m += Math.max(5, it.everyMin)) {
-        push(at(day, Math.floor(m / 60), m % 60), clip.text, '', it.loud ? clip.clip : 'none');
-      }
-    }
     if (d < 4 && r.salawat.on) {
       let i = 0;
       for (let m = r.salawat.from * 60; m <= r.salawat.to * 60; m += Math.max(5, r.salawat.everyMin)) {
@@ -132,7 +124,7 @@ function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<s
     }
   }
   events.sort((a, b) => a.t - b.t);
-  return { entries, events: events.slice(0, 520) };
+  return { entries, events: events.slice(0, 900) };
 }
 
 /** Computes everything offline and hands it to the native alarm/notification/widget layer. */
@@ -157,7 +149,8 @@ export async function schedulePrayerAlerts(coords: Coords): Promise<boolean> {
       const st = streakStats(raw ? JSON.parse(raw) : {});
       streak = { cur: st.cur, best: st.best, done: st.doneToday };
     } catch {}
-    nativeSchedule(JSON.stringify({ enabled: s.alertsOn, city, statusNotif: s.statusNotif, lock: !!s.lock, widget: s.widget, streak, entries, events }));
+    const dhikr = (s.dhikrAudio || []).filter((it) => it.on && DHIKR_CLIPS.some((c) => c.id === it.id)).map((it) => { const c = DHIKR_CLIPS.find((x) => x.id === it.id)!; return { clip: c.clip, text: c.text, everyMin: it.everyMin, loud: it.loud }; });
+    nativeSchedule(JSON.stringify({ enabled: s.alertsOn, city, statusNotif: s.statusNotif, lock: !!s.lock, widget: s.widget, streak, entries, events, dhikr }));
     return true;
   } catch {
     return false;
