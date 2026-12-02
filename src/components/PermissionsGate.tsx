@@ -7,9 +7,10 @@ import { Icon } from './Icon';
 import { colors, lazyStyles } from '../theme';
 import {
   canScheduleExact, openExactAlarmSettings, isIgnoringBattery, openBatterySettings,
-  openAutostartSettings, hasOverlayPermission, openOverlaySettings,
+  hasOverlayPermission, openOverlaySettings,
 } from '../native';
 
+import { showAutostartGuide } from '../autostartGuide';
 const KEY = 'perms-v1';
 const DND_KEY = 'onboard-dnd-v1';
 
@@ -30,7 +31,7 @@ export function PermissionsGate() {
       { id: 'loc', title: 'الموقع', sub: 'لحساب مواقيت الصلاة والقبلة بدقة', ok: loc, act: async () => { try { await Location.requestForegroundPermissionsAsync(); } catch {} refresh(); } },
       { id: 'alarm', title: 'المنبّهات الدقيقة', sub: 'عشان الأذان يوصل في ثانيته', ok: canScheduleExact(), act: () => openExactAlarmSettings() },
       { id: 'battery', title: 'تشغيل في الخلفية', sub: 'استثناء من توفير البطارية', ok: isIgnoringBattery(), act: () => openBatterySettings() },
-      { id: 'auto', title: 'التشغيل التلقائي', sub: 'مهم على هواوي وشاومي: فعّل «تشغيل تلقائي» لبصيرة', ok: null, act: () => openAutostartSettings() },
+      { id: 'auto', title: 'التشغيل التلقائي', sub: 'مهم على هواوي وشاومي: فعّل «تشغيل تلقائي» لبصيرة', ok: null, act: () => showAutostartGuide() },
       { id: 'overlay', title: 'العرض فوق التطبيقات', sub: 'لشاشة سؤال «هل صلّيتها؟» عند دخول الوقت', ok: hasOverlayPermission(), act: () => openOverlaySettings() },
     ]);
   }, []);
