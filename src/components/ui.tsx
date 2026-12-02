@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Switch, StyleProp, ViewStyle } from 'react-native';
 import { colors } from '../theme';
 import { Glass } from './Glass';
@@ -90,6 +90,32 @@ export function Segmented({ items, value, onChange }: { items: { id: string; lab
   );
 }
 
+/** Per-section side rail (like the collapsible sidebar on the ScriptNest site): icons only, opens to show labels. */
+export const RAIL_W = 62;
+export function Sidebar({ items, value, onChange, top = 56 }: { items: { id: string; label: string; icon: IconName }[]; value: string; onChange: (id: string) => void; top?: number }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', right: 8, top, zIndex: 30, alignItems: 'flex-end' }}>
+      <View style={[s.rail, { backgroundColor: colors.tabBg, borderColor: colors.glassBorder }]}>
+        <TouchableOpacity activeOpacity={0.7} onPress={() => setOpen((o) => !o)} style={[s.railItem, { justifyContent: 'flex-end' }]}>
+          {open && <Text style={[s.railTxt, { color: colors.muted }]}>القائمة</Text>}
+          <View style={s.railIcon}><Icon name={open ? 'close' : 'menu'} size={20} color={colors.muted} /></View>
+        </TouchableOpacity>
+        {items.map((i) => {
+          const on = value === i.id;
+          return (
+            <TouchableOpacity key={i.id} activeOpacity={0.75} onPress={() => { onChange(i.id); setOpen(false); }}
+              style={[s.railItem, { justifyContent: 'flex-end' }, on && { backgroundColor: colors.primary + '40', borderColor: colors.primary + '88', borderWidth: 1 }]}>
+              {open && <Text numberOfLines={1} style={[s.railTxt, { color: on ? colors.gold : colors.text }]}>{i.label}</Text>}
+              <View style={s.railIcon}><Icon name={i.icon} size={22} color={on ? colors.gold : colors.text} /></View>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 export const pad2 = (n: number) => String(n).padStart(2, '0');
 export const fmtHM = (h: number, m: number) => {
   const ap = h >= 12 ? 'م' : 'ص';
@@ -98,6 +124,10 @@ export const fmtHM = (h: number, m: number) => {
 };
 
 const s = StyleSheet.create({
+  rail: { borderRadius: 26, borderWidth: 1, padding: 5, gap: 4, elevation: 10 },
+  railItem: { flexDirection: 'row', alignItems: 'center', borderRadius: 20, minHeight: 46, paddingLeft: 10, borderWidth: 0 },
+  railIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  railTxt: { fontSize: 14.5, marginRight: 2, minWidth: 80, textAlign: 'right' },
   titleRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, marginBottom: 14 },
   titleIcon: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   secRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 14, marginBottom: 8, marginRight: 4 },
