@@ -229,6 +229,16 @@ class QuranMediaService : Service() {
     QuranMedia.playing = true
     pushState()
     publish()
+    try { tickH.removeCallbacks(tick); tickH.postDelayed(tick, 15000) } catch (e: Throwable) {}
+  }
+
+  private val tickH = android.os.Handler(android.os.Looper.getMainLooper())
+  private val tick = object : Runnable {
+    override fun run() {
+      if (!QuranMedia.playing) return
+      try { ExtraWidgets.quran(this@QuranMediaService) } catch (e: Throwable) {}
+      tickH.postDelayed(this, 15000)
+    }
   }
 
   private fun resume() {
