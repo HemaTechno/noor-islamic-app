@@ -89,7 +89,7 @@ function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<s
   const entries: any[] = [];
   const events: Ev[] = [];
   const now = Date.now();
-  const push = (t: Date, title: string, body: string, sound: string, iqama?: number) => { if (t.getTime() > now) events.push(iqama ? { t: t.getTime(), title, body, sound, iqama } : { t: t.getTime(), title, body, sound }); };
+  const push = (t: Date, title: string, body: string, sound: string, iqama?: number) => { if (t.getTime() > now || (iqama && t.getTime() + iqama * 60000 > now)) events.push(iqama ? { t: t.getTime(), title, body, sound, iqama } : { t: t.getTime(), title, body, sound }); };
   for (let d = 0; d < 14; d++) {
     const day = new Date();
     day.setDate(day.getDate() + d);
