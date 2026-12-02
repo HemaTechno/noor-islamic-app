@@ -21,7 +21,8 @@ class BaseeraPrayerModule : Module() {
   private fun playRaw(name: String): Boolean {
     stopPreview()
     return try {
-      val id = ctx.resources.getIdentifier(name, "raw", ctx.packageName)
+      val rn = Core.rawName(ctx, name) ?: return false
+      val id = ctx.resources.getIdentifier(rn, "raw", ctx.packageName)
       if (id == 0) return false
       val mp = android.media.MediaPlayer.create(ctx, id) ?: return false
       mp.setOnCompletionListener { stopPreview() }
@@ -102,6 +103,62 @@ class BaseeraPrayerModule : Module() {
     Function("downloadClear") { try { Core.downloadClear(ctx) } catch (e: Throwable) {}; Core.dlCancel = false; true }
     Function("downloadCancelled") { Core.dlCancel }
     Function("downloadResetCancel") { Core.dlCancel = false; true }
+
+    Function("saveBackup") { json: String ->
+      try {
+        val cr = ctx.contentResolver
+        if (Build.VERSION.SDK_INT >= 29) {
+          val col = android.provider.MediaStore.Files.getContentUri("external")
+          var uri: Uri? = null
+          cr.query(col, arrayOf(android.provider.MediaStore.MediaColumns._ID), "${android.provider.MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?", arrayOf("baseera-backup.json", "Documents/Baseera%"), null)?.use {
+            if (it.moveToFirst()) uri = android.content.ContentUris.withAppendedId(col, it.getLong(0))
+          }
+          if (uri == null) {
+            val v = android.content.ContentValues()
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "baseera-backup.json")
+            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/json")
+            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Documents/Baseera")
+            uri = cr.insert(col, v)
+          }
+          val u = uri ?: return@Function false
+          cr.openOutputStream(u, "wt")!!.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+          true
+        } else {
+          val dir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "Baseera")
+          dir.mkdirs()
+          java.io.File(dir, "baseera-backup.json").writeText(json)
+          true
+        }
+      } catch (e: Throwable) { false }
+    }
+
+    Function("readBackup") {
+      try {
+        val cr = ctx.contentResolver
+        if (Build.VERSION.SDK_INT >= 29) {
+          val col = android.provider.MediaStore.Files.getContentUri("external")
+          var uri: Uri? = null
+          cr.query(col, arrayOf(android.provider.MediaStore.MediaColumns._ID), "${android.provider.MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?", arrayOf("baseera-backup.json", "Documents/Baseera%"), null)?.use {
+            if (it.moveToFirst()) uri = android.content.ContentUris.withAppendedId(col, it.getLong(0))
+          }
+          val u = uri ?: return@Function ""
+          cr.openInputStream(u)!!.use { String(it.readBytes(), Charsets.UTF_8) }
+        } else {
+          val f = java.io.File(java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "Baseera"), "baseera-backup.json")
+          if (f.exists()) f.readText() else ""
+        }
+      } catch (e: Throwable) { "" }
+    }
+
+    Function("restartApp") {
+      try {
+        val i = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val pi = android.app.PendingIntent.getActivity(ctx, 99, i, android.app.PendingIntent.FLAG_CANCEL_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        (ctx.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager).set(android.app.AlarmManager.RTC, System.currentTimeMillis() + 400, pi)
+      } catch (e: Throwable) {}
+      android.os.Process.killProcess(android.os.Process.myPid())
+    }
 
     Function("testLock") {
       LockOverlay.show(ctx, "الفجر")
