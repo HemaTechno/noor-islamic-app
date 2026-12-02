@@ -94,7 +94,7 @@ export default function MushafView({ initialPage }: { initialPage?: number; onPi
 
   if (!ready) return <View style={{ flex: 1 }} />;
   return (
-    <View style={{ flex: 1, paddingTop: 92, backgroundColor: colors.light ? '#FBF8EE' : '#0A0E1E' }} {...pan.panHandlers}>
+    <View style={{ flex: 1, paddingTop: 44, paddingRight: 58, backgroundColor: colors.light ? '#FBF8EE' : '#0A0E1E' }} {...pan.panHandlers}>
       <Page page={page} size={size} />
       <View style={s.bottom}>
         <TouchableOpacity onPress={() => setIdx(true)} style={s.btn}><Icon name="menu" size={18} /></TouchableOpacity>
