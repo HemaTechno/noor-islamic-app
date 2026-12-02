@@ -108,6 +108,22 @@ class BaseeraPrayerModule : Module() {
     fun storageOk(): Boolean = if (Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager()
       else ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
+    Function("openNotificationSettings") {
+      try {
+        val i = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(i)
+      } catch (e: Throwable) {}
+    }
+
+    Function("openAppDetails") {
+      try {
+        val i = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(i)
+      } catch (e: Throwable) {}
+    }
+
     Function("hasStorageAccess") { try { storageOk() } catch (e: Throwable) { false } }
 
     Function("openStorageSettings") {
