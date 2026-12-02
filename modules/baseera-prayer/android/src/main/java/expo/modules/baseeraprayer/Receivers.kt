@@ -36,6 +36,13 @@ class PrayerReceiver : BroadcastReceiver() {
         val prayer = intent.getStringExtra("prayer") ?: ""
         if (prayer.isNotEmpty() && data != null && data.optBoolean("lock", false)) LockOverlay.show(context, prayer)
       }
+      Core.ACTION_PRAYED -> {
+        val prayer = intent.getStringExtra("prayer") ?: ""
+        if (prayer.isNotEmpty()) {
+          Core.markDone(context, prayer)
+          try { (context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(Core.IQAMA_ID) } catch (e: Throwable) {}
+        }
+      }
       Core.ACTION_TOGGLE -> {
         if (data != null) {
           data.put("enabled", !data.optBoolean("enabled", true))
