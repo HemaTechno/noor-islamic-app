@@ -23,6 +23,7 @@ export const RECITERS: Reciter[] = [
   { id: 'mq.rifai', name: 'هاني الرفاعي', short: 'الرفاعي', base: MQ + 'hani-rifai/r1/' },
   { id: 'mq.abkar', name: 'إدريس أبكر', short: 'إدريس أبكر', base: MQ + 'idrees-abkar/r1/' },
   { id: 'mq.shatri', name: 'أبو بكر الشاطري', short: 'الشاطري', base: MQ + 'abubakr-shatri/r1/' },
+  { id: 'mq.luhaidan', name: 'محمد اللحيدان', short: 'اللحيدان', base: MQ + 'muhammad-luhaidan/r1/' },
   { id: 'mq.ayyub', name: 'محمد أيوب', short: 'محمد أيوب', base: MQ + 'muhammad-ayyub/r1/' },
   { id: 'mq.jibreel', name: 'محمد جبريل', short: 'محمد جبريل', base: MQ + 'muhammad-jibreel/r1/' },
 ];
