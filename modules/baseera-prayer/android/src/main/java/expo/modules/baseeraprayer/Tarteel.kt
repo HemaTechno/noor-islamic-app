@@ -15,6 +15,8 @@ import com.k2fsa.sherpa.onnx.OfflineZipformerCtcModelConfig
 object Tarteel {
   private const val RATE = 16000
   private const val MAX_SECONDS = 300
+  // a phrase needs at least this many voiced 100 ms frames, so a click, breath, cough or the app's own beep is never decoded (the model invents words for noise)
+  private const val MIN_VOICE = 3
   private var rec: OfflineRecognizer? = null
   private var ar: AudioRecord? = null
   private var buf = FloatArray(RATE * 30)
@@ -104,11 +106,13 @@ object Tarteel {
             val voice = rms > maxOf(0.008f, floor * 4f)
             if (voice) { segVoice++; silentRun = 0 } else silentRun++
             if (segVoice > 0 && silentRun >= 4) {
-              pending.add(intArrayOf(segStart, len)); segStart = len; segVoice = 0; silentRun = 0
+              if (segVoice >= MIN_VOICE) pending.add(intArrayOf(segStart, len))
+              segStart = len; segVoice = 0; silentRun = 0
             } else if (segVoice == 0) {
               segStart = maxOf(segStart, len - RATE / 4)
             } else if (len - segStart > RATE * 10) {
-              pending.add(intArrayOf(segStart, len)); segStart = len; segVoice = 0; silentRun = 0
+              if (segVoice >= MIN_VOICE) pending.add(intArrayOf(segStart, len))
+              segStart = len; segVoice = 0; silentRun = 0
             }
           }
         }
@@ -126,7 +130,7 @@ object Tarteel {
               continue
             }
             val (s0, n, v) = synchronized(lock) { Triple(segStart, len, segVoice) }
-            if (v > 0 && n - s0 - lastLen >= RATE * 6 / 10) {
+            if (v >= MIN_VOICE && n - s0 - lastLen >= RATE / 2) {
               lastLen = n - s0
               val lt = decode(slice(s0, n))
               // a decode that finishes after the stop must not add its text again (it would duplicate the tail)
@@ -142,7 +146,7 @@ object Tarteel {
   private fun fullText(): String = synchronized(lock) { (if (finalized) committed else committed + liveText).filter { it.isNotEmpty() }.joinToString(" ") }
 
   /** Live text so far, and the mic level 0..1. */
-  fun poll(): String = "{\"text\":" + org.json.JSONObject.quote(fullText()) + ",\"level\":" + String.format(java.util.Locale.US, "%.3f", minOf(1f, level * 8f)) + ",\"rec\":" + recording + ",\"err\":" + org.json.JSONObject.quote(err) + "}"
+  fun poll(): String = "{\"text\":" + org.json.JSONObject.quote(fullText()) + ",\"fixed\":" + org.json.JSONObject.quote(synchronized(lock) { committed.filter { it.isNotEmpty() }.joinToString(" ") }) + ",\"level\":" + String.format(java.util.Locale.US, "%.3f", minOf(1f, level * 8f)) + ",\"rec\":" + recording + ",\"err\":" + org.json.JSONObject.quote(err) + "}"
 
   /** Stops the mic and returns the final text (runs on the caller's background thread). */
   fun stop(): String {
@@ -158,8 +162,7 @@ object Tarteel {
       for (j in jobs) { val t = decode(slice(j[0], j[1])); if (t.isNotEmpty()) synchronized(lock) { committed.add(t) } }
       val (s0, n, v) = synchronized(lock) { Triple(segStart, len, segVoice) }
       liveText = ""
-      if (v > 0) { val t = decode(slice(s0, n)); if (t.isNotEmpty()) synchronized(lock) { committed.add(t) } }
-      else if (synchronized(lock) { committed.isEmpty() } && n > RATE / 2) { val t = decode(slice(0, n)); if (t.isNotEmpty()) synchronized(lock) { committed.add(t) } }
+      if (v >= MIN_VOICE) { val t = decode(slice(s0, n)); if (t.isNotEmpty()) synchronized(lock) { committed.add(t) } }
     } catch (e: Throwable) { err = e.message ?: "decode" }
     return fullText()
   }
