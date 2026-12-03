@@ -54,14 +54,14 @@ object Core {
   val KEYS = listOf("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")
 
   class Entry(val k: String, val n: String, val t: Long, val alert: Boolean, val day: String, val hijri: String)
-  class Event(val t: Long, val title: String, val body: String, val sound: String, val iqama: Int = 0)
+  class Event(val t: Long, val title: String, val body: String, val sound: String, val iqama: Int = 0, val iqamaSnd: Boolean = false)
 
   fun events(o: JSONObject): List<Event> {
     val a = o.optJSONArray("events") ?: JSONArray()
     val out = ArrayList<Event>()
     for (i in 0 until a.length()) {
       val e = a.getJSONObject(i)
-      out.add(Event(e.getLong("t"), e.optString("title"), e.optString("body"), e.optString("sound", "default"), e.optInt("iqama", 0)))
+      out.add(Event(e.getLong("t"), e.optString("title"), e.optString("body"), e.optString("sound", "default"), e.optInt("iqama", 0), e.optBoolean("iqamaSnd", false)))
     }
     return out.sortedBy { it.t }
   }
@@ -274,7 +274,21 @@ object Core {
     return id
   }
 
+  const val ACTION_IQAMA_SND = "expo.modules.baseeraprayer.IQAMA_SND"
+
+  /** The iqama recording, played by the adhan service at the iqama time (an exact alarm, independent of the lock feature). */
+  fun armIqamaSound(ctx: Context, prayer: String, at: Long) {
+    try {
+      if (at <= System.currentTimeMillis()) return
+      val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+      val i = Intent(ctx, PrayerReceiver::class.java).setAction(ACTION_IQAMA_SND).putExtra("prayer", prayer)
+      val pi = PendingIntent.getBroadcast(ctx, 7713, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) else am.setExact(AlarmManager.RTC_WAKEUP, at, pi)
+    } catch (e: Throwable) {}
+  }
+
   fun postEvent(ctx: Context, e: Event) {
+    if (e.iqama > 0 && e.iqamaSnd && e.title.startsWith("حان الآن موعد صلاة")) armIqamaSound(ctx, e.title.replace("حان الآن موعد صلاة", "").trim(), e.t + e.iqama * 60000L)
     if (e.title.startsWith("حان الآن موعد صلاة") && (e.sound.startsWith("adhan_") || e.sound.startsWith("uri:"))) {
       try { AdhanService.start(ctx, e.title, e.body, e.sound, if (e.iqama > 0) e.t + e.iqama * 60000L else 0L); return } catch (t: Throwable) {}
     }
