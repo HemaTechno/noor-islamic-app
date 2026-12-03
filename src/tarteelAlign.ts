@@ -52,8 +52,11 @@ export function hearWords(text: string, ref: RefWord[], skipBasmala: boolean): s
   return h;
 }
 
+// comparison key: medial alifs and the ya/alif-maqsura differences vanish, so "الصراط" = "الصرط" whatever the model wrote
+const key = (w: string) => w.charAt(0) + w.slice(1).replace(/ا/g, '');
 const subCost = (r: string, h: string) => {
   if (r === h) return 0;
+  if (r.length >= 3 && h.length >= 3 && key(r) === key(h)) return 0;
   const d = lev(r, h);
   if (d === 1 && Math.max(r.length, h.length) >= 4) return 0.35;
   return 1.2;
@@ -65,7 +68,10 @@ export function align(ref: RefWord[], heard: string[], live = false): AlignResul
   const sc = (r: string, h: string, j: number) => (live && j === heard.length - 1 && h.length >= 2 && r.startsWith(h) ? 0 : subCost(r, h));
   const n = ref.length, m = heard.length;
   const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  const bt: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0)); // 0 diag, 1 del (ref missing), 2 ins (extra heard)
+  const bt: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0)); // 0 diag, 1 del (ref missing), 2 ins (extra heard), 3 two heard pieces = one ref word, 4 one heard word = two ref words
+  const MERGE = 0.05;
+  const c3 = (i: number, j: number) => { const c = subCost(ref[i - 1].norm, heard[j - 2] + heard[j - 1]); return c < 1 ? c + MERGE : Infinity; };
+  const c4 = (i: number, j: number) => { const c = subCost(ref[i - 2].norm + ref[i - 1].norm, heard[j - 1]); return c < 1 ? c + MERGE : Infinity; };
   // the reader may start anywhere in the range (e.g. skip the basmala): leading unread words cost almost nothing
   for (let i = 1; i <= n; i++) { dp[i][0] = i * 0.05; bt[i][0] = 1; }
   for (let j = 1; j <= m; j++) { dp[0][j] = j; bt[0][j] = 2; }
@@ -74,9 +80,12 @@ export function align(ref: RefWord[], heard: string[], live = false): AlignResul
       const d = dp[i - 1][j - 1] + sc(ref[i - 1].norm, heard[j - 1], j - 1);
       const del = dp[i - 1][j] + 1;
       const ins = dp[i][j - 1] + 1;
-      if (d <= del && d <= ins) { dp[i][j] = d; bt[i][j] = 0; }
-      else if (del <= ins) { dp[i][j] = del; bt[i][j] = 1; }
-      else { dp[i][j] = ins; bt[i][j] = 2; }
+      let bestV = d, bestT = 0;
+      if (del < bestV) { bestV = del; bestT = 1; }
+      if (ins < bestV) { bestV = ins; bestT = 2; }
+      if (j >= 2) { const v = dp[i - 1][j - 2] + c3(i, j); if (v < bestV - 1e-9) { bestV = v; bestT = 3; } }
+      if (i >= 2) { const v = dp[i - 2][j - 1] + c4(i, j); if (v < bestV - 1e-9) { bestV = v; bestT = 4; } }
+      dp[i][j] = bestV; bt[i][j] = bestT;
     }
   }
   // the reader may stop early: the best end point is any reference prefix
@@ -88,7 +97,17 @@ export function align(ref: RefWord[], heard: string[], live = false): AlignResul
   let i = bi, j = m;
   while (i > 0 || j > 0) {
     const t = bt[i][j];
-    if (i > 0 && j > 0 && t === 0) {
+    if (i > 0 && j > 1 && t === 3) {
+      const c = c3(i, j) - MERGE;
+      words[i - 1] = { ref: ref[i - 1], status: c === 0 ? 'ok' : 'close', heard: heard[j - 2] + heard[j - 1] };
+      i--; j -= 2;
+    } else if (i > 1 && j > 0 && t === 4) {
+      const c = c4(i, j) - MERGE;
+      const st: WordStatus = c === 0 ? 'ok' : 'close';
+      words[i - 1] = { ref: ref[i - 1], status: st, heard: heard[j - 1] };
+      words[i - 2] = { ref: ref[i - 2], status: st, heard: heard[j - 1] };
+      i -= 2; j--;
+    } else if (i > 0 && j > 0 && t === 0) {
       const c = sc(ref[i - 1].norm, heard[j - 1], j - 1);
       words[i - 1] = { ref: ref[i - 1], status: c === 0 ? 'ok' : c < 1 ? 'close' : 'wrong', heard: heard[j - 1] };
       i--; j--;
@@ -103,7 +122,9 @@ export function align(ref: RefWord[], heard: string[], live = false): AlignResul
     let b = a;
     while (b < extras.length && extras[b].before === extras[a].before) b++;
     const run = extras.slice(a, b);
-    if (run.filter((e) => refSet.has(e.heard)).length >= Math.ceil(run.length * 0.7)) run.forEach((e) => { e.repeat = true; });
+    // pieces of a text word (a split fragment) count as part of the repeat too
+    const inText = (h: string) => refSet.has(h) || ref.some((r) => (h.length >= 4 && lev(r.norm, h) <= 1) || (h.length >= 2 && r.norm.includes(h)));
+    if (run.filter((e) => inText(e.heard)).length >= Math.ceil(run.length * 0.7)) run.forEach((e) => { e.repeat = true; });
     a = b;
   }
   const counts: Record<WordStatus, number> = { ok: 0, close: 0, wrong: 0, missing: 0, pending: 0 };
