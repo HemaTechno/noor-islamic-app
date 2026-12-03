@@ -5,7 +5,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 type Surah = { n: number; name: string; ayahs: string[] };
 const QURAN: Surah[] = require('./data/quran.json');
 
-export type Sheikh = { id: string; name: string };
+/** ea = an EveryAyah folder (one file per ayah); full = a whole-surah file base (no ayah files exist for this reciter, so the whole surah plays). */
+export type Sheikh = { id: string; name: string; ea?: string; full?: string };
 export const SHEIKHS: Sheikh[] = [
   { id: 'ar.alafasy', name: 'مشاري العفاسي' },
   { id: 'ar.husary', name: 'محمود خليل الحصري' },
@@ -15,14 +16,26 @@ export const SHEIKHS: Sheikh[] = [
   { id: 'ar.shaatree', name: 'أبو بكر الشاطري' },
   { id: 'ar.ahmedajamy', name: 'أحمد العجمي' },
   { id: 'ar.muhammadayyoub', name: 'محمد أيوب' },
+  { id: 'ea.dosari', name: 'ياسر الدوسري', ea: 'Yasser_Ad-Dussary_128kbps' },
+  { id: 'mq.luhaidan', name: 'محمد اللحيدان', full: 'https://cdn.mp3quran.net/audio/muhammad-luhaidan/r1/' },
 ];
+const find = (id: string) => SHEIKHS.find((x) => x.id === id);
+/** True when this reciter only has whole-surah files (playback starts at the top of the surah). */
+export const isFull = (id: string) => !!find(id)?.full;
+const p3 = (n: number) => String(n).padStart(3, '0');
+const fullUrl = (id: string, surah: number) => `${find(id)!.full}${p3(surah)}.mp3`;
+const fullFile = (id: string, surah: number) => `${BASE}${id}/s${surah}.mp3`;
 
 const BASE = (FileSystem.documentDirectory || '') + 'tarteel-sheikh/';
 const starts: number[] = [];
 { let c = 0; QURAN.forEach((s) => { starts.push(c); c += s.ayahs.length; }); }
 /** Position of an ayah in the whole Quran, 1..6236, as the CDN numbers its files. */
 export const globalAyah = (surah: number, ayah: number) => starts[surah - 1] + ayah;
-const url = (id: string, g: number) => `https://cdn.islamic.network/quran/audio/128/${id}/${g}.mp3`;
+const url = (id: string, g: number) => {
+  const e = find(id)?.ea;
+  if (e) { let sn = 1; for (let i = 0; i < starts.length; i++) if (starts[i] < g) sn = i + 1; return `https://everyayah.com/data/${e}/${p3(sn)}${p3(g - starts[sn - 1])}.mp3`; }
+  return `https://cdn.islamic.network/quran/audio/128/${id}/${g}.mp3`;
+};
 const file = (id: string, g: number) => `${BASE}${id}/${g}.mp3`;
 
 export const getSheikh = async () => {
@@ -35,6 +48,7 @@ const okFile = async (p: string) => { try { const i = await FileSystem.getInfoAs
 
 /** How many ayahs of this surah are already on the phone for this sheikh. */
 export async function savedCount(id: string, surah: number) {
+  if (isFull(id)) return { have: (await okFile(fullFile(id, surah))) ? 1 : 0, total: 1 };
   const n = QURAN[surah - 1].ayahs.length; let c = 0;
   for (let a = 1; a <= n; a++) if (await okFile(file(id, globalAyah(surah, a)))) c++;
   return { have: c, total: n };
@@ -43,7 +57,7 @@ export async function savedCount(id: string, surah: number) {
 /** Size of the whole surah in bytes (the full-surah file is the same audio), 0 if unknown. */
 export async function surahBytes(id: string, surah: number): Promise<number> {
   try {
-    const r = await fetch(`https://cdn.islamic.network/quran/audio-surah/128/${id}/${surah}.mp3`, { method: 'HEAD' });
+    const r = await fetch(isFull(id) ? fullUrl(id, surah) : find(id)?.ea ? `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${surah}.mp3` : `https://cdn.islamic.network/quran/audio-surah/128/${id}/${surah}.mp3`, { method: 'HEAD' });
     const l = Number(r.headers.get('content-length') || 0);
     if (l > 0) return l;
   } catch {}
@@ -52,6 +66,16 @@ export async function surahBytes(id: string, surah: number): Promise<number> {
 
 export async function downloadSurah(id: string, surah: number, onProgress: (done: number, total: number) => void, stop: () => boolean) {
   await FileSystem.makeDirectoryAsync(BASE + id, { intermediates: true }).catch(() => {});
+  if (isFull(id)) {
+    onProgress(0, 100);
+    const job = FileSystem.createDownloadResumable(fullUrl(id, surah), fullFile(id, surah) + '.part', {}, (p) => { if (p.totalBytesExpectedToWrite > 0) onProgress(Math.round((p.totalBytesWritten / p.totalBytesExpectedToWrite) * 100), 100); if (stop()) job.pauseAsync().catch(() => {}); });
+    try {
+      const r = await job.downloadAsync();
+      if (r && r.status === 200 && !stop()) { await FileSystem.moveAsync({ from: fullFile(id, surah) + '.part', to: fullFile(id, surah) }); return { done: 1, total: 1, failed: 0 }; }
+    } catch {}
+    await FileSystem.deleteAsync(fullFile(id, surah) + '.part', { idempotent: true }).catch(() => {});
+    return { done: 0, total: 1, failed: stop() ? 0 : 1 };
+  }
   const n = QURAN[surah - 1].ayahs.length; let done = 0;
   const todo: number[] = [];
   for (let a = 1; a <= n; a++) if (!(await okFile(file(id, globalAyah(surah, a))))) todo.push(a); else done++;
@@ -73,12 +97,14 @@ export async function downloadSurah(id: string, surah: number, onProgress: (done
 }
 
 export async function deleteSurah(id: string, surah: number) {
+  if (isFull(id)) { await FileSystem.deleteAsync(fullFile(id, surah), { idempotent: true }).catch(() => {}); return; }
   const n = QURAN[surah - 1].ayahs.length;
   for (let a = 1; a <= n; a++) await FileSystem.deleteAsync(file(id, globalAyah(surah, a)), { idempotent: true }).catch(() => {});
 }
 
 /** The local file when saved, otherwise the online address (needs internet). */
 export async function playUri(id: string, surah: number, ayah: number): Promise<{ uri: string; local: boolean }> {
+  if (isFull(id)) return (await okFile(fullFile(id, surah))) ? { uri: fullFile(id, surah), local: true } : { uri: fullUrl(id, surah), local: false };
   const g = globalAyah(surah, ayah);
   if (await okFile(file(id, g))) return { uri: file(id, g), local: true };
   return { uri: url(id, g), local: false };
