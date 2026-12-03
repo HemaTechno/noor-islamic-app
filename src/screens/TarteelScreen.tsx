@@ -182,7 +182,7 @@ export default function TarteelScreen() {
     const st = statusOf(i);
     let style: any = s.w;
     let txt = w.text;
-    if (mode === 'fix') {
+    if (mode === 'fix' || done) {
       if (st === 'ok') style = [s.w, { color: colors.primary }];
       else if (st === 'close') style = [s.w, { color: colors.gold }];
       else if (st === 'wrong' || st === 'missing') style = [s.w, { color: BAD, textDecorationLine: 'underline' }];
@@ -195,7 +195,7 @@ export default function TarteelScreen() {
       else { txt = '•'.repeat(Math.max(2, Math.min(7, Math.round(w.norm.length * 0.9)))); style = [s.w, { color: colors.muted, letterSpacing: 2 }]; }
     }
     wordNodes.push(
-      <Text key={i} style={[style, ff]} onPress={mode === 'hifz' ? () => setShown((x) => ({ ...x, [i]: !x[i] })) : undefined}>{txt}{' '}</Text>,
+      <Text key={i} style={[style, ff]} onPress={mode === 'hifz' && !done ? () => setShown((x) => ({ ...x, [i]: !x[i] })) : undefined}>{txt}{' '}</Text>,
     );
   });
   if (lastAyah) wordNodes.push(<Text key={'e' + lastAyah} style={[s.mark, ff]}> ﴿{toAr(lastAyah)}﴾</Text>);
@@ -224,7 +224,7 @@ export default function TarteelScreen() {
           {mode === 'fix' && !heardAny && <Text style={s.hint}>اضغط الميكروفون واقرأ الآيات. الكلمة الصح بتخضرّ والغلط بيحمرّ.</Text>}
         </Glass>
 
-        {rec && (
+        {(rec || heardAny) && (
           <Glass style={{ marginTop: 12, padding: 12 }}>
             <Text style={s.live}>{heard ? 'سمعنا: ' + heard : 'ابدأ القراءة… بنسمعك'}</Text>
           </Glass>
