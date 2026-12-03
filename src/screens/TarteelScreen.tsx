@@ -171,7 +171,7 @@ export default function TarteelScreen() {
           )}
           {stage === 'fail' && (
             <>
-              <Text style={[s.note, { color: BAD }]}>{failMsg}</Text>
+              <Text style={[s.note, { color: colors.gold }]}>{failMsg}</Text>
               <TouchableOpacity activeOpacity={0.85} onPress={() => { setFailMsg(''); (async () => { if (await modelPresent()) load(); else setStage('need'); })(); }} style={s.cta}>
                 <Text style={s.ctaTxt}>حاول تاني</Text>
               </TouchableOpacity>
@@ -250,17 +250,18 @@ export default function TarteelScreen() {
 
         {res && heardAny && (
           <Glass style={{ marginTop: 12, padding: 14 }}>
+            {done && <Text style={s.cheer}>{pct >= 95 ? 'ما شاء الله، قراءة ممتازة' : pct >= 80 ? 'ما شاء الله، قراءة حلوة' : pct >= 50 ? 'بداية طيبة، شوية كلمات بس تراجعها' : 'خطوة حلوة. جرّب تاني على مهلك'}</Text>}
             {done && <Text style={s.score}>{toAr(pct)}٪ صحيحة <Text style={s.scoreSub}>({toAr(res.counts.ok + res.counts.close)} من {toAr(recited + realExtras.length)} كلمة)</Text></Text>}
             {mode === 'hifz' && bad >= 0 && (
               <Text style={s.line}>وقفت عند كلمة: <Text style={[s.lineW, ff]}>{ref[bad].text}</Text></Text>
             )}
             {mode === 'fix' && res.words.map((w, i) => (w.status === 'wrong' ? (
-              <Text key={'w' + i} style={s.line}>قلت <Text style={[s.lineW, { color: BAD }]}>{w.heard}</Text> والصح <Text style={[s.lineW, ff]}>{w.ref.text}</Text></Text>
+              <Text key={'w' + i} style={s.line}>قلت <Text style={[s.lineW, { color: colors.gold }]}>{w.heard}</Text> والصح <Text style={[s.lineW, ff]}>{w.ref.text}</Text></Text>
             ) : w.status === 'missing' ? (
               <Text key={'w' + i} style={s.line}>فاتتك كلمة <Text style={[s.lineW, ff]}>{w.ref.text}</Text></Text>
             ) : null))}
             {mode === 'fix' && realExtras.map((e, i) => (
-              <Text key={'x' + i} style={s.line}>كلمة زيادة: <Text style={[s.lineW, { color: BAD }]}>{e.heard}</Text></Text>
+              <Text key={'x' + i} style={s.line}>سمعنا كلمة زيادة: <Text style={[s.lineW, { color: colors.gold }]}>{e.heard}</Text></Text>
             ))}
             {repeats.length > 0 && <Text style={s.line}>تكرار (مش غلط): <Text style={s.lineW}>{repeats.map((e) => e.heard).join(' ')}</Text></Text>}
             {done && mode === 'fix' && res.counts.wrong + res.counts.missing + realExtras.length === 0 && <Text style={s.line}>ما لقيناش أخطاء. ما شاء الله.</Text>}
@@ -322,6 +323,7 @@ const s = lazyStyles(() => StyleSheet.create({
   mark: { color: colors.gold, fontSize: 22 },
   live: { color: colors.muted, fontSize: 14, textAlign: 'right', lineHeight: 22 },
   hint: { color: colors.muted, textAlign: 'center', fontSize: 12.5, marginTop: 10, lineHeight: 19 },
+  cheer: { color: colors.primary, fontSize: 16, fontWeight: '600', textAlign: 'right', marginBottom: 6 },
   score: { color: colors.gold, fontSize: 22, fontWeight: '700', textAlign: 'right' },
   scoreSub: { color: colors.muted, fontSize: 13, fontWeight: '400' },
   line: { color: colors.text, fontSize: 15, textAlign: 'right', marginTop: 8, lineHeight: 26 },
