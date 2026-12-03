@@ -53,7 +53,8 @@ export function hearWords(text: string, ref: RefWord[], skipBasmala: boolean): s
 }
 
 // comparison key: medial alifs and the ya/alif-maqsura differences vanish, so "الصراط" = "الصرط" whatever the model wrote
-const key = (w: string) => w.charAt(0) + w.slice(1).replace(/ا/g, '');
+// plus the common spelling variants of other qira'at (sad/sin in صراط, a long silah on the pronoun ه, hamza on the line)
+const key = (w: string) => w.replace(/^سراط/, 'صراط').replace(/^(.{2,}[مه])و$/, '$1').charAt(0) + w.replace(/^سراط/, 'صراط').replace(/^(.{2,}[مه])و$/, '$1').slice(1).replace(/ا/g, '');
 const subCost = (r: string, h: string) => {
   if (r === h) return 0;
   if (r.length >= 3 && h.length >= 3 && key(r) === key(h)) return 0;
