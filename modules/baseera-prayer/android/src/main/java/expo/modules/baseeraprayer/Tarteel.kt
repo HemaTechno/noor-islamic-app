@@ -102,11 +102,11 @@ object Tarteel {
             floor = maxOf(0.002f, minOf(rms, floor * 1.01f))
             val voice = rms > maxOf(0.008f, floor * 4f)
             if (voice) { segVoice++; silentRun = 0 } else silentRun++
-            if (segVoice > 0 && silentRun >= 5) {
+            if (segVoice > 0 && silentRun >= 4) {
               pending.add(intArrayOf(segStart, len)); segStart = len; segVoice = 0; silentRun = 0
             } else if (segVoice == 0) {
               segStart = maxOf(segStart, len - RATE / 4)
-            } else if (len - segStart > RATE * 14) {
+            } else if (len - segStart > RATE * 10) {
               pending.add(intArrayOf(segStart, len)); segStart = len; segVoice = 0; silentRun = 0
             }
           }
