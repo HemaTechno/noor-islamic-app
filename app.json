@@ -55,12 +55,7 @@
         {
           "icon": "./assets/notification-icon.png",
           "color": "#2FBF9B",
-          "sounds": [
-            "./assets/sounds/adhan_1.ogg",
-            "./assets/sounds/adhan_2.ogg",
-            "./assets/sounds/adhan_3.ogg",
-            "./assets/sounds/adhan_4.mp3"
-          ]
+          "sounds": []
         }
       ],
       "expo-audio",
