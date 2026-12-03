@@ -25,6 +25,7 @@ object Tarteel {
   private var floor = 0.02f
   private val pending = ArrayList<IntArray>()
   private val committed = ArrayList<String>()
+  @Volatile private var finalized = false
   @Volatile private var recording = false
   @Volatile private var liveText = ""
   @Volatile private var level = 0f
@@ -80,7 +81,7 @@ object Tarteel {
       if (a.state != AudioRecord.STATE_INITIALIZED) { a.release(); return "mic not available" }
       synchronized(lock) { len = 0; segStart = 0; segVoice = 0; silentRun = 0; pending.clear(); committed.clear() }
       floor = 0.02f
-      liveText = ""; level = 0f; err = ""
+      liveText = ""; level = 0f; err = ""; finalized = false
       ar = a
       recording = true
       a.startRecording()
@@ -127,7 +128,9 @@ object Tarteel {
             val (s0, n, v) = synchronized(lock) { Triple(segStart, len, segVoice) }
             if (v > 0 && n - s0 - lastLen >= RATE * 6 / 10) {
               lastLen = n - s0
-              liveText = decode(slice(s0, n))
+              val lt = decode(slice(s0, n))
+              // a decode that finishes after the stop must not add its text again (it would duplicate the tail)
+              if (recording && !finalized) liveText = lt
             }
           } catch (e: Throwable) { err = e.message ?: "decode" }
         }
@@ -136,7 +139,7 @@ object Tarteel {
     } catch (e: Throwable) { recording = false; "start: " + (e.message ?: e.javaClass.simpleName) }
   }
 
-  private fun fullText(): String = synchronized(lock) { (committed + liveText).filter { it.isNotEmpty() }.joinToString(" ") }
+  private fun fullText(): String = synchronized(lock) { (if (finalized) committed else committed + liveText).filter { it.isNotEmpty() }.joinToString(" ") }
 
   /** Live text so far, and the mic level 0..1. */
   fun poll(): String = "{\"text\":" + org.json.JSONObject.quote(fullText()) + ",\"level\":" + String.format(java.util.Locale.US, "%.3f", minOf(1f, level * 8f)) + ",\"rec\":" + recording + ",\"err\":" + org.json.JSONObject.quote(err) + "}"
@@ -144,6 +147,7 @@ object Tarteel {
   /** Stops the mic and returns the final text (runs on the caller's background thread). */
   fun stop(): String {
     recording = false
+    finalized = true
     try { reader?.join(1500) } catch (e: Throwable) {}
     try { decoder?.join(4000) } catch (e: Throwable) {}
     try { ar?.stop() } catch (e: Throwable) {}
