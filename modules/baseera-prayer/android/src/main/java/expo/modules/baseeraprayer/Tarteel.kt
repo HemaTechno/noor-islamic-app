@@ -8,16 +8,25 @@ import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineZipformerCtcModelConfig
 
-/** Offline recitation recognizer: records the mic at 16 kHz and decodes it with the downloaded sherpa-onnx model. */
+/**
+ * Offline recitation recognizer. The mic is cut into phrases at pauses: a finished phrase is decoded once and kept,
+ * only the phrase being spoken is re-decoded live, so the delay stays small however long the recitation is.
+ */
 object Tarteel {
   private const val RATE = 16000
-  private const val MAX_SECONDS = 150
+  private const val MAX_SECONDS = 300
   private var rec: OfflineRecognizer? = null
   private var ar: AudioRecord? = null
-  private var buf = FloatArray(RATE * 20)
+  private var buf = FloatArray(RATE * 30)
   private var len = 0
+  private var segStart = 0
+  private var segVoice = 0
+  private var silentRun = 0
+  private var floor = 0.02f
+  private val pending = ArrayList<IntArray>()
+  private val committed = ArrayList<String>()
   @Volatile private var recording = false
-  @Volatile private var text = ""
+  @Volatile private var liveText = ""
   @Volatile private var level = 0f
   @Volatile private var err = ""
   private var reader: Thread? = null
@@ -31,11 +40,14 @@ object Tarteel {
       val m = OfflineModelConfig()
       m.zipformerCtc = OfflineZipformerCtcModelConfig(model = d + "model.int8.onnx")
       m.tokens = d + "tokens.txt"
-      m.numThreads = 2
+      m.numThreads = minOf(4, maxOf(2, Runtime.getRuntime().availableProcessors() / 2))
       m.provider = "cpu"
       val cfg = OfflineRecognizerConfig()
       cfg.modelConfig = m
-      rec = OfflineRecognizer(null, cfg)
+      val r = OfflineRecognizer(null, cfg)
+      rec = r
+      // warm up so the first real phrase is not slow
+      try { decode(FloatArray(RATE) { i -> if (i % 50 < 25) 0.05f else -0.05f }) } catch (e: Throwable) {}
       ""
     } catch (e: Throwable) { "init: " + (e.message ?: e.javaClass.simpleName) }
   }
@@ -44,7 +56,11 @@ object Tarteel {
 
   private fun decode(samples: FloatArray): String {
     val r = rec ?: return ""
-    if (samples.size < RATE / 2) return ""
+    if (samples.size < RATE / 4) return ""
+    // quiet phone mics: lift the level before recognition
+    var peak = 0f
+    for (v in samples) { val a = Math.abs(v); if (a > peak) peak = a }
+    if (peak in 0.001f..0.35f) { val g = minOf(8f, 0.5f / peak); for (i in samples.indices) samples[i] *= g }
     val s = r.createStream()
     return try {
       s.acceptWaveform(samples, RATE)
@@ -53,17 +69,18 @@ object Tarteel {
     } finally { s.release() }
   }
 
-  private fun snapshot(): FloatArray = synchronized(lock) { buf.copyOf(len) }
+  private fun slice(a: Int, b: Int): FloatArray = synchronized(lock) { buf.copyOfRange(a, minOf(b, len)) }
 
   fun start(): String {
     if (recording) return ""
     if (rec == null) return "model not loaded"
     return try {
       val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-      val a = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE))
+      val a = AudioRecord(MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE))
       if (a.state != AudioRecord.STATE_INITIALIZED) { a.release(); return "mic not available" }
-      synchronized(lock) { len = 0 }
-      text = ""; level = 0f; err = ""
+      synchronized(lock) { len = 0; segStart = 0; segVoice = 0; silentRun = 0; pending.clear(); committed.clear() }
+      floor = 0.02f
+      liveText = ""; level = 0f; err = ""
       ar = a
       recording = true
       a.startRecording()
@@ -80,38 +97,67 @@ object Tarteel {
             }
             for (i in 0 until n) { val f = sh[i] / 32768f; buf[len + i] = f; sum += (f * f).toDouble() }
             len += n
+            val rms = Math.sqrt(sum / n).toFloat()
+            level = rms
+            floor = maxOf(0.002f, minOf(rms, floor * 1.01f))
+            val voice = rms > maxOf(0.008f, floor * 4f)
+            if (voice) { segVoice++; silentRun = 0 } else silentRun++
+            if (segVoice > 0 && silentRun >= 5) {
+              pending.add(intArrayOf(segStart, len)); segStart = len; segVoice = 0; silentRun = 0
+            } else if (segVoice == 0) {
+              segStart = maxOf(segStart, len - RATE / 4)
+            } else if (len - segStart > RATE * 14) {
+              pending.add(intArrayOf(segStart, len)); segStart = len; segVoice = 0; silentRun = 0
+            }
           }
-          level = Math.sqrt(sum / n).toFloat()
         }
       }.also { it.start() }
       decoder = Thread {
-        var last = 0
+        var lastLen = 0
         while (recording) {
-          try { Thread.sleep(700) } catch (e: Throwable) {}
-          if (!recording) break
-          val n = synchronized(lock) { len }
-          if (n - last >= RATE / 2) {
-            last = n
-            try { text = decode(snapshot()) } catch (e: Throwable) { err = e.message ?: "decode" }
-          }
+          try { Thread.sleep(120) } catch (e: Throwable) {}
+          try {
+            val job = synchronized(lock) { if (pending.isNotEmpty()) pending.removeAt(0) else null }
+            if (job != null) {
+              val t = decode(slice(job[0], job[1]))
+              synchronized(lock) { if (t.isNotEmpty()) committed.add(t) }
+              liveText = ""; lastLen = 0
+              continue
+            }
+            val (s0, n, v) = synchronized(lock) { Triple(segStart, len, segVoice) }
+            if (v > 0 && n - s0 - lastLen >= RATE * 6 / 10) {
+              lastLen = n - s0
+              liveText = decode(slice(s0, n))
+            }
+          } catch (e: Throwable) { err = e.message ?: "decode" }
         }
       }.also { it.start() }
       ""
     } catch (e: Throwable) { recording = false; "start: " + (e.message ?: e.javaClass.simpleName) }
   }
 
-  /** Live text so far, and the mic level 0..1. */
-  fun poll(): String = "{\"text\":" + org.json.JSONObject.quote(text) + ",\"level\":" + String.format(java.util.Locale.US, "%.3f", minOf(1f, level * 6f)) + ",\"rec\":" + recording + ",\"err\":" + org.json.JSONObject.quote(err) + "}"
+  private fun fullText(): String = synchronized(lock) { (committed + liveText).filter { it.isNotEmpty() }.joinToString(" ") }
 
-  /** Stops the mic and returns the final text of the whole recording (runs on the caller's background thread). */
+  /** Live text so far, and the mic level 0..1. */
+  fun poll(): String = "{\"text\":" + org.json.JSONObject.quote(fullText()) + ",\"level\":" + String.format(java.util.Locale.US, "%.3f", minOf(1f, level * 8f)) + ",\"rec\":" + recording + ",\"err\":" + org.json.JSONObject.quote(err) + "}"
+
+  /** Stops the mic and returns the final text (runs on the caller's background thread). */
   fun stop(): String {
     recording = false
     try { reader?.join(1500) } catch (e: Throwable) {}
-    try { decoder?.join(3000) } catch (e: Throwable) {}
+    try { decoder?.join(4000) } catch (e: Throwable) {}
     try { ar?.stop() } catch (e: Throwable) {}
     try { ar?.release() } catch (e: Throwable) {}
     ar = null
-    return try { val t = decode(snapshot()); text = t; t } catch (e: Throwable) { err = e.message ?: "decode"; text }
+    try {
+      val jobs = synchronized(lock) { val l = ArrayList(pending); pending.clear(); l }
+      for (j in jobs) { val t = decode(slice(j[0], j[1])); if (t.isNotEmpty()) synchronized(lock) { committed.add(t) } }
+      val (s0, n, v) = synchronized(lock) { Triple(segStart, len, segVoice) }
+      liveText = ""
+      if (v > 0) { val t = decode(slice(s0, n)); if (t.isNotEmpty()) synchronized(lock) { committed.add(t) } }
+      else if (synchronized(lock) { committed.isEmpty() } && n > RATE / 2) { val t = decode(slice(0, n)); if (t.isNotEmpty()) synchronized(lock) { committed.add(t) } }
+    } catch (e: Throwable) { err = e.message ?: "decode" }
+    return fullText()
   }
 
   fun cancel() {
