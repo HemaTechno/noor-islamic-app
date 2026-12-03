@@ -170,7 +170,9 @@ export default function TarteelScreen() {
   const statusOf = (i: number) => (res ? res.words[i].status : 'pending');
   const heardAny = !!res && res.heardCount > 0;
   const recited = res ? res.counts.ok + res.counts.close + res.counts.wrong + res.counts.missing : 0;
-  const pct = recited > 0 && res ? Math.round(((res.counts.ok + res.counts.close * 0.5) / recited) * 100) : 0;
+  const realExtras = res ? res.extras.filter((e) => !e.repeat) : [];
+  const repeats = res ? res.extras.filter((e) => e.repeat) : [];
+  const pct = recited > 0 && res ? Math.round(((res.counts.ok + res.counts.close * 0.5) / (recited + realExtras.length)) * 100) : 0;
 
   const wordNodes: React.ReactNode[] = [];
   let lastAyah = 0;
@@ -232,7 +234,7 @@ export default function TarteelScreen() {
 
         {res && heardAny && (
           <Glass style={{ marginTop: 12, padding: 14 }}>
-            {done && <Text style={s.score}>{toAr(pct)}٪ صحيحة <Text style={s.scoreSub}>({toAr(res.counts.ok + res.counts.close)} من {toAr(recited)} كلمة قرأتها)</Text></Text>}
+            {done && <Text style={s.score}>{toAr(pct)}٪ صحيحة <Text style={s.scoreSub}>({toAr(res.counts.ok + res.counts.close)} من {toAr(recited + realExtras.length)} كلمة)</Text></Text>}
             {mode === 'hifz' && bad >= 0 && (
               <Text style={s.line}>وقفت عند كلمة: <Text style={[s.lineW, ff]}>{ref[bad].text}</Text></Text>
             )}
@@ -241,10 +243,11 @@ export default function TarteelScreen() {
             ) : w.status === 'missing' ? (
               <Text key={'w' + i} style={s.line}>فاتتك كلمة <Text style={[s.lineW, ff]}>{w.ref.text}</Text></Text>
             ) : null))}
-            {mode === 'fix' && res.extras.map((e, i) => (
+            {mode === 'fix' && realExtras.map((e, i) => (
               <Text key={'x' + i} style={s.line}>كلمة زيادة: <Text style={[s.lineW, { color: BAD }]}>{e.heard}</Text></Text>
             ))}
-            {done && mode === 'fix' && res.counts.wrong + res.counts.missing + res.extras.length === 0 && <Text style={s.line}>ما لقيناش أخطاء. ما شاء الله.</Text>}
+            {repeats.length > 0 && <Text style={s.line}>تكرار (مش غلط): <Text style={s.lineW}>{repeats.map((e) => e.heard).join(' ')}</Text></Text>}
+            {done && mode === 'fix' && res.counts.wrong + res.counts.missing + realExtras.length === 0 && <Text style={s.line}>ما لقيناش أخطاء. ما شاء الله.</Text>}
             <Text style={s.fine}>التعرّف الآلي مش معصوم ويمكن يغلط في السمع، خصوصًا مع الضوضاء. ده مساعد للمراجعة، مش بديل للمعلّم، وما بيحكمش على أحكام التجويد.</Text>
           </Glass>
         )}
