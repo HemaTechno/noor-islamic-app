@@ -60,7 +60,9 @@ const subCost = (r: string, h: string) => {
 };
 
 /** `final` false = live, the reader may not be done, so the unread tail stays "pending". */
-export function align(ref: RefWord[], heard: string[]): AlignResult {
+export function align(ref: RefWord[], heard: string[], live = false): AlignResult {
+  // while recording, the last heard word may be cut off mid-word: accept it if it starts the reference word
+  const sc = (r: string, h: string, j: number) => (live && j === heard.length - 1 && h.length >= 2 && r.startsWith(h) ? 0 : subCost(r, h));
   const n = ref.length, m = heard.length;
   const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
   const bt: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0)); // 0 diag, 1 del (ref missing), 2 ins (extra heard)
@@ -68,7 +70,7 @@ export function align(ref: RefWord[], heard: string[]): AlignResult {
   for (let j = 1; j <= m; j++) { dp[0][j] = j; bt[0][j] = 2; }
   for (let i = 1; i <= n; i++) {
     for (let j = 1; j <= m; j++) {
-      const d = dp[i - 1][j - 1] + subCost(ref[i - 1].norm, heard[j - 1]);
+      const d = dp[i - 1][j - 1] + sc(ref[i - 1].norm, heard[j - 1], j - 1);
       const del = dp[i - 1][j] + 1;
       const ins = dp[i][j - 1] + 1;
       if (d <= del && d <= ins) { dp[i][j] = d; bt[i][j] = 0; }
@@ -86,7 +88,7 @@ export function align(ref: RefWord[], heard: string[]): AlignResult {
   while (i > 0 || j > 0) {
     const t = bt[i][j];
     if (i > 0 && j > 0 && t === 0) {
-      const c = subCost(ref[i - 1].norm, heard[j - 1]);
+      const c = sc(ref[i - 1].norm, heard[j - 1], j - 1);
       words[i - 1] = { ref: ref[i - 1], status: c === 0 ? 'ok' : c < 1 ? 'close' : 'wrong', heard: heard[j - 1] };
       i--; j--;
     } else if (i > 0 && (t === 1 || j === 0)) { words[i - 1] = { ref: ref[i - 1], status: 'missing' }; i--; }
