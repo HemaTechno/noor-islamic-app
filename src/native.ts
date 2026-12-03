@@ -86,6 +86,6 @@ export const takePendingDone = (): string[] => { try { const r = mod ? mod.takeP
 // Offline recitation recognizer (sherpa-onnx). Errors come back as text, '' = ok.
 export const tarteelInit = async (dir: string): Promise<string> => { try { return mod ? await mod.tarteelInit(dir) : 'not android'; } catch (e: any) { return String(e?.message || e); } };
 export const tarteelStart = (): string => { try { return mod ? mod.tarteelStart() : 'not android'; } catch (e: any) { return String(e?.message || e); } };
-export const tarteelPoll = (): { text: string; level: number; rec: boolean; err: string } | null => { try { const r = mod ? mod.tarteelPoll() : ''; return r ? JSON.parse(r) : null; } catch { return null; } };
+export const tarteelPoll = (): { text: string; fixed?: string; level: number; rec: boolean; err: string } | null => { try { const r = mod ? mod.tarteelPoll() : ''; return r ? JSON.parse(r) : null; } catch { return null; } };
 export const tarteelStop = async (): Promise<string> => { try { return mod ? await mod.tarteelStop() : ''; } catch { return ''; } };
 export const tarteelCancel = () => { try { mod?.tarteelCancel(); } catch {} };
