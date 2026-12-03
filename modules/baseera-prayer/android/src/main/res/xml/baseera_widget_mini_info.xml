@@ -2,5 +2,5 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="110dp" android:minHeight="110dp" android:targetCellWidth="2" android:targetCellHeight="2"
     android:updatePeriodMillis="1800000" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
-    android:initialLayout="@layout/baseera_widget_mini" android:previewLayout="@layout/baseera_widget_mini_pv" android:previewImage="@drawable/baseera_pv_mini"
+    android:initialLayout="@layout/baseera_widget_mini" android:previewImage="@drawable/baseera_pv_mini"
     android:description="@string/baseera_widget_desc" />
