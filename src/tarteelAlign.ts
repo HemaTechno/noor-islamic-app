@@ -59,7 +59,7 @@ const subCost = (r: string, h: string) => {
   if (r === h) return 0;
   if (r.length >= 3 && h.length >= 3 && key(r) === key(h)) return 0;
   const d = lev(r, h);
-  if (d === 1 && Math.max(r.length, h.length) >= 4) return 0.35;
+  if (d === 1 && Math.max(r.length, h.length) >= 5) return 0.35;
   return 1.2;
 };
 
@@ -67,14 +67,18 @@ const subCost = (r: string, h: string) => {
 export function align(ref: RefWord[], heard: string[], live = false): AlignResult {
   // while recording, the last heard word may still be growing or be half a word: hold it back until the next word (or the stop) confirms it.
   // Accuracy over speed: the highlight lags the voice by a word and never runs ahead of it.
-  if (live && heard.length > 0) heard = heard.slice(0, -1);
+  if (live && heard.length > 0) {
+    const last = heard[heard.length - 1];
+    const exact = last.length >= 3 && ref.some((r) => r.norm === last);
+    if (!exact) heard = heard.slice(0, -1);
+  }
   const sc = (r: string, h: string, _j: number) => subCost(r, h);
   const n = ref.length, m = heard.length;
   const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
   const bt: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0)); // 0 diag, 1 del (ref missing), 2 ins (extra heard), 3 two heard pieces = one ref word, 4 one heard word = two ref words
   const MERGE = 0.05;
-  const c3 = (i: number, j: number) => { const c = subCost(ref[i - 1].norm, heard[j - 2] + heard[j - 1]); return c < 1 ? c + MERGE : Infinity; };
-  const c4 = (i: number, j: number) => { const c = subCost(ref[i - 2].norm + ref[i - 1].norm, heard[j - 1]); return c < 1 ? c + MERGE : Infinity; };
+  const c3 = (i: number, j: number) => { const c = subCost(ref[i - 1].norm, heard[j - 2] + heard[j - 1]); return c === 0 ? c + MERGE : Infinity; };
+  const c4 = (i: number, j: number) => { const c = subCost(ref[i - 2].norm + ref[i - 1].norm, heard[j - 1]); return c === 0 ? c + MERGE : Infinity; };
   // the reader may start anywhere in the range (e.g. skip the basmala): leading unread words cost almost nothing
   for (let i = 1; i <= n; i++) { dp[i][0] = i * 0.05; bt[i][0] = 1; }
   for (let j = 1; j <= m; j++) { dp[0][j] = j; bt[0][j] = 2; }
