@@ -53,7 +53,23 @@ export default function TarteelScreen() {
   const surah = QURAN[sn - 1];
   const total = surah.ayahs.length;
   const ref = useMemo(() => refWords(surah, from, to), [surah, from, to]);
-  const res: AlignResult | null = useMemo(() => (heard || done ? align(ref, hearWords(heard, ref, from === 1), rec && !done) : null), [ref, heard, from, done, rec]);
+  // a word once confirmed as heard stays green for the whole take; while recording, errors are not shown live (only at the stop)
+  const sticky = useRef<Record<number, { status: 'ok' | 'close'; heard?: string }>>({});
+  const res: AlignResult | null = useMemo(() => {
+    if (!heard && !done) return null;
+    const live = rec && !done;
+    const a = align(ref, hearWords(heard, ref, from === 1), live);
+    const words = a.words.map((w, i) => {
+      if (w.status === 'ok' || w.status === 'close') { sticky.current[i] = { status: w.status, heard: w.heard }; return w; }
+      const k = sticky.current[i];
+      if (k) return { ref: w.ref, status: k.status, heard: k.heard };
+      if (live && (w.status === 'wrong' || w.status === 'missing')) return { ref: w.ref, status: 'pending' as const };
+      return w;
+    });
+    const counts = { ok: 0, close: 0, wrong: 0, missing: 0, pending: 0 };
+    words.forEach((w) => { counts[w.status]++; });
+    return { ...a, words, counts };
+  }, [ref, heard, from, done, rec]);
   const bad = res ? firstProblem(res) : -1;
 
   useEffect(() => {
@@ -95,7 +111,7 @@ export default function TarteelScreen() {
     AsyncStorage.setItem('tarteel-sel', JSON.stringify({ sn: n, from: f, to: t }));
   };
 
-  const reset = () => { setHeard(''); setDone(false); setShown({}); };
+  const reset = () => { sticky.current = {}; setHeard(''); setDone(false); setShown({}); };
 
   const startRec = async () => {
     if (busy) return;
