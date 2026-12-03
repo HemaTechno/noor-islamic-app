@@ -66,7 +66,8 @@ export function align(ref: RefWord[], heard: string[], live = false): AlignResul
   const n = ref.length, m = heard.length;
   const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
   const bt: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0)); // 0 diag, 1 del (ref missing), 2 ins (extra heard)
-  for (let i = 1; i <= n; i++) { dp[i][0] = i; bt[i][0] = 1; }
+  // the reader may start anywhere in the range (e.g. skip the basmala): leading unread words cost almost nothing
+  for (let i = 1; i <= n; i++) { dp[i][0] = i * 0.05; bt[i][0] = 1; }
   for (let j = 1; j <= m; j++) { dp[0][j] = j; bt[0][j] = 2; }
   for (let i = 1; i <= n; i++) {
     for (let j = 1; j <= m; j++) {
@@ -91,7 +92,8 @@ export function align(ref: RefWord[], heard: string[], live = false): AlignResul
       const c = sc(ref[i - 1].norm, heard[j - 1], j - 1);
       words[i - 1] = { ref: ref[i - 1], status: c === 0 ? 'ok' : c < 1 ? 'close' : 'wrong', heard: heard[j - 1] };
       i--; j--;
-    } else if (i > 0 && (t === 1 || j === 0)) { words[i - 1] = { ref: ref[i - 1], status: 'missing' }; i--; }
+    } else if (i > 0 && j === 0) { i--; } // leading words the reader skipped: stay 'pending'
+    else if (i > 0 && t === 1) { words[i - 1] = { ref: ref[i - 1], status: 'missing' }; i--; }
     else { extras.push({ before: i, heard: heard[j - 1] }); j--; }
   }
   extras.reverse();
