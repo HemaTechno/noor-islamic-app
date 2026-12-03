@@ -16,7 +16,7 @@ object Tarteel {
   private const val RATE = 16000
   private const val MAX_SECONDS = 300
   // a phrase needs at least this many voiced 100 ms frames, so a click, breath, cough or the app's own beep is never decoded (the model invents words for noise)
-  private const val MIN_VOICE = 3
+  private const val MIN_VOICE = 2
   private var rec: OfflineRecognizer? = null
   private var ar: AudioRecord? = null
   private var buf = FloatArray(RATE * 30)
@@ -68,7 +68,11 @@ object Tarteel {
     return try {
       s.acceptWaveform(samples, RATE)
       r.decode(s)
-      r.getResult(s).text.trim()
+      // the model completes known ayahs past what was said: a phrase cannot hold more words than the audio can (about 4.5 words a second)
+      val t = r.getResult(s).text.trim()
+      val ws = t.split(Regex("\\s+")).filter { it.isNotEmpty() }
+      val cap = Math.ceil(samples.size / RATE.toDouble() * 4.5).toInt() + 1
+      if (ws.size > cap) ws.take(cap).joinToString(" ") else t
     } finally { s.release() }
   }
 
@@ -103,9 +107,9 @@ object Tarteel {
             val rms = Math.sqrt(sum / n).toFloat()
             level = rms
             floor = maxOf(0.002f, minOf(rms, floor * 1.01f))
-            val voice = rms > maxOf(0.008f, floor * 4f)
+            val voice = rms > maxOf(0.006f, floor * 3f)
             if (voice) { segVoice++; silentRun = 0 } else silentRun++
-            if (segVoice > 0 && silentRun >= 4) {
+            if (segVoice > 0 && silentRun >= 3) {
               if (segVoice >= MIN_VOICE) pending.add(intArrayOf(segStart, len))
               segStart = len; segVoice = 0; silentRun = 0
             } else if (segVoice == 0) {
@@ -120,7 +124,7 @@ object Tarteel {
       decoder = Thread {
         var lastLen = 0
         while (recording) {
-          try { Thread.sleep(120) } catch (e: Throwable) {}
+          try { Thread.sleep(80) } catch (e: Throwable) {}
           try {
             val job = synchronized(lock) { if (pending.isNotEmpty()) pending.removeAt(0) else null }
             if (job != null) {
@@ -130,7 +134,7 @@ object Tarteel {
               continue
             }
             val (s0, n, v) = synchronized(lock) { Triple(segStart, len, segVoice) }
-            if (v >= MIN_VOICE && n - s0 - lastLen >= RATE / 2) {
+            if (v >= MIN_VOICE && n - s0 - lastLen >= RATE / 4) {
               lastLen = n - s0
               val lt = decode(slice(s0, n))
               // a decode that finishes after the stop must not add its text again (it would duplicate the tail)
@@ -153,7 +157,7 @@ object Tarteel {
     recording = false
     finalized = true
     try { reader?.join(1500) } catch (e: Throwable) {}
-    try { decoder?.join(4000) } catch (e: Throwable) {}
+    try { decoder?.join(25000) } catch (e: Throwable) {}
     try { ar?.stop() } catch (e: Throwable) {}
     try { ar?.release() } catch (e: Throwable) {}
     ar = null
