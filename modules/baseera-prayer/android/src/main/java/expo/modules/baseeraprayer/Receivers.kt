@@ -43,6 +43,10 @@ class PrayerReceiver : BroadcastReceiver() {
           }
         }
       }
+      Core.ACTION_IQAMA_SND -> {
+        val prayer = intent.getStringExtra("prayer") ?: ""
+        try { AdhanService.start(context, "إقامة صلاة $prayer", "قد قامت الصلاة", "iqama_1", 0L) } catch (e: Throwable) {}
+      }
       Core.ACTION_LOCK -> {
         val prayer = intent.getStringExtra("prayer") ?: ""
         try { context.getSharedPreferences(Core.PREFS, Context.MODE_PRIVATE).edit().remove("pendLockPrayer").remove("pendLockAt").commit() } catch (e: Throwable) {}
