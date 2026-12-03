@@ -64,8 +64,10 @@ const subCost = (r: string, h: string) => {
 
 /** `final` false = live, the reader may not be done, so the unread tail stays "pending". */
 export function align(ref: RefWord[], heard: string[], live = false): AlignResult {
-  // while recording, the last heard word may be cut off mid-word: accept it if it starts the reference word
-  const sc = (r: string, h: string, j: number) => (live && j === heard.length - 1 && h.length >= 2 && r.startsWith(h) ? 0 : subCost(r, h));
+  // while recording, the last heard word may still be growing or be half a word: hold it back until the next word (or the stop) confirms it.
+  // Accuracy over speed: the highlight lags the voice by a word and never runs ahead of it.
+  if (live && heard.length > 0) heard = heard.slice(0, -1);
+  const sc = (r: string, h: string, _j: number) => subCost(r, h);
   const n = ref.length, m = heard.length;
   const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
   const bt: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0)); // 0 diag, 1 del (ref missing), 2 ins (extra heard), 3 two heard pieces = one ref word, 4 one heard word = two ref words
