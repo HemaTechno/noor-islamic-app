@@ -34,6 +34,7 @@ export type Settings = {
   sound: Record<PrayerKey, string>;
   preMin: number; // reminder before prayer, 0 = off
   iqamaMin: number; // legacy, unused
+  iqamaSound: boolean; // play the iqama recording at the iqama time
   iqamaOn: boolean; // after the adhan: message + countdown to iqama, lock starts at iqama
   iqamaMins: Record<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', number>; // minutes after the adhan
   statusNotif: boolean;
@@ -56,7 +57,8 @@ export const DEFAULTS: Settings = {
   madhab: 'shafi',
   adjust: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
   alert: { fajr: true, sunrise: false, dhuhr: true, asr: true, maghrib: true, isha: true },
-  sound: { fajr: 'adhan_1', sunrise: 'default', dhuhr: 'adhan_1', asr: 'adhan_1', maghrib: 'adhan_1', isha: 'adhan_1' },
+  sound: { fajr: 'adhan_9', sunrise: 'default', dhuhr: 'adhan_9', asr: 'adhan_9', maghrib: 'adhan_9', isha: 'adhan_9' },
+  iqamaSound: false,
   preMin: 0,
   iqamaMin: 0,
   iqamaOn: true,
