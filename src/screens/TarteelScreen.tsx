@@ -207,7 +207,7 @@ export default function TarteelScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 250 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 16 }}>
         <Segmented items={[{ id: 'fix', label: 'تصحيح الكلمات', icon: 'check' }, { id: 'hifz', label: 'وضع الحفظ', icon: 'bookmark' }]} value={mode} onChange={(m) => { setMode(m as any); setShown({}); }} />
 
         <Glass style={{ marginTop: 12, padding: 14 }}>
@@ -253,13 +253,17 @@ export default function TarteelScreen() {
         )}
       </ScrollView>
 
-      <View pointerEvents="box-none" style={s.micWrap}>
+      <View style={s.micWrap}>
+        <View style={s.micRow}>
+        <View style={s.micBox}>
         <Animated.View style={[s.halo, { opacity: glow, transform: [{ scale }] }]} />
         <TouchableOpacity activeOpacity={0.85} onPress={rec ? stopRec : startRec} disabled={busy}
           style={[s.mic, { backgroundColor: rec ? BAD : colors.primary }]}>
-          <Icon name={rec ? 'close' : 'mic'} size={30} color="#0B1512" />
+          <Icon name={rec ? 'close' : 'mic'} size={28} color="#0B1512" />
         </TouchableOpacity>
+        </View>
         <Text style={s.micLbl}>{busy ? 'بنراجع…' : rec ? 'بنسمعك… اضغط للإيقاف' : heardAny ? 'اضغط لإعادة المحاولة' : 'اضغط وابدأ القراءة'}</Text>
+        </View>
       </View>
 
       <Modal visible={pick} transparent animationType="fade" onRequestClose={() => setPick(false)}>
@@ -307,10 +311,12 @@ const s = lazyStyles(() => StyleSheet.create({
   line: { color: colors.text, fontSize: 15, textAlign: 'right', marginTop: 8, lineHeight: 26 },
   lineW: { fontSize: 19, fontWeight: '600' },
   fine: { color: colors.muted, fontSize: 11.5, textAlign: 'right', marginTop: 14, lineHeight: 18 },
-  micWrap: { position: 'absolute', left: 0, right: 0, bottom: 104, alignItems: 'center' },
-  halo: { position: 'absolute', top: 0, width: 76, height: 76, borderRadius: 38, backgroundColor: colors.primary },
-  mic: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 12, elevation: 8 },
-  micLbl: { color: colors.text, fontSize: 13, marginTop: 10, backgroundColor: colors.card, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, overflow: 'hidden' },
+  micWrap: { alignItems: 'center', paddingTop: 8, paddingBottom: 104 },
+  micRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  micBox: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
+  halo: { position: 'absolute', width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primary },
+  mic: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 12, elevation: 8 },
+  micLbl: { color: colors.text, fontSize: 13, backgroundColor: colors.card, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, overflow: 'hidden' },
   modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', padding: 18, justifyContent: 'center' },
   modal: { maxHeight: '78%', padding: 6 },
   srow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.glassBorder },
