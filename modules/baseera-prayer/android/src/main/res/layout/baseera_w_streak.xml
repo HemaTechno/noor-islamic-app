@@ -7,5 +7,5 @@
 <TextView android:id="@+id/s_lbl" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="يوم متتالي" android:textColor="#FF4FE3BF" android:textSize="12sp" android:gravity="center"  />
 <TextView android:id="@+id/s_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="صلّيت اليوم ٣ من ٥" android:textColor="#99FFFFFF" android:textSize="10sp" android:gravity="center" android:layout_marginTop="2dp" android:singleLine="true" />
 </LinearLayout>
-<ImageView android:id="@+id/wlogo" android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="5dp" android:src="@drawable/baseera_ic_notif" android:tint="#B34FE3BF" />
+<ImageView android:id="@+id/wlogo" android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="5dp" android:src="@drawable/baseera_ic_notif" android:tint="#B34FE3BF" />
 </FrameLayout>
