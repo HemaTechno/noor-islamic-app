@@ -81,7 +81,8 @@ export function align(ref: RefWord[], heard: string[], live = false): AlignResul
   const c4 = (i: number, j: number) => { const c = subCost(ref[i - 2].norm + ref[i - 1].norm, heard[j - 1]); return c === 0 ? c + MERGE : Infinity; };
   // the reader may start anywhere in the range (e.g. skip the basmala): leading unread words cost almost nothing
   for (let i = 1; i <= n; i++) { dp[i][0] = i * 0.05; bt[i][0] = 1; }
-  for (let j = 1; j <= m; j++) { dp[0][j] = j; bt[0][j] = 2; }
+  // words heard before the chosen range (the reader started earlier) are cheap extras, so they cannot drag the real alignment off
+  for (let j = 1; j <= m; j++) { dp[0][j] = j * 0.3; bt[0][j] = 2; }
   for (let i = 1; i <= n; i++) {
     for (let j = 1; j <= m; j++) {
       const d = dp[i - 1][j - 1] + sc(ref[i - 1].norm, heard[j - 1], j - 1);
