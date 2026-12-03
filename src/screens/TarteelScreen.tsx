@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, FlatList, Modal, TouchableOpacity, StyleSheet, PermissionsAndroid, Platform, Animated, Easing } from 'react-native';
+import { View, Text, ScrollView, FlatList, Modal, TouchableOpacity, StyleSheet, PermissionsAndroid, Platform, Animated, Easing, Switch, Alert } from 'react-native';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Font from 'expo-font';
 import * as Haptics from 'expo-haptics';
@@ -9,7 +10,8 @@ import { Icon } from '../components/Icon';
 import { Segmented, Stepper } from '../components/ui';
 import { colors, lazyStyles } from '../theme';
 import { tarteelInit, tarteelStart, tarteelPoll, tarteelStop, tarteelCancel } from '../native';
-import { align, firstProblem, hearWords, refWords, AlignResult } from '../tarteelAlign';
+import { align, firstProblem, hearWords, refWords, AlignResult, Aligned } from '../tarteelAlign';
+import { SHEIKHS, getSheikh, setSheikh, savedCount, surahBytes, downloadSurah as dlAyahs, deleteSurah as delAyahs, playUri, errTone } from '../sheikh';
 
 type Surah = { n: number; name: string; ayahs: string[] };
 const QURAN: Surah[] = require('../data/quran.json');
@@ -46,6 +48,33 @@ export default function TarteelScreen() {
   const [heard, setHeard] = useState('');
   const [done, setDone] = useState(false);
   const [shown, setShown] = useState<Record<number, boolean>>({});
+  const [strict, setStrict] = useState(false);
+  const [errSound, setErrSound] = useState(true);
+  const [sheikh, setSheikhId] = useState(SHEIKHS[0].id);
+  const [pickSheikh, setPickSheikh] = useState(false);
+  const [saved, setSaved] = useState({ have: 0, total: 0 });
+  const [dlProg, setDlProg] = useState<{ done: number; total: number } | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [halt, setHalt] = useState<{ k: number; at: number } | null>(null);
+  const [haltWaited, setHaltWaited] = useState(false);
+  const [rev, setRev] = useState(0);
+  const haltRef = useRef<{ k: number; at: number } | null>(null);
+  const base = useRef({ refStart: 0, off: 0 });
+  const frozen = useRef<Record<number, Aligned>>({});
+  const errFired = useRef<Record<number, boolean>>({});
+  const rawRef = useRef<{ start: number; raw: string[] }>({ start: 0, raw: [] });
+  const stopDl = useRef(false);
+  const queue = useRef<{ surah: number; list: number[]; idx: number } | null>(null);
+  const tone = useAudioPlayer(null);
+  const sp = useAudioPlayer(null);
+  const spSt = useAudioPlayerStatus(sp);
+  const scrollRef = useRef<any>(null);
+  const pauseUntil = useRef(0);
+  const cardY = useRef(0);
+  const viewH = useRef(600);
+  const lineInfo = useRef<{ y: number; h: number; len: number }[]>([]);
+  const charAt = useRef<number[]>([]);
+  const lastLine = useRef(-1);
   const pulse = useRef(new Animated.Value(0)).current;
   const timer = useRef<any>(null);
   const dl = useRef<FileSystem.DownloadResumable | null>(null);
@@ -55,21 +84,31 @@ export default function TarteelScreen() {
   const ref = useMemo(() => refWords(surah, from, to), [surah, from, to]);
   // a word once confirmed as heard stays green for the whole take; while recording, errors are not shown live (only at the stop)
   const sticky = useRef<Record<number, { status: 'ok' | 'close'; heard?: string }>>({});
+  const hw = useMemo(() => hearWords(heard, ref, from === 1), [heard, ref, from]);
+  const lastWords = useRef<Aligned[]>([]);
+  const hwRef = useRef<string[]>([]);
+  hwRef.current = hw;
   const res: AlignResult | null = useMemo(() => {
     if (!heard && !done) return null;
     const live = rec && !done;
-    const a = align(ref, hearWords(heard, ref, from === 1), live);
-    const words = a.words.map((w, i) => {
-      if (w.status === 'ok' || w.status === 'close') { sticky.current[i] = { status: w.status, heard: w.heard }; return w; }
+    const b = base.current;
+    const sub = align(ref.slice(b.refStart), hw.slice(b.off), live);
+    rawRef.current = { start: b.refStart, raw: sub.words.map((w) => w.status) };
+    const words: Aligned[] = ref.map((rw, i) => {
+      if (i < b.refStart) return frozen.current[i] || { ref: rw, status: 'pending' as const };
+      const w = sub.words[i - b.refStart];
+      if (w.status === 'ok' || w.status === 'close') { sticky.current[i] = { status: w.status, heard: w.heard }; return w;  }
       const k = sticky.current[i];
-      if (k) return { ref: w.ref, status: k.status, heard: k.heard };
-      if (live && (w.status === 'wrong' || w.status === 'missing')) return { ref: w.ref, status: 'pending' as const };
+      if (k) return { ref: rw, status: k.status, heard: k.heard };
+      if (haltRef.current && haltRef.current.k === i) return { ref: rw, status: 'wrong' as const };
+      if (live && (w.status === 'wrong' || w.status === 'missing')) return { ref: rw, status: 'pending' as const };
       return w;
     });
     const counts = { ok: 0, close: 0, wrong: 0, missing: 0, pending: 0 };
     words.forEach((w) => { counts[w.status]++; });
-    return { ...a, words, counts };
-  }, [ref, heard, from, done, rec]);
+    lastWords.current = words;
+    return { ...sub, words, counts, heardCount: hw.length };
+  }, [ref, hw, heard, done, rec, rev]);
   const bad = res ? firstProblem(res) : -1;
 
   useEffect(() => {
@@ -82,6 +121,125 @@ export default function TarteelScreen() {
     })();
     return () => { clearInterval(timer.current); tarteelCancel(); dl.current?.pauseAsync().catch(() => {}); };
   }, []);
+
+
+  // saved options
+  useEffect(() => {
+    AsyncStorage.getItem('tarteel-opts').then((v) => { try { if (v) { const o = JSON.parse(v); setStrict(!!o.strict); setErrSound(o.errSound !== false); } } catch {} });
+    getSheikh().then(setSheikhId);
+  }, []);
+  const saveOpts = (st: boolean, es: boolean) => AsyncStorage.setItem('tarteel-opts', JSON.stringify({ strict: st, errSound: es }));
+
+  const refreshSaved = () => { savedCount(sheikh, sn).then(setSaved).catch(() => {}); };
+  useEffect(() => { refreshSaved(); }, [sheikh, sn]);
+  const [size, setSize] = useState(0);
+  useEffect(() => { setSize(0); surahBytes(sheikh, sn).then(setSize).catch(() => {}); }, [sheikh, sn]);
+  const mb = (b: number) => toAr(Math.round(b / 104857.6) / 10);
+
+  const askDownload = () => {
+    if (dlProg) { stopDl.current = true; return; }
+    Alert.alert('تحميل ' + surah.name, 'الحجم حوالي ' + (size ? mb(size) : '؟') + ' ميجا بصوت ' + (SHEIKHS.find((x) => x.id === sheikh)?.name || '') + '. محتاج نت للتحميل بس، وبعدها بتسمعها أوفلاين.', [
+      { text: 'إلغاء', style: 'cancel' },
+      { text: 'تحميل', onPress: async () => {
+        stopDl.current = false; setDlProg({ done: 0, total: total });
+        try {
+          const r = await dlAyahs(sheikh, sn, (d, t) => setDlProg({ done: d, total: t }), () => stopDl.current);
+          if (r.failed > 0 && !stopDl.current) Alert.alert('التحميل ما اكتملش', 'اتأكد من النت وجرّب تاني. اللي نزل اتحفظ.');
+        } catch { Alert.alert('تعذّر التحميل', 'اتأكد من النت وجرّب تاني.'); }
+        setDlProg(null); refreshSaved();
+      } },
+    ]);
+  };
+  const askDelete = () => Alert.alert('مسح التحميل', 'تمسح صوت ' + surah.name + ' من الموبايل؟', [
+    { text: 'إلغاء', style: 'cancel' },
+    { text: 'مسح', style: 'destructive', onPress: async () => { await delAyahs(sheikh, sn); refreshSaved(); } },
+  ]);
+
+  // listening to the sheikh, ayah after ayah
+  const playAyah = async (list: number[], idx: number) => {
+    if (idx >= list.length) { setPlaying(false); queue.current = null; return; }
+    queue.current = { surah: sn, list, idx };
+    try {
+      const p = await playUri(sheikh, sn, list[idx]);
+      sp.replace({ uri: p.uri }); sp.play(); setPlaying(true);
+    } catch { setPlaying(false); Alert.alert('تعذّر التشغيل', 'الصوت مش محمّل ومفيش نت. حمّل السورة الأول.'); }
+  };
+  const listen = async () => {
+    if (playing) { sp.pause(); setPlaying(false); queue.current = null; return; }
+    const list: number[] = [];
+    if (res && bad >= 0 && done) list.push(ref[bad].ayah);
+    else for (let a = from; a <= to; a++) list.push(a);
+    const p = await playUri(sheikh, sn, list[0]);
+    if (!p.local) {
+      const net = await fetch('https://cdn.islamic.network/', { method: 'HEAD' }).then(() => true).catch(() => false);
+      if (!net) { Alert.alert('مفيش نت', 'الصوت ده مش محمّل على الموبايل. حمّل السورة الأول من الزرار اللي تحت وبعدها تسمعها أوفلاين.'); return; }
+    }
+    playAyah(list, 0);
+  };
+  useEffect(() => {
+    if (spSt.didJustFinish && queue.current) { const q = queue.current; playAyah(q.list, q.idx + 1); }
+  }, [spSt.didJustFinish]);
+  useEffect(() => { if (rec && playing) { sp.pause(); setPlaying(false); queue.current = null; } }, [rec]);
+
+  // wrong-word detection: sound once per word, never on repeats; strict mode halts
+  useEffect(() => {
+    if (!rec || done) return;
+    const { start, raw } = rawRef.current;
+    if (haltRef.current) {
+      if (raw[0] === 'ok' || raw[0] === 'close') { haltRef.current = null; setHalt(null); setHaltWaited(false); }
+      else if (hwRef.current.length - base.current.off >= 2 && !haltWaited) setHaltWaited(true);
+      return;
+    }
+    for (let j = 0; j < raw.length; j++) {
+      const i = start + j;
+      if ((raw[j] !== 'wrong' && raw[j] !== 'missing') || sticky.current[i] || errFired.current[i]) continue;
+      let later = 0;
+      for (let q = j + 1; q < raw.length; q++) if (raw[q] === 'ok' || raw[q] === 'close') later++;
+      if (later < 2) continue;
+      errFired.current[i] = true;
+      if (errSound) {
+        errTone().then((u) => { tone.volume = 0.5; tone.replace({ uri: u }); tone.play(); }).catch(() => {});
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      }
+      if (strict) {
+        const w = lastWords.current;
+        for (let q = base.current.refStart; q < i; q++) if (w[q]) frozen.current[q] = w[q];
+        base.current = { refStart: i, off: hwRef.current.length };
+        haltRef.current = { k: i, at: Date.now() }; setHalt({ k: i, at: Date.now() }); setHaltWaited(false);
+        setRev((x) => x + 1);
+      }
+      break;
+    }
+  }, [res, rec]);
+  useEffect(() => {
+    if (!halt) return;
+    const t = setTimeout(() => setHaltWaited(true), 6000);
+    return () => clearTimeout(t);
+  }, [halt]);
+  const skipWord = () => {
+    const h = haltRef.current; if (!h) return;
+    frozen.current[h.k] = { ref: ref[h.k], status: 'wrong', heard: lastWords.current[h.k]?.heard };
+    base.current = { refStart: h.k + 1, off: hwRef.current.length };
+    haltRef.current = null; setHalt(null); setHaltWaited(false); setRev((x) => x + 1);
+  };
+
+  // auto-scroll: keep the word being recited near the middle, pause after a manual swipe
+  const offs = useMemo(() => {
+    const o: number[] = []; let c = 0; let la = 0;
+    ref.forEach((w, i) => { if (w.ayah !== la) { if (la) c += 6; la = w.ayah; } o.push(c); c += w.text.length + 1; });
+    return o;
+  }, [ref]);
+  const curIdx = res ? (halt ? halt.k : (() => { let m = -1; res.words.forEach((w, i) => { if (w.status === 'ok' || w.status === 'close') m = i; }); return m; })()) : -1;
+  useEffect(() => {
+    if (!rec || curIdx < 0 || Date.now() < pauseUntil.current) return;
+    const lines = lineInfo.current; if (!lines.length) return;
+    let acc = 0, li = lines.length - 1;
+    for (let i = 0; i < lines.length; i++) { acc += lines[i].len; if (offs[Math.min(curIdx + 1, offs.length - 1)] <= acc) { li = i; break; } }
+    if (li === lastLine.current) return;
+    lastLine.current = li;
+    const y = Math.max(0, cardY.current + 18 + lines[li].y + lines[li].h / 2 - viewH.current * 0.42);
+    scrollRef.current?.scrollTo({ y, animated: true });
+  }, [curIdx, rec]);
 
   const load = async () => {
     setStage('loading');
@@ -111,7 +269,7 @@ export default function TarteelScreen() {
     AsyncStorage.setItem('tarteel-sel', JSON.stringify({ sn: n, from: f, to: t }));
   };
 
-  const reset = () => { sticky.current = {}; setHeard(''); setDone(false); setShown({}); };
+  const reset = () => { sticky.current = {}; frozen.current = {}; errFired.current = {}; base.current = { refStart: 0, off: 0 }; haltRef.current = null; setHalt(null); setHaltWaited(false); lastLine.current = -1; setHeard(''); setDone(false); setShown({}); };
 
   const startRec = async () => {
     if (busy) return;
@@ -136,7 +294,7 @@ export default function TarteelScreen() {
   const stopRec = async () => {
     clearInterval(timer.current);
     if (busy) return;
-    setBusy(true); setRec(false);
+    setBusy(true); setRec(false); haltRef.current = null; setHalt(null);
     Animated.timing(pulse, { toValue: 0, duration: 200, useNativeDriver: true }).start();
     const t = await tarteelStop();
     setHeard(t); setDone(true); setBusy(false);
@@ -223,7 +381,10 @@ export default function TarteelScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 16 }}>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 16 }}
+        onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; }}
+        onScrollBeginDrag={() => { pauseUntil.current = Date.now() + 4000; }}
+        scrollEventThrottle={50}>
         <Segmented items={[{ id: 'fix', label: 'تصحيح الكلمات', icon: 'check' }, { id: 'hifz', label: 'وضع الحفظ', icon: 'bookmark' }]} value={mode} onChange={(m) => { setMode(m as any); setShown({}); }} />
 
         <Glass style={{ marginTop: 12, padding: 14 }}>
@@ -236,11 +397,47 @@ export default function TarteelScreen() {
           <Stepper label="إلى آية" value={to} min={from} max={Math.min(total, from + MAX_AYAHS - 1)} fmt={toAr} onChange={(v) => { if (rec) return; setSel(sn, from, v); reset(); }} />
         </Glass>
 
-        <Glass strong style={{ marginTop: 12, padding: 18 }}>
-          <Text style={[s.text, ff]}>{wordNodes}</Text>
+        <Glass style={{ marginTop: 12, padding: 14 }}>
+          <Text style={s.setLbl}>لو غلطت في كلمة</Text>
+          <Segmented items={[{ id: 'cont', label: 'كمّل وورّيني في الآخر' }, { id: 'strict', label: 'وقّفني عند الغلط' }]} value={strict ? 'strict' : 'cont'} onChange={(m) => { if (rec) return; const v = m === 'strict'; setStrict(v); saveOpts(v, errSound); }} />
+          <View style={s.setRow}>
+            <Switch value={errSound} onValueChange={(v) => { setErrSound(v); saveOpts(strict, v); }} trackColor={{ true: colors.primary, false: colors.glass }} />
+            <Text style={s.setTxt}>صوت تنبيه هادي عند الكلمة الغلط</Text>
+          </View>
+          <TouchableOpacity activeOpacity={0.8} onPress={() => !rec && setPickSheikh(true)} style={s.pickRow}>
+            <Icon name="chevL" size={18} color={colors.gold} />
+            <Text style={s.pickName}>{SHEIKHS.find((x) => x.id === sheikh)?.name}</Text>
+            <Text style={s.pickLbl}>الشيخ</Text>
+          </TouchableOpacity>
+          <View style={s.setRow}>
+            <TouchableOpacity activeOpacity={0.85} onPress={listen} style={[s.mini, { backgroundColor: colors.primary }]}>
+              <Text style={s.miniTxt}>{playing ? 'إيقاف' : bad >= 0 && done ? 'اسمع الآية الصح' : 'اسمع الشيخ'}</Text>
+            </TouchableOpacity>
+            <View style={{ flex: 1 }} />
+            {saved.total > 0 && saved.have === saved.total && !dlProg ? (
+              <>
+                <TouchableOpacity onPress={askDelete}><Text style={s.delTxt}>مسح</Text></TouchableOpacity>
+                <Text style={[s.setTxt, { color: colors.primary, marginLeft: 12 }]}>محمّلة ✓ أوفلاين</Text>
+              </>
+            ) : (
+              <TouchableOpacity activeOpacity={0.85} onPress={askDownload} style={[s.mini, { backgroundColor: colors.glassStrong }]}>
+                <Text style={[s.miniTxt, { color: colors.text }]}>{dlProg ? 'إيقاف ' + toAr(dlProg.done) + '/' + toAr(dlProg.total) : 'تحميل السورة' + (size ? ' (' + mb(size) + ' ميجا)' : '') + (saved.have > 0 ? ' · ' + toAr(saved.have) + '/' + toAr(saved.total) : '')}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </Glass>
+
+        <View onLayout={(e) => { cardY.current = e.nativeEvent.layout.y; }}><Glass strong style={{ marginTop: 12, padding: 18 }}>
+          {halt && (
+            <View style={s.banner}>
+              <Text style={s.bannerTxt}>وقفنا عند كلمة <Text style={[{ fontWeight: '700', fontSize: 20 }, ff]}>{ref[halt.k]?.text}</Text>. اقرأها تاني وكمّل.</Text>
+              {haltWaited && <TouchableOpacity onPress={skipWord} style={[s.mini, { backgroundColor: colors.glassStrong, alignSelf: 'flex-start', marginTop: 8 }]}><Text style={[s.miniTxt, { color: colors.text }]}>تخطّي الكلمة وكمّل</Text></TouchableOpacity>}
+            </View>
+          )}
+          <Text style={[s.text, ff]} onTextLayout={(e) => { let c = 0; lineInfo.current = e.nativeEvent.lines.map((l) => ({ y: l.y, h: l.height, len: l.text.length })); }}>{wordNodes}</Text>
           {mode === 'hifz' && !heardAny && <Text style={s.hint}>النص مخفي. اضغط الميكروفون وابدأ احفظ. تقدر تلمس أي كلمة تظهرها.</Text>}
           {mode === 'fix' && !heardAny && <Text style={s.hint}>اضغط الميكروفون واقرأ الآيات. الكلمة الصح بتخضرّ والغلط بيحمرّ.</Text>}
-        </Glass>
+        </Glass></View>
 
         {(rec || heardAny) && (
           <Glass style={{ marginTop: 12, padding: 12 }}>
@@ -282,6 +479,19 @@ export default function TarteelScreen() {
         <Text style={s.micLbl}>{busy ? 'بنراجع…' : rec ? 'بنسمعك… اضغط للإيقاف' : heardAny ? 'اضغط لإعادة المحاولة' : 'اضغط وابدأ القراءة'}</Text>
         </View>
       </View>
+
+      <Modal visible={pickSheikh} transparent animationType="fade" onRequestClose={() => setPickSheikh(false)}>
+        <View style={s.modalBg}>
+          <Glass strong style={s.modal}>
+            <FlatList data={SHEIKHS} keyExtractor={(x) => x.id} renderItem={({ item }) => (
+              <TouchableOpacity style={s.srow} onPress={() => { setSheikhId(item.id); setSheikh(item.id); setPickSheikh(false); }}>
+                <Text style={[s.sname, item.id === sheikh && { color: colors.primary }]}>{item.name}</Text>
+              </TouchableOpacity>
+            )} />
+          </Glass>
+          <TouchableOpacity onPress={() => setPickSheikh(false)} style={s.close}><Text style={{ color: colors.text }}>إغلاق</Text></TouchableOpacity>
+        </View>
+      </Modal>
 
       <Modal visible={pick} transparent animationType="fade" onRequestClose={() => setPick(false)}>
         <View style={s.modalBg}>
@@ -341,5 +551,13 @@ const s = lazyStyles(() => StyleSheet.create({
   snum: { color: colors.gold, width: 34, fontSize: 14 },
   sname: { color: colors.text, fontSize: 17, flex: 1, textAlign: 'right' },
   scount: { color: colors.muted, fontSize: 12, marginLeft: 10 },
+  setLbl: { color: colors.muted, fontSize: 12.5, textAlign: 'right', marginBottom: 6 },
+  setRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
+  setTxt: { color: colors.text, fontSize: 13.5, flex: 0 },
+  mini: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18 },
+  miniTxt: { color: '#0B1512', fontSize: 13, fontWeight: '700' },
+  delTxt: { color: BAD, fontSize: 13 },
+  banner: { backgroundColor: colors.glass, borderRadius: 12, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: colors.gold + '66' },
+  bannerTxt: { color: colors.text, fontSize: 14.5, textAlign: 'right', lineHeight: 24 },
   close: { alignSelf: 'center', marginTop: 12, paddingHorizontal: 26, paddingVertical: 10, borderRadius: 22, backgroundColor: colors.glassStrong },
 }));
