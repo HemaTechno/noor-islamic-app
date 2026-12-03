@@ -126,7 +126,7 @@ export default function TarteelScreen() {
   useEffect(() => {
     Font.loadAsync({ [FONT]: require('../../assets/fonts/AmiriQuran.ttf') }).then(() => setFontReady(true)).catch(() => {});
     AsyncStorage.getItem('tarteel-sel').then((v) => {
-      try { if (v) { const o = JSON.parse(v); setSn(o.sn); setFrom(o.from); setTo(o.to); } } catch {}
+      try { if (v) { const o = JSON.parse(v); const q = QURAN[o.sn - 1]; if (q) { setSn(o.sn); setFrom(1); setTo(Math.min(q.ayahs.length, MAX_AYAHS)); } } } catch {}
     });
     (async () => {
       if (await modelPresent()) load(); else setStage('need');
@@ -357,9 +357,16 @@ export default function TarteelScreen() {
   const statusOf = (i: number) => (res ? res.words[i].status : 'pending');
   const heardAny = !!res && res.heardCount > 0;
   const recited = res ? res.counts.ok + res.counts.close + res.counts.wrong + res.counts.missing : 0;
-  const realExtras = res ? res.extras.filter((e) => !e.repeat) : [];
+  // one source of truth for every number on screen: right = ok + close, wrong = wrong + missing, out of the words actually reached
+  const nRight = res ? res.counts.ok + res.counts.close : 0;
+  const nWrong = res ? res.counts.wrong + res.counts.missing : 0;
+  const nSpan = res ? res.words.length - base.current.refStart : 0;
+  // words said before the chosen range or after it are not mistakes; only extra words in the middle count
+  const midExtras = res ? res.extras.filter((e) => !e.repeat && e.before > 0 && e.before < nSpan) : [];
+  const outside = res ? res.extras.filter((e) => !e.repeat && (e.before === 0 || e.before >= nSpan)) : [];
   const repeats = res ? res.extras.filter((e) => e.repeat) : [];
-  const pct = recited > 0 && res ? Math.round(((res.counts.ok + res.counts.close * 0.5) / (recited + realExtras.length)) * 100) : 0;
+  const realExtras = midExtras;
+  const pct = nRight + nWrong > 0 ? Math.round((nRight / (nRight + nWrong)) * 100) : 0;
 
   const wordNodes: React.ReactNode[] = [];
   let lastAyah = 0;
@@ -374,13 +381,13 @@ export default function TarteelScreen() {
     if (mode === 'fix' || done) {
       if (st === 'ok') style = [s.w, { color: colors.primary }];
       else if (st === 'close') style = [s.w, { color: colors.gold }];
-      else if (st === 'wrong' || st === 'missing') style = [s.w, { color: BAD, textDecorationLine: 'underline' }];
+      else if (st === 'wrong' || st === 'missing') style = [s.w, { color: BAD }];
       else style = [s.w, { color: heardAny ? colors.muted : colors.text }];
     } else {
       const first = i === bad;
       const hid = !!halt && halt.k === i && !revealed;
       if (hid) style = [s.w, { color: 'transparent', backgroundColor: BAD + '55' }];
-      else if (first) style = [s.w, { color: BAD, textDecorationLine: 'underline' }];
+      else if (first) style = [s.w, { color: BAD }];
       else if ((st === 'ok' || st === 'close') && (bad < 0 || i < bad))  style = [s.w, { color: colors.primary }];
       else if (shown[i]) style = [s.w, { color: colors.gold }];
       else style = [s.w, { color: 'transparent', backgroundColor: colors.glassStrong }]; // a blank where the hidden word is, as wide as the word
@@ -424,15 +431,13 @@ export default function TarteelScreen() {
             <Text style={s.pickName}>{SHEIKHS.find((x) => x.id === sheikh)?.name}</Text>
             <Text style={s.pickLbl}>الشيخ</Text>
           </TouchableOpacity>
-          <View style={s.setRow}>
+          <View style={[s.setRow, { flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' }]}>
             <TouchableOpacity activeOpacity={0.85} onPress={listen} style={[s.mini, { backgroundColor: colors.primary }]}>
               <Text style={s.miniTxt}>{playing ? 'إيقاف' : bad >= 0 && done ? 'اسمع الآية الصح' : 'اسمع الشيخ'}</Text>
             </TouchableOpacity>
-            <View style={{ flex: 1 }} />
             {saved.total > 0 && saved.have === saved.total && !dlProg ? (
               <>
-                <TouchableOpacity onPress={askDelete}><Text style={s.delTxt}>مسح</Text></TouchableOpacity>
-                <Text style={[s.setTxt, { color: colors.primary, marginLeft: 12 }]}>محمّلة ✓ أوفلاين</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><Text style={[s.setTxt, { color: colors.primary }]}>محمّلة ✓ أوفلاين</Text><TouchableOpacity onPress={askDelete} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}><Text style={s.delTxt}>مسح</Text></TouchableOpacity></View>
               </>
             ) : (
               <TouchableOpacity activeOpacity={0.85} onPress={askDownload} style={[s.mini, { backgroundColor: colors.glassStrong }]}>
@@ -458,8 +463,8 @@ export default function TarteelScreen() {
               <TouchableOpacity activeOpacity={0.85} style={[s.mini, { backgroundColor: colors.glassStrong }]} onPress={() => setShown({})}><Text style={[s.miniTxt, { color: colors.text }]}>إخفاء الكل</Text></TouchableOpacity>
               <TouchableOpacity activeOpacity={0.85} style={[s.mini, { backgroundColor: colors.glassStrong }]} onPress={() => { const k = res ? res.words.findIndex((w, i) => w.status !== 'ok' && w.status !== 'close' && !shown[i]) : 0; const j = k < 0 ? 0 : k; setShown((x) => ({ ...x, [j]: true })); }}><Text style={[s.miniTxt, { color: colors.text }]}>تلميح</Text></TouchableOpacity>
               <View style={{ flex: 1 }} />
-              <Text style={[s.cnt, { color: colors.primary }]}>{toAr(res ? res.counts.ok + res.counts.close : 0)} ✓</Text>
-              {done && <Text style={[s.cnt, { color: BAD }]}>{toAr(res ? res.counts.wrong + res.counts.missing : 0)} ✗</Text>}
+              <Text style={[s.cnt, { color: colors.primary }]}>{toAr(nRight)} ✓</Text>
+              {done && <Text style={[s.cnt, { color: BAD }]}>{toAr(nWrong)} ✗</Text>}
             </View>
           )}
           {isFull(sheikh) && <Text style={s.hint}>صوت الشيخ ده متاح للسورة كاملة، وبيشتغل من أولها.</Text>}
@@ -476,7 +481,7 @@ export default function TarteelScreen() {
         {res && heardAny && (
           <Glass style={{ marginTop: 12, padding: 14 }}>
             {done && <Text style={s.cheer}>{pct >= 95 ? 'ما شاء الله، قراءة ممتازة' : pct >= 80 ? 'ما شاء الله، قراءة حلوة' : pct >= 50 ? 'بداية طيبة، شوية كلمات بس تراجعها' : 'خطوة حلوة. جرّب تاني على مهلك'}</Text>}
-            {done && <Text style={s.score}>{toAr(pct)}٪ صحيحة <Text style={s.scoreSub}>({toAr(res.counts.ok + res.counts.close)} من {toAr(recited + realExtras.length)} كلمة)</Text></Text>}
+            {done && <Text style={s.score}>{toAr(pct)}٪ صحيحة <Text style={s.scoreSub}>({toAr(nRight)} من {toAr(nRight + nWrong)} كلمة)</Text></Text>}
             {mode === 'hifz' && bad >= 0 && (
               <Text style={s.line}>وقفت عند كلمة: <Text style={[s.lineW, ff]}>{ref[bad].text}</Text></Text>
             )}
@@ -488,8 +493,9 @@ export default function TarteelScreen() {
             {mode === 'fix' && realExtras.map((e, i) => (
               <Text key={'x' + i} style={s.line}>سمعنا كلمة زيادة: <Text style={[s.lineW, { color: colors.gold }]}>{e.heard}</Text></Text>
             ))}
-            {repeats.length > 0 && <Text style={s.line}>تكرار (مش غلط): <Text style={s.lineW}>{repeats.map((e) => e.heard).join(' ')}</Text></Text>}
-            {done && mode === 'fix' && res.counts.wrong + res.counts.missing + realExtras.length === 0 && <Text style={s.line}>ما لقيناش أخطاء. ما شاء الله.</Text>}
+            {repeats.length > 0 && <Text style={s.line}>كرّرت جزء من الآيات، وده مش محسوب غلط ولا بيأثر على النتيجة.</Text>}
+            {outside.length > 0 && <Text style={s.line}>قلت كلمات برّه الآيات المختارة، وما اتحسبتش في النتيجة.</Text>}
+            {done && mode === 'fix' && nWrong + realExtras.length === 0 && <Text style={s.line}>ما لقيناش أخطاء. ما شاء الله.</Text>}
             <Text style={s.fine}>التعرّف الآلي مش معصوم ويمكن يغلط في السمع، خصوصًا مع الضوضاء. ده مساعد للمراجعة، مش بديل للمعلّم، وما بيحكمش على أحكام التجويد.</Text>
           </Glass>
         )}
