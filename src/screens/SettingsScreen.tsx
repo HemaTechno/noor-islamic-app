@@ -7,12 +7,12 @@ import { ColorPicker, Slider } from '../components/ColorPicker';
 import { Icon, IconName } from '../components/Icon';
 import { Screen } from '../components/Glass';
 import { PhotoCrop } from '../components/PhotoCrop';
-import { Card, Chip, Section, Sidebar, useRail, Stepper, Swatch, Title, ToggleRow } from '../components/ui';
+import { Card, Chip, Segmented, Section, Sidebar, useRail, Stepper, Swatch, Title, ToggleRow } from '../components/ui';
 import { useSettings } from '../useSettings';
 import { PRAYER_KEYS, PrayerKey } from '../settings';
 import { THEMES, colors, lazyStyles } from '../theme';
 import { METHODS, PRAYER_NAMES } from '../prayer';
-import { SOUNDS, reschedule } from '../notifications';
+import { SOUNDS, reschedule, DEFAULT_ADHAN } from '../notifications';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Application from 'expo-application';
 import { PREVIEW } from '../sounds';
@@ -117,26 +117,41 @@ export default function SettingsScreen() {
   };
   const removeSound = (id: string) => commit((x) => {
     x.customSounds = (x.customSounds || []).filter((c) => c.id !== id);
-    PRAYER_KEYS.forEach((k) => { if (x.sound[k] === id) x.sound[k] = 'adhan_1'; });
+    PRAYER_KEYS.forEach((k) => { if (x.sound[k] === id) x.sound[k] = DEFAULT_ADHAN; });
   });
   const playing = !!prev;
   const togglePreview = (id: string) => {
-    if (playing) { setPrev(null); try { player.pause(); } catch {} return; }
+    if (prev === id) { setPrev(null); try { player.pause(); } catch {} return; }
     if (srcFor(id)) { setPrev(null); setTimeout(() => setPrev(id), 60); }
   };
-  const SoundChips = ({ keys, current }: { keys: PrayerKey[]; current: string }) => (
-    <View>
-    <TouchableOpacity onPress={() => togglePreview(current)} activeOpacity={0.8}
-      style={{ alignSelf: 'flex-end', flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: playing ? colors.gold : colors.primary, marginBottom: 8 }}>
-      <Icon name={playing ? 'close' : 'volume'} size={15} color={playing ? colors.gold : colors.text} />
-      <Text style={{ color: colors.text, fontSize: 13.5 }}>{playing ? 'إيقاف الصوت' : 'تشغيل الصوت المختار'}</Text>
-    </TouchableOpacity>
-    <View style={s.wrap}>
-      {SOUNDS.map((o) => <Chip key={o.id} label={o.label} on={current === o.id} onPress={() => pickSound(keys, o.id)} />)}
-      {customList.map((o) => <Chip key={o.id} label={o.label} on={current === o.id} onPress={() => pickSound(keys, o.id)} />)}
-    </View>
-    </View>
-  );
+  const known = (id: string) => id === 'default' || id === 'none' || SOUNDS.some((o) => o.id === id) || customList.some((c) => c.id === id);
+  const SoundChips = ({ keys, current }: { keys: PrayerKey[]; current: string }) => {
+    const cur = known(current) ? current : DEFAULT_ADHAN;
+    const rows = [...SOUNDS.filter((o) => o.file), ...customList.map((c) => ({ id: c.id, label: c.label, file: 'x' }))];
+    const chips = SOUNDS.filter((o) => !o.file);
+    return (
+      <View>
+        {rows.map((o) => {
+          const on = cur === o.id; const pl = prev === o.id;
+          return (
+            <View key={o.id} style={[s.sndRow, on && { borderColor: colors.primary, backgroundColor: colors.primary + '1F' }]}>
+              <TouchableOpacity onPress={() => pickSound(keys, o.id)} activeOpacity={0.85} style={[s.sndBtn, on ? { backgroundColor: colors.primary } : { borderWidth: 1, borderColor: colors.glassBorder }]}>
+                <Icon name="check" size={14} color={on ? '#0B1512' : colors.muted} />
+                <Text style={{ color: on ? '#0B1512' : colors.text, fontSize: 12.5, fontWeight: '700' }}>{on ? 'مختار' : 'اختيار'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => togglePreview(o.id)} activeOpacity={0.85} style={[s.sndPlay, pl && { backgroundColor: colors.gold + '33', borderColor: colors.gold }]}>
+                <Icon name={pl ? 'close' : 'volume'} size={17} color={pl ? colors.gold : colors.text} />
+              </TouchableOpacity>
+              <Text style={s.sndName}>{o.label}</Text>
+            </View>
+          );
+        })}
+        <View style={[s.wrap, { marginTop: 8 }]}>
+          {chips.map((o) => <Chip key={o.id} label={o.label} on={cur === o.id} onPress={() => pickSound(keys, o.id)} />)}
+        </View>
+      </View>
+    );
+  };
 
   return (
     <Screen>
@@ -268,6 +283,21 @@ export default function SettingsScreen() {
           {PRAYER_KEYS.map((k) => <ToggleRow key={k} label={PRAYER_NAMES[k]} value={st.alert[k]} onChange={(v) => commit((x) => { x.alert[k] = v; })} />)}
           <Stepper label="تذكير قبل الصلاة (دقيقة، 0 = إيقاف)" value={st.preMin} min={0} max={60} step={5} onChange={(v) => commit((x) => { x.preMin = v; })} />
           <ToggleRow label="الإقامة بعد الأذان (رسالة وعدّاد، والقفل يبدأ بعدها)" value={st.iqamaOn !== false} onChange={(v) => commit((x) => { x.iqamaOn = v; })} />
+          {st.iqamaOn !== false && (
+            <View style={{ marginTop: 10 }}>
+              <Text style={s.sndName}>صوت الإقامة بصوت مشاري راشد</Text>
+              <View style={{ marginTop: 8 }}>
+                <Segmented items={[{ id: 'on', label: 'تفعيل' }, { id: 'off', label: 'إيقاف' }]} value={st.iqamaSound ? 'on' : 'off'} onChange={(v) => commit((x) => { x.iqamaSound = v === 'on'; })} />
+              </View>
+              <View style={[s.sndRow, { marginTop: 8 }]}>
+                <TouchableOpacity onPress={() => togglePreview('iqama_1')} activeOpacity={0.85} style={[s.sndBtn, { borderWidth: 1, borderColor: colors.glassBorder }]}>
+                  <Icon name={prev === 'iqama_1' ? 'close' : 'volume'} size={14} color={colors.text} />
+                  <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700' }}>{prev === 'iqama_1' ? 'إيقاف' : 'تجربة الصوت'}</Text>
+                </TouchableOpacity>
+                <Text style={s.sndName}>يشتغل وقت الإقامة بعد الأذان</Text>
+              </View>
+            </View>
+          )}
           {st.iqamaOn !== false && (['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((k) => (
             <Stepper key={k} label={`إقامة ${PRAYER_NAMES[k]} بعد الأذان (دقيقة)`} value={st.iqamaMins?.[k] ?? 15} min={1} max={60} step={1} onChange={(v) => commit((x) => { x.iqamaMins = { ...(x.iqamaMins || {}), [k]: v } as any; })} />
           ))}
@@ -326,6 +356,10 @@ const s = lazyStyles(() => StyleSheet.create({
   container: { padding: 20, paddingTop: 56, paddingBottom: 150 },
   tabs: { flexDirection: 'row-reverse', gap: 8, paddingVertical: 4 },
   tab: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
+  sndRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 8 },
+  sndName: { flex: 1, color: colors.text, fontSize: 15, textAlign: 'right' },
+  sndBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14 },
+  sndPlay: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   wrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
   lbl: { color: colors.muted, textAlign: 'right', marginTop: 12, marginBottom: 8, fontSize: 14 },
   hint: { color: colors.muted, textAlign: 'right', fontSize: 12, marginTop: 8, lineHeight: 19 },
