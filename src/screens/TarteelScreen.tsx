@@ -53,7 +53,7 @@ export default function TarteelScreen() {
   const surah = QURAN[sn - 1];
   const total = surah.ayahs.length;
   const ref = useMemo(() => refWords(surah, from, to), [surah, from, to]);
-  const res: AlignResult | null = useMemo(() => (heard || done ? align(ref, hearWords(heard, ref, from === 1)) : null), [ref, heard, from, done]);
+  const res: AlignResult | null = useMemo(() => (heard || done ? align(ref, hearWords(heard, ref, from === 1), rec && !done) : null), [ref, heard, from, done, rec]);
   const bad = res ? firstProblem(res) : -1;
 
   useEffect(() => {
@@ -112,9 +112,9 @@ export default function TarteelScreen() {
       const p = tarteelPoll();
       if (!p) return;
       setHeard(p.text);
-      Animated.timing(pulse, { toValue: p.level, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+      Animated.timing(pulse, { toValue: p.level, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
       if (!p.rec) stopRec();
-    }, 280);
+    }, 180);
   };
 
   const stopRec = async () => {
@@ -190,7 +190,7 @@ export default function TarteelScreen() {
     } else {
       const first = i === bad;
       if (first) style = [s.w, { color: BAD, textDecorationLine: 'underline' }];
-      else if ((st === 'ok' || st === 'close') && (bad < 0 || i < bad)) style = [s.w, { color: colors.primary }];
+      else if ((st === 'ok' || st === 'close') && (bad < 0 || i < bad))  style = [s.w, { color: colors.primary }];
       else if (shown[i]) style = [s.w, { color: colors.gold }];
       else { txt = '•'.repeat(Math.max(2, Math.min(7, Math.round(w.norm.length * 0.9)))); style = [s.w, { color: colors.muted, letterSpacing: 2 }]; }
     }
@@ -223,6 +223,12 @@ export default function TarteelScreen() {
           {mode === 'hifz' && !heardAny && <Text style={s.hint}>النص مخفي. اضغط الميكروفون وابدأ احفظ. تقدر تلمس أي كلمة تظهرها.</Text>}
           {mode === 'fix' && !heardAny && <Text style={s.hint}>اضغط الميكروفون واقرأ الآيات. الكلمة الصح بتخضرّ والغلط بيحمرّ.</Text>}
         </Glass>
+
+        {rec && (
+          <Glass style={{ marginTop: 12, padding: 12 }}>
+            <Text style={s.live}>{heard ? 'سمعنا: ' + heard : 'ابدأ القراءة… بنسمعك'}</Text>
+          </Glass>
+        )}
 
         {res && heardAny && (
           <Glass style={{ marginTop: 12, padding: 14 }}>
@@ -291,6 +297,7 @@ const s = lazyStyles(() => StyleSheet.create({
   text: { fontSize: 29, lineHeight: 58, textAlign: 'right', writingDirection: 'rtl', color: colors.text },
   w: { fontSize: 29 },
   mark: { color: colors.gold, fontSize: 22 },
+  live: { color: colors.muted, fontSize: 14, textAlign: 'right', lineHeight: 22 },
   hint: { color: colors.muted, textAlign: 'center', fontSize: 12.5, marginTop: 10, lineHeight: 19 },
   score: { color: colors.gold, fontSize: 22, fontWeight: '700', textAlign: 'right' },
   scoreSub: { color: colors.muted, fontSize: 13, fontWeight: '400' },
