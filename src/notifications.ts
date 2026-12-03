@@ -8,16 +8,13 @@ import { DHIKR_CLIPS, loadSettings, PRAYER_KEYS, Settings } from './settings';
 
 export { PRAYER_NAMES };
 
+export const DEFAULT_ADHAN = 'adhan_9';
 export type SoundOption = { id: string; label: string; file: string | null };
 // ids match the files bundled by the expo-notifications plugin (res/raw)
 export const SOUNDS: SoundOption[] = [
-  { id: 'adhan_5', label: 'مشاري العفاسي', file: 'adhan_5.mp3' },
-  { id: 'adhan_6', label: 'أذان مصر', file: 'adhan_6.mp3' },
-  { id: 'adhan_7', label: 'محمد الدمرداش', file: 'adhan_7.mp3' },
-  { id: 'adhan_1', label: 'أذان ١', file: 'adhan_1.ogg' },
-  { id: 'adhan_2', label: 'أذان ٢', file: 'adhan_2.ogg' },
-  { id: 'adhan_3', label: 'أذان ٣', file: 'adhan_3.ogg' },
-  { id: 'adhan_4', label: 'أذان ٤', file: 'adhan_4.mp3' },
+  { id: 'adhan_8', label: 'الشيخ عبدالباسط', file: 'adhan_8.mp3' },
+  { id: 'adhan_9', label: 'الشيخ ياسر الدوسري', file: 'adhan_9.mp3' },
+  { id: 'adhan_10', label: 'الشيخ ناصر القطامي', file: 'adhan_10.mp3' },
   { id: 'default', label: 'نغمة الجهاز', file: null },
   { id: 'none', label: 'صامت', file: null },
 ];
@@ -79,17 +76,17 @@ const at = (d: Date, h: number, m: number) => { const x = new Date(d); x.setHour
 
 function resolveSound(id: string, s: Settings): string {
   if (id === 'default' || id === 'none') return id;
-  if (id.startsWith('custom_')) { const c = (s.customSounds || []).find((x) => x.id === id); return c ? 'uri:' + c.uri : 'adhan_1'; }
-  return SOUNDS.some((o) => o.id === id) ? id : 'adhan_1';
+  if (id.startsWith('custom_')) { const c = (s.customSounds || []).find((x) => x.id === id); return c ? 'uri:' + c.uri : DEFAULT_ADHAN; }
+  return SOUNDS.some((o) => o.id === id) ? id : DEFAULT_ADHAN;
 }
 
-type Ev = { t: number; title: string; body: string; sound: string; iqama?: number };
+type Ev = { t: number; title: string; body: string; sound: string; iqama?: number; iqamaSnd?: boolean };
 
 function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<string, boolean>) {
   const entries: any[] = [];
   const events: Ev[] = [];
   const now = Date.now();
-  const push = (t: Date, title: string, body: string, sound: string, iqama?: number) => { if (t.getTime() > now || (iqama && t.getTime() + iqama * 60000 > now)) events.push(iqama ? { t: t.getTime(), title, body, sound, iqama } : { t: t.getTime(), title, body, sound }); };
+  const push = (t: Date, title: string, body: string, sound: string, iqama?: number) => { if (t.getTime() > now || (iqama && t.getTime() + iqama * 60000 > now)) events.push(iqama ? { t: t.getTime(), title, body, sound, iqama, ...(s.iqamaSound ? { iqamaSnd: true } : {}) } : { t: t.getTime(), title, body, sound }); };
   for (let d = 0; d < 14; d++) {
     const day = new Date();
     day.setDate(day.getDate() + d);
@@ -197,4 +194,4 @@ export async function reschedule() {
     try { const raw = await AsyncStorage.getItem(COORD_KEY); if (raw) c = JSON.parse(raw); } catch {}
   }
   return schedulePrayerAlerts(c || { latitude: 30.0444, longitude: 31.2357 });
-}
+    }
