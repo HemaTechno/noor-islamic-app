@@ -46,6 +46,8 @@ export default function TarteelScreen() {
   const [rec, setRec] = useState(false);
   const [busy, setBusy] = useState(false);
   const [heard, setHeard] = useState('');
+  const [fixedTxt, setFixedTxt] = useState('');
+  const [revealed, setRevealed] = useState(false);
   const [done, setDone] = useState(false);
   const [shown, setShown] = useState<Record<number, boolean>>({});
   const [strict, setStrict] = useState(false);
@@ -93,11 +95,21 @@ export default function TarteelScreen() {
     const live = rec && !done;
     const b = base.current;
     const sub = align(ref.slice(b.refStart), hw.slice(b.off), live);
+    // a word only turns green for good when it is backed by finished audio (a phrase the mic already closed) or when a later word was heard after it:
+    // the model completes known ayahs from a half-heard phrase, so the live tail is never trusted on its own
+    const fx = hearWords(fixedTxt, ref, from === 1);
+    const subF = align(ref.slice(b.refStart), fx.slice(b.off), false);
+    let lastOk = -1;
+    sub.words.forEach((w, q) => { if (w.status === 'ok' || w.status === 'close') lastOk = q; });
     rawRef.current = { start: b.refStart, raw: sub.words.map((w) => w.status) };
     const words: Aligned[] = ref.map((rw, i) => {
       if (i < b.refStart) return frozen.current[i] || { ref: rw, status: 'pending' as const };
       const w = sub.words[i - b.refStart];
-      if (w.status === 'ok' || w.status === 'close') { sticky.current[i] = { status: w.status, heard: w.heard }; return w;  }
+      if (w.status === 'ok' || w.status === 'close') {
+        const fs = subF.words[i - b.refStart].status;
+        if (!live || fs === 'ok' || fs === 'close' || i - b.refStart < lastOk) { sticky.current[i] = { status: w.status, heard: w.heard }; return w; }
+        return { ref: rw, status: 'pending' as const };
+      }
       const k = sticky.current[i];
       if (k) return { ref: rw, status: k.status, heard: k.heard };
       if (haltRef.current && haltRef.current.k === i) return { ref: rw, status: 'wrong' as const };
@@ -108,7 +120,7 @@ export default function TarteelScreen() {
     words.forEach((w) => { counts[w.status]++; });
     lastWords.current = words;
     return { ...sub, words, counts, heardCount: hw.length };
-  }, [ref, hw, heard, done, rec, rev]);
+  }, [ref, hw, heard, fixedTxt, done, rec, rev]);
   const bad = res ? firstProblem(res) : -1;
 
   useEffect(() => {
@@ -198,14 +210,14 @@ export default function TarteelScreen() {
       if (later < 2) continue;
       errFired.current[i] = true;
       if (errSound) {
-        errTone().then((u) => { tone.volume = 0.5; tone.replace({ uri: u }); tone.play(); }).catch(() => {});
+        errTone().then((u) => { tone.volume = 0.3; tone.replace({ uri: u }); tone.play(); }).catch(() => {});
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
       }
       if (strict) {
         const w = lastWords.current;
         for (let q = base.current.refStart; q < i; q++) if (w[q]) frozen.current[q] = w[q];
         base.current = { refStart: i, off: hwRef.current.length };
-        haltRef.current = { k: i, at: Date.now() }; setHalt({ k: i, at: Date.now() }); setHaltWaited(false);
+        haltRef.current = { k: i, at: Date.now() }; setHalt({ k: i, at: Date.now() }); setHaltWaited(false); setRevealed(false);
         setRev((x) => x + 1);
       }
       break;
@@ -269,7 +281,7 @@ export default function TarteelScreen() {
     AsyncStorage.setItem('tarteel-sel', JSON.stringify({ sn: n, from: f, to: t }));
   };
 
-  const reset = () => { sticky.current = {}; frozen.current = {}; errFired.current = {}; base.current = { refStart: 0, off: 0 }; haltRef.current = null; setHalt(null); setHaltWaited(false); lastLine.current = -1; setHeard(''); setDone(false); setShown({}); };
+  const reset = () => { sticky.current = {}; frozen.current = {}; errFired.current = {}; base.current = { refStart: 0, off: 0 }; haltRef.current = null; setHalt(null); setHaltWaited(false); lastLine.current = -1; setHeard(''); setFixedTxt(''); setRevealed(false); setDone(false); setShown({}); };
 
   const startRec = async () => {
     if (busy) return;
@@ -285,7 +297,7 @@ export default function TarteelScreen() {
     timer.current = setInterval(() => {
       const p = tarteelPoll();
       if (!p) return;
-      setHeard(p.text);
+      setHeard(p.text); setFixedTxt(p.fixed || '');
       Animated.timing(pulse, { toValue: p.level, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
       if (!p.rec) stopRec();
     }, 180);
@@ -297,7 +309,7 @@ export default function TarteelScreen() {
     setBusy(true); setRec(false); haltRef.current = null; setHalt(null);
     Animated.timing(pulse, { toValue: 0, duration: 200, useNativeDriver: true }).start();
     const t = await tarteelStop();
-    setHeard(t); setDone(true); setBusy(false);
+    setHeard(t); setFixedTxt(t); setDone(true); setBusy(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   };
 
@@ -365,7 +377,9 @@ export default function TarteelScreen() {
       else style = [s.w, { color: heardAny ? colors.muted : colors.text }];
     } else {
       const first = i === bad;
-      if (first) style = [s.w, { color: BAD, textDecorationLine: 'underline' }];
+      const hid = !!halt && halt.k === i && !revealed;
+      if (hid) { txt = '•'.repeat(Math.max(2, Math.min(7, Math.round(w.norm.length * 0.9)))); style = [s.w, { color: BAD, letterSpacing: 2 }]; }
+      else if (first) style = [s.w, { color: BAD, textDecorationLine: 'underline' }];
       else if ((st === 'ok' || st === 'close') && (bad < 0 || i < bad))  style = [s.w, { color: colors.primary }];
       else if (shown[i]) style = [s.w, { color: colors.gold }];
       else { txt = '•'.repeat(Math.max(2, Math.min(7, Math.round(w.norm.length * 0.9)))); style = [s.w, { color: colors.muted, letterSpacing: 2 }]; }
@@ -430,8 +444,11 @@ export default function TarteelScreen() {
         <View onLayout={(e) => { cardY.current = e.nativeEvent.layout.y; }}><Glass strong style={{ marginTop: 12, padding: 18 }}>
           {halt && (
             <View style={s.banner}>
-              <Text style={s.bannerTxt}>وقفنا عند كلمة <Text style={[{ fontWeight: '700', fontSize: 20 }, ff]}>{ref[halt.k]?.text}</Text>. اقرأها تاني وكمّل.</Text>
-              {haltWaited && <TouchableOpacity onPress={skipWord} style={[s.mini, { backgroundColor: colors.glassStrong, alignSelf: 'flex-start', marginTop: 8 }]}><Text style={[s.miniTxt, { color: colors.text }]}>تخطّي الكلمة وكمّل</Text></TouchableOpacity>}
+              <Text style={s.bannerTxt}>{revealed ? <>الكلمة الصح: <Text style={[{ fontWeight: '700', fontSize: 20 }, ff]}>{ref[halt.k]?.text}</Text></> : 'في كلمة غلط. جرّب تقولها تاني.'}</Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                {!revealed && <TouchableOpacity onPress={() => setRevealed(true)} style={[s.mini, { backgroundColor: colors.glassStrong }]}><Text style={[s.miniTxt, { color: colors.text }]}>وريني الكلمة</Text></TouchableOpacity>}
+                <TouchableOpacity onPress={skipWord} style={[s.mini, { backgroundColor: colors.glassStrong }]}><Text style={[s.miniTxt, { color: colors.text }]}>كمّل</Text></TouchableOpacity>
+              </View>
             </View>
           )}
           <Text style={[s.text, ff]} onTextLayout={(e) => { let c = 0; lineInfo.current = e.nativeEvent.lines.map((l) => ({ y: l.y, h: l.height, len: l.text.length })); }}>{wordNodes}</Text>
