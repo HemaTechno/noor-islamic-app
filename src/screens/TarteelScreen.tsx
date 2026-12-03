@@ -11,7 +11,7 @@ import { Segmented, Stepper } from '../components/ui';
 import { colors, lazyStyles } from '../theme';
 import { tarteelInit, tarteelStart, tarteelPoll, tarteelStop, tarteelCancel } from '../native';
 import { align, firstProblem, hearWords, refWords, AlignResult, Aligned } from '../tarteelAlign';
-import { SHEIKHS, getSheikh, setSheikh, savedCount, surahBytes, downloadSurah as dlAyahs, deleteSurah as delAyahs, playUri, errTone } from '../sheikh';
+import { SHEIKHS, getSheikh, setSheikh, savedCount, surahBytes, downloadSurah as dlAyahs, deleteSurah as delAyahs, playUri, errTone, isFull } from '../sheikh';
 
 type Surah = { n: number; name: string; ayahs: string[] };
 const QURAN: Surah[] = require('../data/quran.json');
@@ -179,7 +179,8 @@ export default function TarteelScreen() {
   const listen = async () => {
     if (playing) { sp.pause(); setPlaying(false); queue.current = null; return; }
     const list: number[] = [];
-    if (res && bad >= 0 && done) list.push(ref[bad].ayah);
+    if (isFull(sheikh)) list.push(1);
+    else if (res && bad >= 0 && done) list.push(ref[bad].ayah);
     else for (let a = from; a <= to; a++) list.push(a);
     const p = await playUri(sheikh, sn, list[0]);
     if (!p.local) {
@@ -378,11 +379,11 @@ export default function TarteelScreen() {
     } else {
       const first = i === bad;
       const hid = !!halt && halt.k === i && !revealed;
-      if (hid) { txt = '•'.repeat(Math.max(2, Math.min(7, Math.round(w.norm.length * 0.9)))); style = [s.w, { color: BAD, letterSpacing: 2 }]; }
+      if (hid) style = [s.w, { color: 'transparent', backgroundColor: BAD + '55' }];
       else if (first) style = [s.w, { color: BAD, textDecorationLine: 'underline' }];
       else if ((st === 'ok' || st === 'close') && (bad < 0 || i < bad))  style = [s.w, { color: colors.primary }];
       else if (shown[i]) style = [s.w, { color: colors.gold }];
-      else { txt = '•'.repeat(Math.max(2, Math.min(7, Math.round(w.norm.length * 0.9)))); style = [s.w, { color: colors.muted, letterSpacing: 2 }]; }
+      else style = [s.w, { color: 'transparent', backgroundColor: colors.glassStrong }]; // a blank where the hidden word is, as wide as the word
     }
     wordNodes.push(
       <Text key={i} style={[style, ff]} onPress={mode === 'hifz' && !done ? () => setShown((x) => ({ ...x, [i]: !x[i] })) : undefined}>{txt}{' '}</Text>,
@@ -452,6 +453,16 @@ export default function TarteelScreen() {
             </View>
           )}
           <Text style={[s.text, ff]} onTextLayout={(e) => { let c = 0; lineInfo.current = e.nativeEvent.lines.map((l) => ({ y: l.y, h: l.height, len: l.text.length })); }}>{wordNodes}</Text>
+          {mode === 'hifz' && (
+            <View style={s.hifzBar}>
+              <TouchableOpacity activeOpacity={0.85} style={[s.mini, { backgroundColor: colors.glassStrong }]} onPress={() => setShown({})}><Text style={[s.miniTxt, { color: colors.text }]}>إخفاء الكل</Text></TouchableOpacity>
+              <TouchableOpacity activeOpacity={0.85} style={[s.mini, { backgroundColor: colors.glassStrong }]} onPress={() => { const k = res ? res.words.findIndex((w, i) => w.status !== 'ok' && w.status !== 'close' && !shown[i]) : 0; const j = k < 0 ? 0 : k; setShown((x) => ({ ...x, [j]: true })); }}><Text style={[s.miniTxt, { color: colors.text }]}>تلميح</Text></TouchableOpacity>
+              <View style={{ flex: 1 }} />
+              <Text style={[s.cnt, { color: colors.primary }]}>{toAr(res ? res.counts.ok + res.counts.close : 0)} ✓</Text>
+              {done && <Text style={[s.cnt, { color: BAD }]}>{toAr(res ? res.counts.wrong + res.counts.missing : 0)} ✗</Text>}
+            </View>
+          )}
+          {isFull(sheikh) && <Text style={s.hint}>صوت الشيخ ده متاح للسورة كاملة، وبيشتغل من أولها.</Text>}
           {mode === 'hifz' && !heardAny && <Text style={s.hint}>النص مخفي. اضغط الميكروفون وابدأ احفظ. تقدر تلمس أي كلمة تظهرها.</Text>}
           {mode === 'fix' && !heardAny && <Text style={s.hint}>اضغط الميكروفون واقرأ الآيات. الكلمة الصح بتخضرّ والغلط بيحمرّ.</Text>}
         </Glass></View>
@@ -568,6 +579,8 @@ const s = lazyStyles(() => StyleSheet.create({
   snum: { color: colors.gold, width: 34, fontSize: 14 },
   sname: { color: colors.text, fontSize: 17, flex: 1, textAlign: 'right' },
   scount: { color: colors.muted, fontSize: 12, marginLeft: 10 },
+  hifzBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
+  cnt: { fontSize: 15, fontWeight: '700' },
   setLbl: { color: colors.muted, fontSize: 12.5, textAlign: 'right', marginBottom: 6 },
   setRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
   setTxt: { color: colors.text, fontSize: 13.5, flex: 0 },
