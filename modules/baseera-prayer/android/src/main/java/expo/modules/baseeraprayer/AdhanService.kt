@@ -108,7 +108,7 @@ class AdhanService : Service() {
     if (intent?.action == ACTION_STOP) { finish(); return START_NOT_STICKY }
     val title = intent?.getStringExtra("title") ?: "الأذان"
     val body = intent?.getStringExtra("body") ?: ""
-    val sound = intent?.getStringExtra("sound") ?: "adhan_1"
+    val sound = intent?.getStringExtra("sound") ?: "adhan_9"
     iqamaAt = intent?.getLongExtra("iqamaAt", 0L) ?: 0L
     prayerName = title.replace("حان الآن موعد صلاة", "").trim()
     channel()
