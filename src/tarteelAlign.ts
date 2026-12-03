@@ -3,7 +3,7 @@
 export type WordStatus = 'ok' | 'close' | 'wrong' | 'missing' | 'pending';
 export type RefWord = { text: string; norm: string; ayah: number };
 export type Aligned = { ref: RefWord; status: WordStatus; heard?: string };
-export type AlignResult = { words: Aligned[]; extras: { before: number; heard: string }[]; counts: Record<WordStatus, number>; heardCount: number };
+export type AlignResult = { words: Aligned[]; extras: { before: number; heard: string; repeat?: boolean }[]; counts: Record<WordStatus, number>; heardCount: number };
 
 /** Strip marks and unify spelling so the Uthmani text and the model's bare letters can be compared. */
 export function norm(w: string): string {
@@ -84,7 +84,7 @@ export function align(ref: RefWord[], heard: string[], live = false): AlignResul
   for (let i = 0; i <= n; i++) if (dp[i][m] < best - 1e-9) { best = dp[i][m]; bi = i; }
   if (m === 0) bi = 0;
   const words: Aligned[] = ref.map((r) => ({ ref: r, status: 'pending' as WordStatus }));
-  const extras: { before: number; heard: string }[] = [];
+  const extras: { before: number; heard: string; repeat?: boolean }[] = [];
   let i = bi, j = m;
   while (i > 0 || j > 0) {
     const t = bt[i][j];
@@ -97,6 +97,15 @@ export function align(ref: RefWord[], heard: string[], live = false): AlignResul
     else { extras.push({ before: i, heard: heard[j - 1] }); j--; }
   }
   extras.reverse();
+  // a run of extra words that are really words of the text again = the reader repeated a phrase, not a mistake
+  const refSet = new Set(ref.map((r) => r.norm));
+  for (let a = 0; a < extras.length; ) {
+    let b = a;
+    while (b < extras.length && extras[b].before === extras[a].before) b++;
+    const run = extras.slice(a, b);
+    if (run.filter((e) => refSet.has(e.heard)).length >= Math.ceil(run.length * 0.7)) run.forEach((e) => { e.repeat = true; });
+    a = b;
+  }
   const counts: Record<WordStatus, number> = { ok: 0, close: 0, wrong: 0, missing: 0, pending: 0 };
   words.forEach((w) => counts[w.status]++);
   return { words, extras, counts, heardCount: m };
