@@ -70,6 +70,20 @@ class LockActivity : Activity() {
     root.setPadding(dp(24), dp(48), dp(24), dp(40))
     root.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#0B1014"), Color.parseColor("#0D1719"), Color.parseColor("#08100F")))
 
+    try {
+      val bmp = Core.logoBmp(this)
+      if (bmp != null) {
+        val logo = android.widget.ImageView(this)
+        logo.setImageBitmap(bmp)
+        logo.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        logo.background = rounded(Color.parseColor("#0B1F1A"), dp(22), Color.parseColor("#55E9C46A"), dp(1))
+        logo.setPadding(dp(8), dp(8), dp(8), dp(8))
+        logo.clipToOutline = true
+        val llp = LinearLayout.LayoutParams(dp(76), dp(76))
+        llp.bottomMargin = dp(10)
+        root.addView(logo, llp)
+      }
+    } catch (e: Throwable) {}
     val brand = TextView(this)
     brand.text = "بصيرة"; brand.setTextColor(Color.parseColor("#E9C46A")); brand.textSize = 22f
     brand.setTypeface(null, Typeface.BOLD); brand.gravity = Gravity.CENTER
