@@ -126,7 +126,7 @@ object ExtraWidgets {
     rv.setOnClickPendingIntent(R.id.q_play, svc(ctx, QuranMediaService.ACTION_TOGGLE, 2))
     rv.setOnClickPendingIntent(R.id.q_next, svc(ctx, QuranMediaService.ACTION_NEXT, 3))
     rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
-    AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv)
+    try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
   }
 
   private fun dayOfYear(): Int = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
@@ -140,7 +140,7 @@ object ExtraWidgets {
     rv.setTextViewText(R.id.a_text, p.first)
     rv.setTextViewText(R.id.a_ref, p.second)
     rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
-    AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv)
+    try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
   }
 
   fun dhikr(ctx: Context, advance: Boolean = false) {
@@ -155,7 +155,7 @@ object ExtraWidgets {
     val nx = PendingIntent.getBroadcast(ctx, 8200, Intent(ctx, DhikrWidgetProvider::class.java).setAction(ACTION_DHIKR_NEXT), flags())
     rv.setOnClickPendingIntent(R.id.d_next, nx)
     rv.setOnClickPendingIntent(R.id.d_text, Core.launchIntent(ctx))
-    AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv)
+    try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
   }
 
   fun streak(ctx: Context) {
@@ -174,7 +174,7 @@ object ExtraWidgets {
     rv.setTextViewText(R.id.s_lbl, if (cur > 0) "يوم متتالي" else "ابدأ سلسلتك")
     rv.setTextViewText(R.id.s_sub, "اليوم " + ar(doneToday) + " من ٥" + (if (best > 0) " · الأفضل " + ar(best) else ""))
     rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
-    AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv)
+    try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
   }
 }
 
