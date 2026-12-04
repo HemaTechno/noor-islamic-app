@@ -160,3 +160,50 @@ export function firstProblem(r: AlignResult): number {
   for (let i = 0; i < r.words.length; i++) if (r.words[i].status === 'wrong') return i;
   return -1;
 }
+
+// ---------- true score, per ayah ----------
+
+export type Score = { right: number; close: number; wrong: number; unverified: number; checked: number; pct: number };
+
+/** The score a mark can stand behind: only words that had a heard word behind them are counted at all.
+ *  A word the model could not place is "unverified" and is reported as its own number, never as right and never as wrong. */
+export function scoreOf(r: AlignResult): Score {
+  const right = r.counts.ok, close = r.counts.close, wrong = r.counts.wrong;
+  const unverified = r.counts.missing + r.counts.pending;
+  const checked = right + close + wrong;
+  return { right, close, wrong, unverified, checked, pct: checked ? Math.round((right / checked) * 100) : 0 };
+}
+
+export type AyahStatus = 'mutqan' | 'review' | 'unread';
+export type AyahRow = { ayah: number; total: number; right: number; close: number; wrong: number; unverified: number; status: AyahStatus };
+
+/** One row per ayah in the range. متقنة needs every word of the ayah heard and right; an ayah with no audio at all is unread, not wrong. */
+export function byAyah(r: AlignResult): AyahRow[] {
+  const m = new Map<number, AyahRow>();
+  for (const w of r.words) {
+    const a = w.ref.ayah;
+    let row = m.get(a);
+    if (!row) { row = { ayah: a, total: 0, right: 0, close: 0, wrong: 0, unverified: 0, status: 'unread' }; m.set(a, row); }
+    row.total++;
+    if (w.status === 'ok') row.right++;
+    else if (w.status === 'close') row.close++;
+    else if (w.status === 'wrong') row.wrong++;
+    else row.unverified++;
+  }
+  const out = Array.from(m.values());
+  for (const row of out) {
+    const touched = row.right + row.close + row.wrong;
+    row.status = touched === 0 ? 'unread' : row.right === row.total ? 'mutqan' : 'review';
+  }
+  return out;
+}
+
+export type Confidence = { mapped: number; heard: number; level: 'high' | 'medium' | 'low' };
+
+/** How much of what was heard could be tied to the expected text. Low confidence means the take should not be scored at all. */
+export function confidence(r: AlignResult): Confidence {
+  const heard = r.heardCount;
+  const mapped = r.counts.ok + r.counts.close + r.counts.wrong;
+  const ratio = heard ? mapped / heard : 0;
+  return { mapped, heard, level: heard < 3 ? 'low' : ratio >= 0.6 ? 'high' : ratio >= 0.35 ? 'medium' : 'low' };
+}
