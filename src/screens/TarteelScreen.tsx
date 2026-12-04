@@ -646,6 +646,7 @@ export default function TarteelScreen() {
             {done && mode === 'fix' && (sc ? sc.wrong : 0) + realExtras.length === 0 && (
               <Text style={s.line}>{scEnd >= ref.length ? 'ما لقيناش أخطاء. ما شاء الله.' : 'ما لقيناش أخطاء في اللي قريته.'}</Text>
             )}
+            {done && ref.some((w) => w.text.indexOf('\u0670') >= 0) && <Text style={s.note}>المدود (زي مالك والصراط) ما اتحققتش، الحروف بس.</Text>}
             <Text style={s.fine}>التعرّف الآلي مش معصوم ويمكن يغلط في السمع، خصوصًا مع الضوضاء. ده مساعد للمراجعة، مش بديل للمعلّم، وما بيحكمش على أحكام التجويد.</Text>
           </Glass>
           </Animated.View>
