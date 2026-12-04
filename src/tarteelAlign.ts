@@ -8,7 +8,11 @@ export type AlignResult = { words: Aligned[]; extras: { before: number; heard: s
 /** Strip marks and unify spelling so the Uthmani text and the model's bare letters can be compared. */
 export function norm(w: string): string {
   return w
-    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\uFEFF\u200C\u200D\u0654\u0655]/g, '')
+    // the dagger alif (U+0670) is a real long vowel written small: الرحمن, مالك and صراط all carry it.
+    // Turning it into a plain alif keeps the word intact, so dropping that alif in recitation shows up as a difference
+    // instead of vanishing. Deleting it is what made مالك and ملك the same word.
+    .replace(/\u0670/g, '\u0627')
+    .replace(/[\u064B-\u065F\u06D6-\u06ED\u0640\uFEFF\u200C\u200D\u0654\u0655]/g, '')
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ى/g, 'ي')
     .replace(/ؤ/g, 'و')
@@ -52,20 +56,29 @@ export function hearWords(text: string, ref: RefWord[], skipBasmala: boolean): s
   return h;
 }
 
-// comparison key: medial alifs and the ya/alif-maqsura differences vanish, so "الصراط" = "الصرط" whatever the model wrote
-// plus the common spelling variants of other qira'at (sad/sin in صراط, a long silah on the pronoun ه, hamza on the line)
-const key = (w: string) => w.replace(/^سراط/, 'صراط').replace(/^(.{2,}[مه])و$/, '$1').charAt(0) + w.replace(/^سراط/, 'صراط').replace(/^(.{2,}[مه])و$/, '$1').slice(1).replace(/ا/g, '');
-// how much a heard word counts as this reference word: 0 = the same word, 0.35 = one letter off, 1.2 = he tried this word and
-// said something else, 2.5 = not this word at all (the DP then treats it as an extra word and leaves the reference word unmarked)
+// Comparison key. Only genuine spelling equivalences, never a letter the reader could have dropped:
+// صراط/سراط is a real qira'at variant, and the long silah on a pronoun ه is the same word.
+// An alif is NEVER removed: dropping it changes the word (مالك is not ملك, صراط is not صرط).
+// صراط/سراط is a real qira'at variant. The second list is the handful of words where the dagger alif is a reading aid,
+// not a written long vowel: the recogniser writes them without the alif and they are still the same word.
+// مالك, صراط and العالمين are NOT in it: there the alif is pronounced, and dropping it is a mistake.
+const QIRAAT: Record<string, string> = { سراط: 'صراط' };
+const NO_ALIF: Record<string, string> = {
+  الرحمان: 'الرحمن', هاذا: 'هذا', هاذه: 'هذه', هاذان: 'هذان', هاذين: 'هذين',
+  ذالك: 'ذلك', ذالكم: 'ذلكم', اولائك: 'اولئك', لاكن: 'لكن', الاله: 'الاله',
+};
+const key = (w: string) => (NO_ALIF[QIRAAT[w] || w] || QIRAAT[w] || w).replace(/^(.{2,}[مه])و$/, '$1');
+// Cost of saying heard word h where the text has r.
+// 0    = the same word, it is the only thing that can ever be marked right
+// 1.5  = one letter off: shown as قريبة, never counted in the score
+// 2.5  = a different word: the DP must not glue it to this one, it stays an extra and the text word stays unmarked
 const subCost = (r: string, h: string) => {
   if (r === h) return 0;
   if (r.length >= 3 && h.length >= 3 && key(r) === key(h)) return 0;
   const d = lev(r, h);
   const mx = Math.max(r.length, h.length);
-  // short words (من، ما، لا) only count when they match exactly, otherwise a single letter decides and invents a mistake
   if (mx <= 3) return 2.5;
-  if (d === 1) return 0.35;
-  if (d <= 2 && r.charAt(0) === h.charAt(0)) return 1.2;
+  if (d === 1) return 1.5;
   return 2.5;
 };
 
@@ -130,7 +143,7 @@ function alignPass(ref: RefWord[], heard: string[], leadCost: number): AlignResu
       i--; j -= 2;
     } else if (i > 0 && j > 0 && t === 0) {
       const c = sc(ref[i - 1].norm, heard[j - 1], j - 1);
-      words[i - 1] = { ref: ref[i - 1], status: c === 0 ? 'ok' : c < 1 ? 'close' : 'wrong', heard: heard[j - 1] };
+      words[i - 1] = { ref: ref[i - 1], status: c === 0 ? 'ok' : 'close', heard: heard[j - 1] };
       i--; j--;
     } else if (i > 0 && j === 0) { i--; } // leading words the reader skipped: stay 'pending'
     // a word with no heard word behind it is NOT marked: no evidence means unmarked, never a red word he may not have said
@@ -163,15 +176,21 @@ export function firstProblem(r: AlignResult): number {
 
 // ---------- true score, per ayah ----------
 
-export type Score = { right: number; close: number; wrong: number; unverified: number; checked: number; pct: number };
+export type Score = { right: number; close: number; wrong: number; unverified: number; checked: number; span: number; pct: number };
 
-/** The score a mark can stand behind: only words that had a heard word behind them are counted at all.
- *  A word the model could not place is "unverified" and is reported as its own number, never as right and never as wrong. */
+/** The score a mark can stand behind. The denominator is every word of the range he actually attempted, from the first word
+ *  we could place to the last, so a word we could not hear pulls the score down instead of disappearing from the total.
+ *  Only an exact match is right. A near match is its own number. */
 export function scoreOf(r: AlignResult): Score {
-  const right = r.counts.ok, close = r.counts.close, wrong = r.counts.wrong;
-  const unverified = r.counts.missing + r.counts.pending;
-  const checked = right + close + wrong;
-  return { right, close, wrong, unverified, checked, pct: checked ? Math.round((right / checked) * 100) : 0 };
+  let start = -1, end = -1;
+  r.words.forEach((w, i) => { if (w.status !== 'pending') { if (start < 0) start = i; end = i; } });
+  const span = start < 0 ? 0 : end - start + 1;
+  const slice = start < 0 ? [] : r.words.slice(start, end + 1);
+  const right = slice.filter((w) => w.status === 'ok').length;
+  const close = slice.filter((w) => w.status === 'close').length;
+  const wrong = slice.filter((w) => w.status === 'wrong').length;
+  const unverified = slice.filter((w) => w.status === 'pending').length;
+  return { right, close, wrong, unverified, checked: right + close + wrong, span, pct: span ? Math.round((right / span) * 100) : 0 };
 }
 
 export type AyahStatus = 'mutqan' | 'review' | 'unread';
