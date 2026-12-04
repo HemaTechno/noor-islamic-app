@@ -118,7 +118,10 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
   }, []);
 
   useEffect(() => {
-    const id = setInterval(() => setSt(quranState()), 700);
+    // poll the player, but only re-render when something actually changed: setting a fresh object every 700 ms
+    // re-rendered the whole audio screen (and its lists) while the player was idle
+    const same = (x: any, y: any) => x === y || (!!x && !!y && x.playing === y.playing && x.count === y.count && x.index === y.index && x.duration === y.duration && x.position === y.position);
+    const id = setInterval(() => { const nx = quranState(); setSt((p: any) => (same(p, nx) ? p : nx)); }, 700);
     setSt(quranState());
     return () => clearInterval(id);
   }, []);
