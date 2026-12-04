@@ -64,6 +64,6 @@ export default function RemindersScreen() {
 }
 
 const s = lazyStyles(() => StyleSheet.create({
-  container: { padding: 20, paddingTop: 56, paddingBottom: 130 },
+  container: { padding: 20, paddingTop: 56, paddingBottom: 150 },
   note: { color: colors.muted, textAlign: 'right', marginBottom: 6 },
 }));
