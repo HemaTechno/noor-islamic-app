@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, AppState, Modal, ScrollView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Icon } from './Icon';
@@ -27,12 +27,16 @@ export function BackgroundGuide() {
     } catch {}
   }, []);
 
+  const open = useRef(false);
+  open.current = show;
   useEffect(() => {
     const f = () => setShow(true);
     subs.add(f);
     check();
     const sub = AppState.addEventListener('change', (v) => { if (v === 'active') { tick((x) => x + 1); check(); } });
-    const t = setInterval(() => { tick((x) => x + 1); }, 2000);
+    // this tick only refreshes the permission rows while the sheet is on screen; when it is closed it was
+    // re-rendering this component every 2 s for nothing
+    const t = setInterval(() => { if (open.current) tick((x) => x + 1); }, 2000);
     const t2 = setInterval(check, 4000);
     return () => { subs.delete(f); sub.remove(); clearInterval(t); clearInterval(t2); };
   }, [check]);
