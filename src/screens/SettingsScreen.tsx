@@ -341,7 +341,7 @@ export default function SettingsScreen() {
         </TouchableOpacity>
         <TouchableOpacity activeOpacity={0.7} onPress={() => showDialog({
           title: 'التراخيص',
-          body: 'نص القرآن: Tanzil.net (رسم عثماني). خط المصحف: Amiri Quran (SIL OFL).\n\nالأذان ١ و٢: CC0 (Aishatu98, Adam-synagda). الأذان ٣ و٤: CC BY-SA 4.0 (Andrewler, Aaqib Azeez/Atcovi) عبر Wikimedia Commons.\n\nأصوات الأذكار: CC0 (ibrahim_baig, Freesound).\n\nنموذج التعرّف على التلاوة (ترتيل): Abdou/quran-asr-small، رخصة MIT. بيانات التدريب حسب بطاقة النموذج: EveryAyah (قرّاء حفص و٣ قرّاء ورش)، tarteel-ai/tlog، IqraEval/Iqra_train.\n\nتلاوات القرآن: islamic.network و mp3quran.net.',
+          body: 'نص القرآن: Tanzil.net (رسم عثماني). خط المصحف: Amiri Quran (SIL OFL).\n\nالأذان ١ و٢: CC0 (Aishatu98, Adam-synagda). الأذان ٣ و٤: CC BY-SA 4.0 (Andrewler, Aaqib Azeez/Atcovi) عبر Wikimedia Commons.\n\nأصوات الأذكار: CC0 (ibrahim_baig, Freesound).\n\nتلاوات القرآن: islamic.network و mp3quran.net.',
           icon: 'info',
         })} style={s.licRow}>
           <Text style={s.licTxt}>التراخيص</Text>
