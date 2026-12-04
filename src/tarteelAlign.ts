@@ -55,12 +55,18 @@ export function hearWords(text: string, ref: RefWord[], skipBasmala: boolean): s
 // comparison key: medial alifs and the ya/alif-maqsura differences vanish, so "الصراط" = "الصرط" whatever the model wrote
 // plus the common spelling variants of other qira'at (sad/sin in صراط, a long silah on the pronoun ه, hamza on the line)
 const key = (w: string) => w.replace(/^سراط/, 'صراط').replace(/^(.{2,}[مه])و$/, '$1').charAt(0) + w.replace(/^سراط/, 'صراط').replace(/^(.{2,}[مه])و$/, '$1').slice(1).replace(/ا/g, '');
+// how much a heard word counts as this reference word: 0 = the same word, 0.35 = one letter off, 1.2 = he tried this word and
+// said something else, 2.5 = not this word at all (the DP then treats it as an extra word and leaves the reference word unmarked)
 const subCost = (r: string, h: string) => {
   if (r === h) return 0;
   if (r.length >= 3 && h.length >= 3 && key(r) === key(h)) return 0;
   const d = lev(r, h);
-  if (d === 1 && Math.max(r.length, h.length) >= 5) return 0.35;
-  return 1.2;
+  const mx = Math.max(r.length, h.length);
+  // short words (من، ما، لا) only count when they match exactly, otherwise a single letter decides and invents a mistake
+  if (mx <= 3) return 2.5;
+  if (d === 1) return 0.35;
+  if (d <= 2 && r.charAt(0) === h.charAt(0)) return 1.2;
+  return 2.5;
 };
 
 /** `live` = the reader may not be done, so the unread tail stays "pending". */
@@ -127,7 +133,8 @@ function alignPass(ref: RefWord[], heard: string[], leadCost: number): AlignResu
       words[i - 1] = { ref: ref[i - 1], status: c === 0 ? 'ok' : c < 1 ? 'close' : 'wrong', heard: heard[j - 1] };
       i--; j--;
     } else if (i > 0 && j === 0) { i--; } // leading words the reader skipped: stay 'pending'
-    else if (i > 0 && t === 1) { words[i - 1] = { ref: ref[i - 1], status: 'missing' }; i--; }
+    // a word with no heard word behind it is NOT marked: no evidence means unmarked, never a red word he may not have said
+    else if (i > 0 && t === 1) { i--; }
     else { extras.push({ before: i, heard: heard[j - 1] }); j--; }
   }
   extras.reverse();
@@ -144,12 +151,12 @@ function alignPass(ref: RefWord[], heard: string[], leadCost: number): AlignResu
   }
   const counts: Record<WordStatus, number> = { ok: 0, close: 0, wrong: 0, missing: 0, pending: 0 };
   words.forEach((w) => counts[w.status]++);
-  const reached = counts.ok + counts.close + counts.wrong + counts.missing;
+  const reached = counts.ok + counts.close + counts.wrong;
   return { words, extras, counts, heardCount: m, reached };
 }
 
-/** Index of the first reference word that was read wrong or skipped (a skip only counts once later words were heard). */
+/** Index of the first reference word that was read wrong (a mark always needs a heard word behind it). */
 export function firstProblem(r: AlignResult): number {
-  for (let i = 0; i < r.words.length; i++) if (r.words[i].status === 'wrong' || r.words[i].status === 'missing') return i;
+  for (let i = 0; i < r.words.length; i++) if (r.words[i].status === 'wrong') return i;
   return -1;
 }
