@@ -113,7 +113,7 @@ export default function TarteelScreen() {
       }
       const k = sticky.current[i];
       if (k) return { ref: rw, status: k.status, heard: k.heard };
-      if (haltRef.current && haltRef.current.k === i) return { ref: rw, status: 'wrong' as const };
+      if (haltRef.current && haltRef.current.k === i && w.heard) return { ref: rw, status: 'wrong' as const };
       if (live && (w.status === 'wrong' || w.status === 'missing')) return { ref: rw, status: 'pending' as const };
       return w;
     });
@@ -368,7 +368,7 @@ export default function TarteelScreen() {
   const recited = res ? res.counts.ok + res.counts.close + res.counts.wrong + res.counts.missing : 0;
   // one source of truth for every number on screen: right = ok + close, wrong = wrong + missing, out of the words actually reached
   const nRight = res ? res.counts.ok + res.counts.close : 0;
-  const nWrong = res ? res.counts.wrong + res.counts.missing : 0;
+  const nWrong = res ? res.counts.wrong : 0;
   const nSpan = res ? res.words.length - (done ? 0 : base.current.refStart) : 0;
   // the score covers the span from the first word it could place to the last one it reached, so unread words before he started
   // or after he stopped are not counted, and words it could not check still count in the total instead of vanishing from it
@@ -380,10 +380,10 @@ export default function TarteelScreen() {
     if (st === 'ok' || st === 'close') scRight++; else if (st === 'wrong' || st === 'missing') scWrong++; else scUnk++;
   }
   const scTotal = scRight + scWrong + scUnk;
-  // a run of words the model never heard, grouped per ayah, so the card says "we did not hear this" instead of flagging every word
+  // words inside the span with no heard word behind them: reported as text, never drawn as a red mark
   const missingRuns: { start: number; end: number; ayah: number; text: string }[] = [];
   if (res) res.words.forEach((w, i) => {
-    if (w.status !== 'missing') return;
+    if (w.status !== 'pending' || i < scStart || i >= scEnd) return;
     const last = missingRuns[missingRuns.length - 1];
     if (last && last.ayah === w.ref.ayah && last.end === i) { last.end = i + 1; last.text += ' ' + w.ref.text; }
     else missingRuns.push({ start: i, end: i + 1, ayah: w.ref.ayah, text: w.ref.text });
