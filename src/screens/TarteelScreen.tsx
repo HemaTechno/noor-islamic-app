@@ -355,6 +355,18 @@ export default function TarteelScreen() {
     Alert.alert('مراجعة', 'اتظبطت الآيات المستحقة في وضع الحفظ. اضغط الميكروفون واقرأ من غير ما تبص على النص.');
   };
 
+  // hooks must all run before the early returns below, or React throws when the stage changes and the screen goes blank
+  useEffect(() => {
+    const nRight = res ? scoreOf(res).right : 0;
+    if (nRight === 0) prevRight.current = 0;
+    if (nRight <= prevRight.current) return;
+    prevRight.current = nRight;
+    Animated.sequence([
+      Animated.timing(matchPulse, { toValue: 1.08, duration: 90, useNativeDriver: true }),
+      Animated.timing(matchPulse, { toValue: 1, duration: 150, useNativeDriver: true }),
+    ]).start();
+  }, [res]);
+
   const ff = fontReady ? { fontFamily: FONT } : null;
 
   // ---------- setup / error states ----------
@@ -404,14 +416,6 @@ export default function TarteelScreen() {
   const nRight = sc ? sc.right : 0;
   const nWrong = sc ? sc.wrong : 0;
   // the mark landing: a quick pulse each time the matched-word count goes up, nothing that delays anything
-  useEffect(() => {
-    if (nRight <= prevRight.current) return;
-    prevRight.current = nRight;
-    Animated.sequence([
-      Animated.timing(matchPulse, { toValue: 1.08, duration: 90, useNativeDriver: true }),
-      Animated.timing(matchPulse, { toValue: 1, duration: 150, useNativeDriver: true }),
-    ]).start();
-  }, [nRight]);
 
   const nSpan = res ? res.words.length - (done ? 0 : base.current.refStart) : 0;
   // the span runs from the first word it could place to the last one it reached: words before he started or after he stopped
