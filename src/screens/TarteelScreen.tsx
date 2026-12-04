@@ -293,6 +293,9 @@ export default function TarteelScreen() {
 
   const reset = () => { sticky.current = {}; frozen.current = {}; errFired.current = {}; base.current = { refStart: 0, off: 0 }; haltRef.current = null; setHalt(null); setHaltWaited(false); lastLine.current = -1; setHeard(''); setFixedTxt(''); setRevealed(false); setDone(false); setShown({}); };
 
+  const lastText = useRef('');
+  const lastFixed = useRef('');
+
   const startRec = async () => {
     if (busy) return;
     if (Platform.OS === 'android') {
@@ -304,13 +307,19 @@ export default function TarteelScreen() {
     if (e) { setFailMsg(e); setStage('fail'); return; }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     setRec(true);
+    // polling re-renders the whole screen and re-runs the alignment, so it only pushes a change when the text really moved
     timer.current = setInterval(() => {
       const p = tarteelPoll();
       if (!p) return;
-      setHeard(p.text); setFixedTxt(p.fixed || '');
-      Animated.timing(pulse, { toValue: p.level, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+      if (p.text !== lastText.current || (p.fixed || '') !== lastFixed.current) {
+        lastText.current = p.text;
+        lastFixed.current = p.fixed || '';
+        setHeard(p.text);
+        setFixedTxt(p.fixed || '');
+      }
+      Animated.timing(pulse, { toValue: p.level, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
       if (!p.rec) stopRec();
-    }, 180);
+    }, 320);
   };
 
   const stopRec = async () => {
