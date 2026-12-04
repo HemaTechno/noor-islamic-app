@@ -3,7 +3,7 @@
 export type WordStatus = 'ok' | 'close' | 'wrong' | 'missing' | 'pending';
 export type RefWord = { text: string; norm: string; ayah: number };
 export type Aligned = { ref: RefWord; status: WordStatus; heard?: string };
-export type AlignResult = { words: Aligned[]; extras: { before: number; heard: string; repeat?: boolean }[]; counts: Record<WordStatus, number>; heardCount: number };
+export type AlignResult = { words: Aligned[]; extras: { before: number; heard: string; repeat?: boolean }[]; counts: Record<WordStatus, number>; heardCount: number; reached: number };
 
 /** Strip marks and unify spelling so the Uthmani text and the model's bare letters can be compared. */
 export function norm(w: string): string {
@@ -63,7 +63,7 @@ const subCost = (r: string, h: string) => {
   return 1.2;
 };
 
-/** `final` false = live, the reader may not be done, so the unread tail stays "pending". */
+/** `live` = the reader may not be done, so the unread tail stays "pending". */
 export function align(ref: RefWord[], heard: string[], live = false): AlignResult {
   // while recording, the last heard word may still be growing or be half a word: hold it back until the next word (or the stop) confirms it.
   // Accuracy over speed: the highlight lags the voice by a word and never runs ahead of it.
@@ -72,6 +72,21 @@ export function align(ref: RefWord[], heard: string[], live = false): AlignResul
     const exact = last.length >= 3 && ref.some((r) => r.norm === last);
     if (!exact) heard = heard.slice(0, -1);
   }
+  const a = alignPass(ref, heard, LEAD_CHEAP);
+  // when the model drops a run of words (a whole ayah, or a phrase said twice) matching can cost more than calling the whole
+  // take "words said before the range", which scores 0 of 0 and throws away every correct word. Retry once with leading words
+  // priced like a skipped reference word, and keep the retry only when it actually matches something.
+  if (heard.length > 0 && a.reached === 0) {
+    const b = alignPass(ref, heard, LEAD_FULL);
+    if (b.reached > 0) return b;
+  }
+  return a;
+}
+
+const LEAD_CHEAP = 0.3;
+const LEAD_FULL = 1;
+
+function alignPass(ref: RefWord[], heard: string[], leadCost: number): AlignResult {
   const sc = (r: string, h: string, _j: number) => subCost(r, h);
   const n = ref.length, m = heard.length;
   const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
@@ -82,7 +97,7 @@ export function align(ref: RefWord[], heard: string[], live = false): AlignResul
   // the reader may start anywhere in the range (e.g. skip the basmala): leading unread words cost almost nothing
   for (let i = 1; i <= n; i++) { dp[i][0] = i * 0.05; bt[i][0] = 1; }
   // words heard before the chosen range (the reader started earlier) are cheap extras, so they cannot drag the real alignment off
-  for (let j = 1; j <= m; j++) { dp[0][j] = j * 0.3; bt[0][j] = 2; }
+  for (let j = 1; j <= m; j++) { dp[0][j] = j * leadCost; bt[0][j] = 2; }
   for (let i = 1; i <= n; i++) {
     for (let j = 1; j <= m; j++) {
       const d = dp[i - 1][j - 1] + sc(ref[i - 1].norm, heard[j - 1], j - 1);
@@ -137,7 +152,8 @@ export function align(ref: RefWord[], heard: string[], live = false): AlignResul
   }
   const counts: Record<WordStatus, number> = { ok: 0, close: 0, wrong: 0, missing: 0, pending: 0 };
   words.forEach((w) => counts[w.status]++);
-  return { words, extras, counts, heardCount: m };
+  const reached = counts.ok + counts.close + counts.wrong + counts.missing;
+  return { words, extras, counts, heardCount: m, reached };
 }
 
 /** Index of the first reference word that was read wrong or skipped (a skip only counts once later words were heard). */
