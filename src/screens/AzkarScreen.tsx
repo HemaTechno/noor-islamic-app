@@ -100,7 +100,7 @@ export default function AzkarScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={[s.container, { paddingTop: topPad, paddingBottom: 170 }]}>
+      <ScrollView contentContainerStyle={[s.container, { paddingTop: topPad, paddingBottom: 150 }]}>
         <TouchableOpacity onPress={() => setCat(null)} style={s.backRow}>
           <Icon name="chevR" size={18} color={colors.gold} />
           <Text style={s.back}>رجوع</Text>
