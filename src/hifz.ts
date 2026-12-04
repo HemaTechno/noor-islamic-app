@@ -85,3 +85,16 @@ export async function dueRange(now = Date.now(), limit = 12): Promise<{ surah: n
   const to = ayahs[Math.min(ayahs.length, limit) - 1];
   return { surah, from, to, count: ayahs.length };
 }
+
+/** The next ayahs to memorise: straight after the last ayah recorded in this surah, `n` of them. */
+export async function nextNew(surah: number, total: number, n = 3): Promise<{ from: number; to: number }> {
+  const s = await load();
+  let last = 0;
+  for (const k of Object.keys(s.cards)) {
+    const c = s.cards[k];
+    if (c.surah === surah && c.ayah > last) last = c.ayah;
+  }
+  const from = Math.min(total, last + 1);
+  const to = Math.min(total, from + n - 1);
+  return { from, to };
+}
