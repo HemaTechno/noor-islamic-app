@@ -14,7 +14,7 @@ export type RemoteConfig = {
   welcome?: { id: string; title: string; body: string; button?: string };
   banners?: Banner[];
   announcements?: Announcement[];
-  update?: { versionCode: number; versionName?: string; apkUrl: string; notes?: string; force?: boolean };
+  update?: { versionCode: number; versionName?: string; apkUrl: string; notes?: string; force?: boolean; enabled?: boolean };
 };
 
 export const DEFAULT_WELCOME = {
