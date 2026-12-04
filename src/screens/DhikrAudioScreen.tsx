@@ -84,7 +84,7 @@ export default function DhikrAudioScreen() {
 }
 
 const s = lazyStyles(() => StyleSheet.create({
-  wrap: { padding: 16, paddingBottom: 140 },
+  wrap: { padding: 16, paddingBottom: 150 },
   intro: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, marginBottom: 14, paddingVertical: 12 },
   introTxt: { flex: 1, color: colors.muted, fontSize: 12.5, lineHeight: 20, textAlign: 'right' },
   card: { marginBottom: 10, paddingVertical: 14 },
