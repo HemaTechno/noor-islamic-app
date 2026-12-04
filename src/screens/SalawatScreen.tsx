@@ -127,7 +127,7 @@ export default function SalawatScreen() {
 }
 
 const s = lazyStyles(() => StyleSheet.create({
-  container: { alignItems: 'center', paddingTop: 4, paddingBottom: 140 },
+  container: { alignItems: 'center', paddingTop: 4, paddingBottom: 150 },
   phrase: { color: colors.gold, fontSize: 24, marginTop: 18, marginBottom: 6, textAlign: 'center', paddingHorizontal: 24, lineHeight: 38 },
   hint: { color: colors.muted, fontSize: 12, marginBottom: 16, textAlign: 'center' },
   circle: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: SIZE / 2 },
