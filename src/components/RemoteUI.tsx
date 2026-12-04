@@ -61,7 +61,7 @@ export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
   // installs anything, and it does not come back for a version he has already waved away.
   const u = cfg.update;
   useEffect(() => {
-    if (!u || !u.versionCode || !u.apkUrl) return;
+    if (!u || u.enabled === false || !u.versionCode || !u.apkUrl) return;
     if (u.versionCode <= installedVersionCode()) return;
     AsyncStorage.getItem(SKIP_KEY).then((v) => { if (u.force || String(u.versionCode) !== v) setUpd(true); }).catch(() => {});
   }, [u?.versionCode]);
