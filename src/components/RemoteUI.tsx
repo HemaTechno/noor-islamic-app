@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { showDialog } from './Dialog';
 import { View, Text, Modal, TouchableOpacity, ScrollView, StyleSheet, Linking, ActivityIndicator, Alert } from 'react-native';
 import { Glass } from './Glass';
 import { colors, lazyStyles } from '../theme';
 import { Banner, Announcement, DEFAULT_WELCOME, RemoteConfig, cachedConfig, refreshConfig, notifyNew, markSeen, seenIds, welcomeSeenId, setWelcomeSeen } from '../remote';
-import { downloadAndInstall, installedVersionCode } from '../update';
 import { Icon, hasIcon } from './Icon';
 
 export function useRemote() {
@@ -51,25 +49,11 @@ export function BannerBoard({ banners }: { banners: Banner[] }) {
 export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
   const welcome = cfg.welcome || DEFAULT_WELCOME;
   const [showWelcome, setShowWelcome] = useState(false);
-  const [upd, setUpd] = useState(false);
-  const [prog, setProg] = useState<number | null>(null);
 
   useEffect(() => { welcomeSeenId().then((id) => { if (id !== welcome.id) setShowWelcome(true); }); }, [welcome.id]);
-  useEffect(() => {
-    const u = cfg.update;
-    if (u && u.apkUrl && u.versionCode > installedVersionCode()) setUpd(true);
-  }, [cfg.update?.versionCode]);
-
-  const u = cfg.update;
-  const start = async () => {
-    if (!u) return;
-    try { setProg(0); await downloadAndInstall(u.apkUrl, setProg); setProg(null); }
-    catch { setProg(null); showDialog({ title: 'تعذّر التحميل', body: 'تأكد من الاتصال بالإنترنت وحاول تاني.', icon: 'download' }); }
-  };
-
   return (
     <>
-      <Modal visible={showWelcome && !upd} transparent animationType="fade" onRequestClose={() => {}}>
+      <Modal visible={showWelcome} transparent animationType="fade" onRequestClose={() => {}}>
         <View style={s.wrap}>
           <Glass strong style={[s.dlg, { backgroundColor: colors.bgMid }]}>
             <View style={{ alignItems: 'center' }}><Icon name="mosque" size={46} color={colors.gold} /></View>
@@ -78,27 +62,6 @@ export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
             <TouchableOpacity style={s.dBtn} onPress={() => { setWelcomeSeen(welcome.id); setShowWelcome(false); }}>
               <Text style={s.dBtnTxt}>{welcome.button || 'ابدأ'}</Text>
             </TouchableOpacity>
-          </Glass>
-        </View>
-      </Modal>
-      <Modal visible={upd} transparent animationType="fade" onRequestClose={() => { if (!u?.force && prog === null) setUpd(false); }}>
-        <View style={s.wrap}>
-          <Glass strong style={[s.dlg, { backgroundColor: colors.bgMid }]}>
-            <View style={{ alignItems: 'center' }}><Icon name="download" size={46} color={colors.gold} /></View>
-            <Text style={s.dTitle}>تحديث جديد متوفر</Text>
-            <Text style={s.dBody}>{u?.versionName ? `الإصدار الجديد ${u.versionName}\n` : ''}{`النسخة اللي عندك: ${installedVersionCode()}\n`}{u?.notes || 'تحسينات وميزات جديدة.'}</Text>
-            {prog !== null ? (
-              <View style={{ marginTop: 14 }}>
-                <View style={s.bar}><View style={[s.barFill, { width: `${Math.round(prog * 100)}%` }]} /></View>
-                <Text style={[s.dBody, { textAlign: 'center', marginTop: 8 }]}>{Math.round(prog * 100)}%</Text>
-                <ActivityIndicator color={colors.gold} style={{ marginTop: 6 }} />
-              </View>
-            ) : (
-              <>
-                <TouchableOpacity style={s.dBtn} onPress={start}><Text style={s.dBtnTxt}>تحميل وتثبيت</Text></TouchableOpacity>
-                {!u?.force && <TouchableOpacity onPress={() => setUpd(false)}><Text style={[s.dBody, { textAlign: 'center', marginTop: 12 }]}>لاحقاً</Text></TouchableOpacity>}
-              </>
-            )}
           </Glass>
         </View>
       </Modal>
