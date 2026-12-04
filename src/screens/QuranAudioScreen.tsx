@@ -318,6 +318,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
         onClose={() => setStoryOpen(false)}
         surah={QURAN[Math.max(1, curN) - 1]}
         reciter={recName}
+        reciterId={reciter}
         startAyah={1}
       />
     </Screen>
