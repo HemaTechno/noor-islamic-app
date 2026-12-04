@@ -38,7 +38,15 @@ object Tarteel {
   private val decodeLock = Any()
   private var hp = 0f
   private var prevIn = 0f
-  private val gain = 2.0f
+  // The level that reaches the model depends on how far the phone is held, how loud he speaks and the phone's own
+  // mic. One fixed lift either leaves a quiet take too low to read or clips a loud one into a click. So the lift
+  // follows the speech itself, block by block: quiet speech is lifted a lot, loud speech barely, and the noise
+  // between phrases is pulled down instead of being lifted into hiss the model can turn into words.
+  private const val AGC_TARGET = 0.09f  // speech level we aim for at the model input
+  private const val AGC_MIN = 0.4f
+  private const val AGC_MAX = 12f
+  private var spLevel = 0.05f           // running speech level, measured before the lift
+  private var agcGain = 1.0f            // smoothed lift actually applied
 
   @Synchronized fun init(dir: String): String {
     if (rec != null) return ""
@@ -67,10 +75,11 @@ object Tarteel {
   private fun decodeInner(samples: FloatArray): String {
     val r = rec ?: return ""
     if (samples.size < RATE / 4) return ""
-    // quiet phone mics: lift the level before recognition, but never amplify a nearly silent phrase up to full scale
+    // safety net only: the live lift already normalised this phrase, so this catches a phrase that somehow came
+    // out quiet, and it still refuses to amplify a nearly silent one up to full scale
     var peak = 0f
     for (v in samples) { val a = Math.abs(v); if (a > peak) peak = a }
-    if (peak in 0.002f..0.2f) { val g = minOf(4f, 0.3f / peak); for (i in samples.indices) samples[i] *= g }
+    if (peak in 0.002f..0.05f) { val g = minOf(3f, 0.15f / peak); for (i in samples.indices) samples[i] *= g }
     val s = r.createStream()
     return try {
       s.acceptWaveform(samples, RATE)
@@ -93,7 +102,9 @@ object Tarteel {
       val a = AudioRecord(MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE))
       if (a.state != AudioRecord.STATE_INITIALIZED) { a.release(); return "mic not available" }
       synchronized(lock) { len = 0; segStart = 0; segVoice = 0; silentRun = 0; pending.clear(); committed.clear() }
-      floor = 0.02f
+      floor = 0.01f
+      spLevel = 0.05f
+      agcGain = 1.0f
       liveText = ""; level = 0f; err = ""; finalized = false
       ar = a
       recording = true
@@ -110,21 +121,46 @@ object Tarteel {
               buf = buf.copyOf(minOf(buf.size * 2, RATE * MAX_SECONDS))
             }
             for (i in 0 until n) {
-              // one-pole high-pass (~80 Hz) kills handling rumble and DC, then a fixed 2x lift with a hard clip
+              // one-pole high-pass (~80 Hz) kills handling rumble and DC; the lift is applied below, once the
+              // level of this whole block is known
               val raw = sh[i] / 32768f
               hp = raw - prevIn + 0.99f * hp
               prevIn = raw
-              var f = hp * gain
-              if (f > 1f) f = 1f else if (f < -1f) f = -1f
-              buf[len + i] = f
-              sum += (f * f).toDouble()
+              buf[len + i] = hp
+              sum += (hp * hp).toDouble()
             }
             len += n
             val rms = Math.sqrt(sum / n).toFloat()
+            // the meter shows the real input, not the lifted one: a meter that fills on a whisper would lie to him
             level = rms
             floor = maxOf(0.0015f, minOf(rms, floor * 1.01f))
-            val voice = rms > maxOf(0.0045f, floor * 2.5f)
-            if (voice) { segVoice++; silentRun = 0 } else silentRun++
+            // the raw level is what decides speech: 0.002 is about -54 dBFS, low enough for a soft, distant voice
+            val voice = rms > maxOf(0.002f, floor * 2.0f)
+            if (voice) {
+              // fast attack: a quiet take is lifted from its first syllable
+              spLevel += (rms - spLevel) * 0.3f
+              segVoice++; silentRun = 0
+            } else {
+              // slow release, so a pause in the middle of an ayah does not undo the lift
+              spLevel *= 0.995f
+              silentRun++
+            }
+            if (spLevel < 0.01f) spLevel = 0.01f
+            val want = AGC_TARGET / spLevel
+            val wantC = if (want < AGC_MIN) AGC_MIN else if (want > AGC_MAX) AGC_MAX else want
+            // lift quickly when he is quiet, come back down slowly, so the level does not pump between words
+            agcGain += (wantC - agcGain) * (if (wantC > agcGain) 0.4f else 0.06f)
+            // noise gate: what is at or below the noise floor is not lifted, and the gaps between phrases are
+            // pulled down, so the model is never fed amplified room noise
+            val gateOpen = if (floor <= 0f) 1f else minOf(1f, maxOf(0f, (rms - floor * 1.1f) / (floor * 1.6f)))
+            val g = agcGain * (0.12f + 0.88f * gateOpen)
+            for (i in len - n until len) {
+              var f = buf[i] * g
+              // soft limit: a peak is rounded off, never clipped into a square edge the model reads as a click
+              if (f > 0.95f) f = 0.95f + 0.05f * (1f - 1f / (1f + (f - 0.95f) * 20f))
+              else if (f < -0.95f) f = -0.95f - 0.05f * (1f - 1f / (1f + (-f - 0.95f) * 20f))
+              buf[i] = f
+            }
             if (segVoice > 0 && silentRun >= 3) {
               if (segVoice >= MIN_VOICE) pending.add(intArrayOf(segStart, len))
               segStart = len; segVoice = 0; silentRun = 0
