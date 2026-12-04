@@ -49,6 +49,7 @@ export default function TarteelScreen() {
   const [heard, setHeard] = useState('');
   const [fixedTxt, setFixedTxt] = useState('');
   const [revealed, setRevealed] = useState(false);
+  const [hifzReveal, setHifzReveal] = useState(false);
   const [done, setDone] = useState(false);
   const [shown, setShown] = useState<Record<number, boolean>>({});
   const [strict, setStrict] = useState(false);
@@ -79,6 +80,9 @@ export default function TarteelScreen() {
   const ayahBox = useRef<Record<number, { y: number; h: number }>>({});
   const lastScrolled = useRef(-1);
   const pulse = useRef(new Animated.Value(0)).current;
+  const matchPulse = useRef(new Animated.Value(1)).current;
+  const resAnim = useRef(new Animated.Value(0)).current;
+  const prevRight = useRef(0);
   const timer = useRef<any>(null);
   const dl = useRef<FileSystem.DownloadResumable | null>(null);
 
@@ -147,6 +151,12 @@ export default function TarteelScreen() {
   const refreshSaved = () => { savedCount(sheikh, sn).then(setSaved).catch(() => {}); };
   const refreshHifz = () => { hifzSummary().then(setHsum).catch(() => {}); };
   useEffect(() => { refreshHifz(); }, []);
+  // the result arriving: one short fade and rise, no intro
+  useEffect(() => {
+    if (!done) return;
+    resAnim.setValue(0);
+    Animated.timing(resAnim, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [done]);
   const [next, setNext] = useState<{ from: number; to: number } | null>(null);
   useEffect(() => { if (mode === 'hifz') nextNew(sn, total).then(setNext).catch(() => {}); }, [mode, sn, total, hsum]);
   useEffect(() => { refreshSaved(); }, [sheikh, sn]);
@@ -289,7 +299,7 @@ export default function TarteelScreen() {
     AsyncStorage.setItem('tarteel-sel', JSON.stringify({ sn: n, from: f, to: t }));
   };
 
-  const reset = () => { sticky.current = {}; frozen.current = {}; errFired.current = {}; base.current = { refStart: 0, off: 0 }; haltRef.current = null; setHalt(null); setHaltWaited(false); lastScrolled.current = -1; ayahBox.current = {}; setHeard(''); setFixedTxt(''); setRevealed(false); setDone(false); setShown({}); };
+  const reset = () => { sticky.current = {}; frozen.current = {}; errFired.current = {}; base.current = { refStart: 0, off: 0 }; haltRef.current = null; setHalt(null); setHaltWaited(false); lastScrolled.current = -1; ayahBox.current = {}; setHeard(''); setFixedTxt(''); setRevealed(false); setDone(false); setShown({}); setHifzReveal(false); };
 
   const lastText = useRef('');
   const lastFixed = useRef('');
@@ -393,6 +403,16 @@ export default function TarteelScreen() {
   const conf = res ? confidence(res) : null;
   const nRight = sc ? sc.right : 0;
   const nWrong = sc ? sc.wrong : 0;
+  // the mark landing: a quick pulse each time the matched-word count goes up, nothing that delays anything
+  useEffect(() => {
+    if (nRight <= prevRight.current) return;
+    prevRight.current = nRight;
+    Animated.sequence([
+      Animated.timing(matchPulse, { toValue: 1.08, duration: 90, useNativeDriver: true }),
+      Animated.timing(matchPulse, { toValue: 1, duration: 150, useNativeDriver: true }),
+    ]).start();
+  }, [nRight]);
+
   const nSpan = res ? res.words.length - (done ? 0 : base.current.refStart) : 0;
   // the span runs from the first word it could place to the last one it reached: words before he started or after he stopped
   // are outside it, and a word it could not check is reported on its own instead of being counted against him
@@ -412,6 +432,10 @@ export default function TarteelScreen() {
   const repeats = res ? res.extras.filter((e) => e.repeat) : [];
   const realExtras = midExtras;
   const pct = sc ? sc.pct : 0;
+  // the ayah view is the real result: a whole ayah he did not recite must not hide behind a word percentage
+  const aOk = rows.filter((r) => r.status === 'mutqan').length;
+  const aRev = rows.filter((r) => r.status === 'review').length;
+  const aNone = rows.filter((r) => r.status === 'unread').length;
 
   // one Text per ayah, every span with the same font size and the same line box: that is what keeps the harakat of one
   // line clear of the next, keeps word spacing normal, and puts the ayah ornament at the end of its own ayah
@@ -427,7 +451,7 @@ export default function TarteelScreen() {
       let style: any = s.w;
       if (mode === 'hifz') {
         // memorising mode: the text stays hidden until he taps a word or asks for a hint, and it stays that way after the take
-        if (!shown[j]) style = [s.w, { color: 'transparent', textDecorationLine: 'underline', textDecorationColor: colors.glassBorder }];
+        if (!shown[j] && !hifzReveal) style = [s.w, { color: 'transparent', textDecorationLine: 'underline', textDecorationColor: colors.glassBorder }];
         else if (st === 'ok' || st === 'close') style = [s.w, { color: colors.primary }];
         else if (st === 'wrong' || st === 'missing') style = [s.w, { color: BAD }];
         else style = [s.w, { color: colors.gold }];
@@ -529,7 +553,13 @@ export default function TarteelScreen() {
               </View>
             </View>
           )}
-          {ayahNodes}
+          {mode === 'hifz' && !hifzReveal ? (
+            <View style={s.hiddenBox}>
+              <Icon name="bookmark" size={22} color={colors.gold} />
+              <Text style={s.hiddenTxt}>{done ? 'خلصت. النتيجة تحت، والنص بيتفتح بزر «ورّيني النص».' : 'النص مخفي. اقرأ من حفظك.'}</Text>
+              <Text style={s.hiddenSub}>{toAr(ref.length)} كلمة · {toAr(to - from + 1)} آية</Text>
+            </View>
+          ) : ayahNodes}
           {isFull(sheikh) && <Text style={s.hint}>صوت الشيخ ده متاح للسورة كاملة، وبيشتغل من أولها.</Text>}
           {mode === 'hifz' && !heardAny && <Text style={s.hint}>النص مخفي. اضغط الميكروفون وابدأ احفظ. تقدر تلمس أي كلمة تظهرها.</Text>}
           {mode === 'fix' && !heardAny && <Text style={s.hint}>اضغط الميكروفون واقرأ الآيات. الكلمة الصح بتخضرّ والغلط بيحمرّ.</Text>}
@@ -537,30 +567,41 @@ export default function TarteelScreen() {
 
         {(rec || heardAny) && (
           <Glass style={{ marginTop: 12, padding: 12 }}>
-            <Text style={s.live}>{heard ? 'سمعنا: ' + heard : 'ابدأ القراءة… بنسمعك'}</Text>
+            <Animated.Text style={[s.live, { transform: [{ scale: matchPulse }] }]}>
+              {rec
+                ? nRight > 0 ? 'اتطابق ' + toAr(nRight) + ' كلمة لحد دلوقتي' : 'بنسمعك… ابدأ القراءة'
+                : 'خلصت. النتيجة تحت.'}
+            </Animated.Text>
           </Glass>
         )}
 
         {res && heardAny && (
+          <Animated.View style={{ opacity: resAnim, transform: [{ translateY: resAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
           <Glass style={{ marginTop: 12, padding: 14 }}>
             {done && conf && conf.level === 'low' && (
               <Text style={[s.line, { color: colors.gold }]}>الصوت ما وصلش واضح، فمش هنحسبلك نتيجة على التيك ده. قرّب من الميكروفون واقرأ بصوت أعلى وجرّب تاني.</Text>
             )}
             {done && conf && conf.level !== 'low' && sc && (
               <>
-                <Text style={s.cheer}>{sc.wrong === 0 && sc.unverified === 0 ? 'ما شاء الله، قراءة ممتازة' : sc.wrong === 0 ? 'اللي سمعناه كله صح' : pct >= 80 ? 'ما شاء الله، قراءة حلوة' : pct >= 50 ? 'بداية طيبة، شوية كلمات بس تراجعها' : 'خطوة حلوة. جرّب تاني على مهلك'}</Text>
-                <Text style={s.score}>{toAr(pct)}٪ <Text style={s.scoreSub}>({toAr(sc.right)} صح من {toAr(sc.checked)} كلمة اتسمعت)</Text></Text>
+                <Text style={s.cheer}>{aNone === 0 && aRev === 0 ? 'ما شاء الله، النطاق كله متقن' : aNone > 0 ? 'فيه ' + toAr(aNone) + ' آية ما اتقرأتش' : 'فيه ' + toAr(aRev) + ' آية محتاجة مراجعة'}</Text>
+                <Text style={s.score}>{toAr(aOk)} من {toAr(rows.length)} آية متقنة</Text>
+                <Text style={s.scoreSub2}>{toAr(pct)}٪ من الكلمات ({toAr(sc.right)} صح من {toAr(sc.span)} كلمة في النطاق)</Text>
                 {sc.close > 0 && <Text style={s.line}>و{toAr(sc.close)} كلمة قريبة، مش محسوبة صح.</Text>}
                 {sc.unverified > 0 && <Text style={s.line}>و{toAr(sc.unverified)} كلمة مقدرناش نتأكد منها، ما اتحسبتش لا صح ولا غلط.</Text>}
                 <View style={s.ayahRows}>
-                  {rows.map((row) => (
-                    <View key={'a' + row.ayah} style={s.ayahRow}>
+                  {rows.map((row, ri) => (
+                    <Animated.View key={'a' + row.ayah} style={[s.ayahRow, { opacity: resAnim.interpolate({ inputRange: [Math.min(0.6, ri * 0.07), Math.min(0.95, ri * 0.07 + 0.35)], outputRange: [0, 1], extrapolate: 'clamp' }) }]}>
                       <Text style={[s.ayahTag, { color: row.status === 'mutqan' ? colors.primary : row.status === 'review' ? BAD : colors.muted }]}>{row.status === 'mutqan' ? 'متقنة' : row.status === 'review' ? 'مراجعة' : 'ما اتقرأتش'}</Text>
                       <Text style={s.ayahTxt}>آية {toAr(row.ayah)}{row.status === 'review' ? ' · ' + toAr(row.right) + '/' + toAr(row.total) : ''}</Text>
-                    </View>
+                    </Animated.View>
                   ))}
                 </View>
               </>
+            )}
+            {done && mode === 'hifz' && !hifzReveal && (
+              <TouchableOpacity activeOpacity={0.85} onPress={() => setHifzReveal(true)} style={[s.mini, { backgroundColor: colors.primary, alignSelf: 'flex-start', marginTop: 12 }]}>
+                <Text style={s.miniTxt}>ورّيني النص</Text>
+              </TouchableOpacity>
             )}
             {done && scEnd > 0 && scEnd < ref.length && (
               <Text style={s.line}>وقفت عند الآية <Text style={[s.lineW, ff]}>{toAr(ref[scEnd - 1].ayah)}</Text> من {toAr(to)}</Text>
@@ -587,6 +628,7 @@ export default function TarteelScreen() {
             )}
             <Text style={s.fine}>التعرّف الآلي مش معصوم ويمكن يغلط في السمع، خصوصًا مع الضوضاء. ده مساعد للمراجعة، مش بديل للمعلّم، وما بيحكمش على أحكام التجويد.</Text>
           </Glass>
+          </Animated.View>
         )}
       </ScrollView>
 
@@ -668,6 +710,7 @@ const s = lazyStyles(() => StyleSheet.create({
   cheer: { color: colors.primary, fontSize: 16, fontWeight: '600', textAlign: 'right', marginBottom: 6 },
   score: { color: colors.gold, fontSize: 22, fontWeight: '700', textAlign: 'right' },
   scoreSub: { color: colors.muted, fontSize: 13, fontWeight: '400' },
+  scoreSub2: { color: colors.muted, fontSize: 13.5, textAlign: 'right', marginTop: 2 },
   line: { color: colors.text, fontSize: 15, textAlign: 'right', marginTop: 8, lineHeight: 26 },
   lineW: { fontSize: 19, fontWeight: '600' },
   fine: { color: colors.muted, fontSize: 11.5, textAlign: 'right', marginTop: 14, lineHeight: 18 },
@@ -692,6 +735,9 @@ const s = lazyStyles(() => StyleSheet.create({
   miniTxt: { color: '#0B1512', fontSize: 13, fontWeight: '700' },
   delTxt: { color: BAD, fontSize: 13 },
   banner: { backgroundColor: colors.glass, borderRadius: 12, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: colors.gold + '66' },
+  hiddenBox: { alignItems: 'center', paddingVertical: 28, gap: 8 },
+  hiddenTxt: { color: colors.text, fontSize: 15, textAlign: 'center', lineHeight: 24 },
+  hiddenSub: { color: colors.muted, fontSize: 12.5 },
   ayahRows: { marginTop: 12, gap: 6 },
   ayahRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, backgroundColor: colors.glass },
   ayahTag: { fontSize: 12.5, fontWeight: '700' },
