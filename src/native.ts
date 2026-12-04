@@ -39,6 +39,7 @@ type Native = {
   tarteelPoll(): string;
   tarteelStop(): Promise<string>;
   tarteelCancel(): void;
+  storyVideo(imagePath: string, audioPath: string, durationMs: number, outPath: string): Promise<string>;
 };
 const mod: Native | null = Platform.OS === 'android' ? requireOptionalNativeModule<Native>('BaseeraPrayer') : null;
 
@@ -89,3 +90,8 @@ export const tarteelStart = (): string => { try { return mod ? mod.tarteelStart(
 export const tarteelPoll = (): { text: string; fixed?: string; level: number; rec: boolean; err: string } | null => { try { const r = mod ? mod.tarteelPoll() : ''; return r ? JSON.parse(r) : null; } catch { return null; } };
 export const tarteelStop = async (): Promise<string> => { try { return mod ? await mod.tarteelStop() : ''; } catch { return ''; } };
 export const tarteelCancel = () => { try { mod?.tarteelCancel(); } catch {} };
+
+// Story clip: the card picture + the recitation file -> an mp4 on the device. Returns the file path, or '' on failure.
+export const storyVideo = async (imagePath: string, audioPath: string, durationMs: number, outPath: string): Promise<string> => {
+  try { return mod ? await mod.storyVideo(imagePath, audioPath, durationMs, outPath) : ''; } catch (e: any) { return 'ERR:' + String(e?.message || e); }
+};
