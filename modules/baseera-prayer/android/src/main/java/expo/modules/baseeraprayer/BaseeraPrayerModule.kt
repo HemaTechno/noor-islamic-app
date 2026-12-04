@@ -72,10 +72,6 @@ class BaseeraPrayerModule : Module() {
       } catch (e: Throwable) {}
     }
 
-    AsyncFunction("storyVideo") { imagePath: String, audioPath: String, durationMs: Double, outPath: String ->
-      StoryVideo.render(imagePath, audioPath, durationMs.toLong(), outPath)
-    }
-
     AsyncFunction("tarteelInit") { dir: String -> Tarteel.init(dir) }
     Function("tarteelStart") { Tarteel.start() }
     Function("tarteelPoll") { Tarteel.poll() }
