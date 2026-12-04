@@ -94,20 +94,23 @@ export default function TarteelScreen() {
     if (!heard && !done) return null;
     const live = rec && !done;
     const b = base.current;
-    const sub = align(ref.slice(b.refStart), hw.slice(b.off), live);
+    // at the stop the score covers the whole selected range again, so a stop-when-wrong window can never shrink the result
+    const rs = done ? 0 : b.refStart;
+    const of = done ? 0 : b.off;
+    const sub = align(ref.slice(rs), hw.slice(of), live);
     // a word only turns green for good when it is backed by finished audio (a phrase the mic already closed) or when a later word was heard after it:
     // the model completes known ayahs from a half-heard phrase, so the live tail is never trusted on its own
     const fx = hearWords(fixedTxt, ref, from === 1);
-    const subF = align(ref.slice(b.refStart), fx.slice(b.off), false);
+    const subF = align(ref.slice(rs), fx.slice(of), false);
     let lastOk = -1;
     sub.words.forEach((w, q) => { if (w.status === 'ok' || w.status === 'close') lastOk = q; });
-    rawRef.current = { start: b.refStart, raw: sub.words.map((w) => w.status) };
+    rawRef.current = { start: rs, raw: sub.words.map((w) => w.status) };
     const words: Aligned[] = ref.map((rw, i) => {
-      if (i < b.refStart) return frozen.current[i] || { ref: rw, status: 'pending' as const };
-      const w = sub.words[i - b.refStart];
+      if (i < rs) return frozen.current[i] || { ref: rw, status: 'pending' as const };
+      const w = sub.words[i - rs];
       if (w.status === 'ok' || w.status === 'close') {
-        const fs = subF.words[i - b.refStart].status;
-        if (!live || fs === 'ok' || fs === 'close' || i - b.refStart < lastOk) { sticky.current[i] = { status: w.status, heard: w.heard }; return w; }
+        const fs = subF.words[i - rs].status;
+        if (!live || fs === 'ok' || fs === 'close' || i - rs < lastOk) { sticky.current[i] = { status: w.status, heard: w.heard }; return w; }
         return { ref: rw, status: 'pending' as const };
       }
       const k = sticky.current[i];
@@ -360,13 +363,31 @@ export default function TarteelScreen() {
   // one source of truth for every number on screen: right = ok + close, wrong = wrong + missing, out of the words actually reached
   const nRight = res ? res.counts.ok + res.counts.close : 0;
   const nWrong = res ? res.counts.wrong + res.counts.missing : 0;
-  const nSpan = res ? res.words.length - base.current.refStart : 0;
+  const nSpan = res ? res.words.length - (done ? 0 : base.current.refStart) : 0;
+  // the score covers the span from the first word it could place to the last one it reached, so unread words before he started
+  // or after he stopped are not counted, and words it could not check still count in the total instead of vanishing from it
+  let scStart = -1, scEnd = 0;
+  if (res) res.words.forEach((w, i) => { if (w.status !== 'pending') { if (scStart < 0) scStart = i; scEnd = i + 1; } });
+  let scRight = 0, scWrong = 0, scUnk = 0;
+  if (res && scStart >= 0) for (let i = scStart; i < scEnd; i++) {
+    const st = res.words[i].status;
+    if (st === 'ok' || st === 'close') scRight++; else if (st === 'wrong' || st === 'missing') scWrong++; else scUnk++;
+  }
+  const scTotal = scRight + scWrong + scUnk;
+  // a run of words the model never heard, grouped per ayah, so the card says "we did not hear this" instead of flagging every word
+  const missingRuns: { start: number; end: number; ayah: number; text: string }[] = [];
+  if (res) res.words.forEach((w, i) => {
+    if (w.status !== 'missing') return;
+    const last = missingRuns[missingRuns.length - 1];
+    if (last && last.ayah === w.ref.ayah && last.end === i) { last.end = i + 1; last.text += ' ' + w.ref.text; }
+    else missingRuns.push({ start: i, end: i + 1, ayah: w.ref.ayah, text: w.ref.text });
+  });
   // words said before the chosen range or after it are not mistakes; only extra words in the middle count
   const midExtras = res ? res.extras.filter((e) => !e.repeat && e.before > 0 && e.before < nSpan) : [];
   const outside = res ? res.extras.filter((e) => !e.repeat && (e.before === 0 || e.before >= nSpan)) : [];
   const repeats = res ? res.extras.filter((e) => e.repeat) : [];
   const realExtras = midExtras;
-  const pct = nRight + nWrong > 0 ? Math.round((nRight / (nRight + nWrong)) * 100) : 0;
+  const pct = scTotal > 0 ? Math.round((scRight / scTotal) * 100) : 0;
 
   const wordNodes: React.ReactNode[] = [];
   let lastAyah = 0;
@@ -480,22 +501,32 @@ export default function TarteelScreen() {
 
         {res && heardAny && (
           <Glass style={{ marginTop: 12, padding: 14 }}>
-            {done && <Text style={s.cheer}>{pct >= 95 ? 'ما شاء الله، قراءة ممتازة' : pct >= 80 ? 'ما شاء الله، قراءة حلوة' : pct >= 50 ? 'بداية طيبة، شوية كلمات بس تراجعها' : 'خطوة حلوة. جرّب تاني على مهلك'}</Text>}
-            {done && <Text style={s.score}>{toAr(pct)}٪ صحيحة <Text style={s.scoreSub}>({toAr(nRight)} من {toAr(nRight + nWrong)} كلمة)</Text></Text>}
+            {done && <Text style={s.cheer}>{scWrong === 0 && scUnk === 0 && scEnd >= ref.length ? 'ما شاء الله، قراءة ممتازة' : scWrong === 0 ? 'اللي سمعناه كله صح' : pct >= 80 ? 'ما شاء الله، قراءة حلوة' : pct >= 50 ? 'بداية طيبة، شوية كلمات بس تراجعها' : 'خطوة حلوة. جرّب تاني على مهلك'}</Text>}
+            {done && <Text style={s.score}>{toAr(pct)}٪ صحيحة <Text style={s.scoreSub}>({toAr(scRight)} من {toAr(scTotal)} كلمة)</Text></Text>}
+            {done && scEnd > 0 && scEnd < ref.length && (
+              <Text style={s.line}>وقفت عند الآية <Text style={[s.lineW, ff]}>{toAr(ref[scEnd - 1].ayah)}</Text> من {toAr(to)}</Text>
+            )}
+            {done && scUnk > 0 && <Text style={s.line}>فيه {toAr(scUnk)} كلمة مقدرناش نتأكد منها.</Text>}
             {mode === 'hifz' && bad >= 0 && (
               <Text style={s.line}>وقفت عند كلمة: <Text style={[s.lineW, ff]}>{ref[bad].text}</Text></Text>
             )}
             {mode === 'fix' && res.words.map((w, i) => (w.status === 'wrong' ? (
               <Text key={'w' + i} style={s.line}>قلت <Text style={[s.lineW, { color: colors.gold }]}>{w.heard}</Text> والصح <Text style={[s.lineW, ff]}>{w.ref.text}</Text></Text>
-            ) : w.status === 'missing' ? (
-              <Text key={'w' + i} style={s.line}>فاتتك كلمة <Text style={[s.lineW, ff]}>{w.ref.text}</Text></Text>
             ) : null))}
+            {mode === 'fix' && missingRuns.map((r) => (
+              <Text key={'m' + r.start} style={s.line}>مسمعناش <Text style={[s.lineW, ff]}>{r.text}</Text> (آية {toAr(r.ayah)})</Text>
+            ))}
+            {mode === 'fix' && done && missingRuns.length > 0 && (
+              <Text style={s.note}>لو قريت الكلام ده، جرّب تقرأ بصوت أعلى أو أقرب من الميكروفون.</Text>
+            )}
             {mode === 'fix' && realExtras.map((e, i) => (
               <Text key={'x' + i} style={s.line}>سمعنا كلمة زيادة: <Text style={[s.lineW, { color: colors.gold }]}>{e.heard}</Text></Text>
             ))}
             {repeats.length > 0 && <Text style={s.line}>كرّرت جزء من الآيات، وده مش محسوب غلط ولا بيأثر على النتيجة.</Text>}
             {outside.length > 0 && <Text style={s.line}>قلت كلمات برّه الآيات المختارة، وما اتحسبتش في النتيجة.</Text>}
-            {done && mode === 'fix' && nWrong + realExtras.length === 0 && <Text style={s.line}>ما لقيناش أخطاء. ما شاء الله.</Text>}
+            {done && mode === 'fix' && scWrong + realExtras.length === 0 && (
+              <Text style={s.line}>{scEnd >= ref.length ? 'ما لقيناش أخطاء. ما شاء الله.' : 'ما لقيناش أخطاء في اللي قريته.'}</Text>
+            )}
             <Text style={s.fine}>التعرّف الآلي مش معصوم ويمكن يغلط في السمع، خصوصًا مع الضوضاء. ده مساعد للمراجعة، مش بديل للمعلّم، وما بيحكمش على أحكام التجويد.</Text>
           </Glass>
         )}
