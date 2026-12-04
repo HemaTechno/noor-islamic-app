@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, AppState, Modal, ScrollView, PermissionsAndroid, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
@@ -41,21 +41,29 @@ export function PermissionsGate() {
     ]);
   }, []);
 
+  const timer = useRef<any>(null);
+  const shown = useRef(false);
   const check = useCallback(async () => {
     try {
       const done = await AsyncStorage.getItem(KEY);
       const dnd = await AsyncStorage.getItem(DND_KEY);
-      if (done || !dnd) { setShow(false); return; }
-      setShow(true);
-      build();
+      if (done || !dnd) {
+        setShow(false);
+        shown.current = false;
+        // once the gate is settled there is nothing left to watch: stop the 2.5 s poll instead of running it forever
+        if (timer.current) { clearInterval(timer.current); timer.current = null; }
+        return;
+      }
+      // rebuild only on the transition to visible, not on every poll
+      if (!shown.current) { shown.current = true; setShow(true); build(); }
     } catch {}
   }, [build]);
 
   useEffect(() => {
     check();
     const sub = AppState.addEventListener('change', (v) => { if (v === 'active') check(); });
-    const t = setInterval(check, 2500);
-    return () => { sub.remove(); clearInterval(t); };
+    timer.current = setInterval(check, 2500);
+    return () => { sub.remove(); if (timer.current) { clearInterval(timer.current); timer.current = null; } };
   }, [check]);
 
   if (!show) return null;
