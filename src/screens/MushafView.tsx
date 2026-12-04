@@ -34,7 +34,7 @@ function Page({ page, size }: { page: number; size: number }) {
       if (cur) { blocks.push({ text: cur }); cur = ''; }
       blocks.push({ header: it.s, text: '' });
     }
-    cur += `${it.s.ayahs[it.a].replace('\ufeff', '')} \uFD3F${toAr(it.a + 1)}\uFD3E `;
+    cur += `${it.s.ayahs[it.a].replace('\ufeff', '').trim()}\u00A0\uFD3F${toAr(it.a + 1)}\uFD3E `;
   }
   if (cur) blocks.push({ text: cur });
   return (
@@ -50,9 +50,8 @@ function Page({ page, size }: { page: number; size: number }) {
             {b.header.n !== 1 && b.header.n !== 9 && <Text style={[s.basmala, fontReady && { fontFamily: FONT }]}>{BASMALA}</Text>}
           </View>
         ) : (
-          <Text key={i} style={[s.ayahs, { fontSize: size, lineHeight: Math.round(size * 1.95) }, fontReady && { fontFamily: FONT }]}>{b.text}</Text>
+          <Text key={i} style={[s.ayahs, { fontSize: size, lineHeight: Math.round(size * 2.35) }, fontReady && { fontFamily: FONT }]}>{b.text}</Text>
         ))}
-        <Text style={s.pageNo}>{toAr(page)}</Text>
       </ScrollView>
     </View>
   );
@@ -135,7 +134,7 @@ const s = lazyStyles(() => {
     pageHead: { flexDirection: 'row-reverse', justifyContent: 'space-between', paddingHorizontal: 22, paddingBottom: 6 },
     headTxt: { color: colors.gold, fontSize: 15 },
     pageBody: { paddingHorizontal: 18, paddingBottom: 160 },
-    ayahs: { color: ink, textAlign: 'right', writingDirection: 'rtl' },
+    ayahs: { width: '100%', flexShrink: 1, color: ink, textAlign: 'right', writingDirection: 'rtl' },
     surahBanner: { alignItems: 'center', marginVertical: 10, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: colors.gold + '99', backgroundColor: colors.gold + '18' },
     surahName: { color: colors.gold, fontSize: 24 },
     basmala: { color: ink, fontSize: 21, marginTop: 6 },
