@@ -90,10 +90,9 @@ function alignPass(ref: RefWord[], heard: string[], leadCost: number): AlignResu
   const sc = (r: string, h: string, _j: number) => subCost(r, h);
   const n = ref.length, m = heard.length;
   const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  const bt: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0)); // 0 diag, 1 del (ref missing), 2 ins (extra heard), 3 two heard pieces = one ref word, 4 one heard word = two ref words
+  const bt: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0)); // 0 diag, 1 del (ref missing), 2 ins (extra heard), 3 two heard pieces = one ref word
   const MERGE = 0.05;
   const c3 = (i: number, j: number) => { const c = subCost(ref[i - 1].norm, heard[j - 2] + heard[j - 1]); return c === 0 ? c + MERGE : Infinity; };
-  const c4 = (i: number, j: number) => { const c = subCost(ref[i - 2].norm + ref[i - 1].norm, heard[j - 1]); return c === 0 ? c + MERGE : Infinity; };
   // the reader may start anywhere in the range (e.g. skip the basmala): leading unread words cost almost nothing
   for (let i = 1; i <= n; i++) { dp[i][0] = i * 0.05; bt[i][0] = 1; }
   // words heard before the chosen range (the reader started earlier) are cheap extras, so they cannot drag the real alignment off
@@ -107,7 +106,6 @@ function alignPass(ref: RefWord[], heard: string[], leadCost: number): AlignResu
       if (del < bestV) { bestV = del; bestT = 1; }
       if (ins < bestV) { bestV = ins; bestT = 2; }
       if (j >= 2) { const v = dp[i - 1][j - 2] + c3(i, j); if (v < bestV - 1e-9) { bestV = v; bestT = 3; } }
-      if (i >= 2) { const v = dp[i - 2][j - 1] + c4(i, j); if (v < bestV - 1e-9) { bestV = v; bestT = 4; } }
       dp[i][j] = bestV; bt[i][j] = bestT;
     }
   }
@@ -124,12 +122,6 @@ function alignPass(ref: RefWord[], heard: string[], leadCost: number): AlignResu
       const c = c3(i, j) - MERGE;
       words[i - 1] = { ref: ref[i - 1], status: c === 0 ? 'ok' : 'close', heard: heard[j - 2] + heard[j - 1] };
       i--; j -= 2;
-    } else if (i > 1 && j > 0 && t === 4) {
-      const c = c4(i, j) - MERGE;
-      const st: WordStatus = c === 0 ? 'ok' : 'close';
-      words[i - 1] = { ref: ref[i - 1], status: st, heard: heard[j - 1] };
-      words[i - 2] = { ref: ref[i - 2], status: st, heard: heard[j - 1] };
-      i -= 2; j--;
     } else if (i > 0 && j > 0 && t === 0) {
       const c = sc(ref[i - 1].norm, heard[j - 1], j - 1);
       words[i - 1] = { ref: ref[i - 1], status: c === 0 ? 'ok' : c < 1 ? 'close' : 'wrong', heard: heard[j - 1] };
