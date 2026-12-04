@@ -22,6 +22,7 @@ import { BackgroundGuide } from './src/components/BackgroundGuide';
 import { initBackup } from './src/backup';
 import { initDoneSync } from './src/doneSync';
 import * as Font from 'expo-font';
+import { pingInstallOnce } from './src/installPing';
 
 // One refined UI font everywhere (regular / semibold), applied to every <Text> that has no font of its own.
 let uiFontReady = false;
@@ -76,6 +77,8 @@ const ds = StyleSheet.create({
 
 function BackupInit() { React.useEffect(() => { initDoneSync(); const t = setTimeout(() => { initBackup(); }, 1500); return () => clearTimeout(t); }, []); return null; }
 
+function InstallPing() { React.useEffect(() => { const t = setTimeout(() => { pingInstallOnce(); }, 5000); return () => clearTimeout(t); }, []); return null; }
+
 export default function App() {
   const [ready, setReady] = useState(false);
   const [key, setKey] = useState(0);
@@ -114,6 +117,7 @@ export default function App() {
       <WelcomeAndUpdate cfg={cfg} />
       <DialogHost />
       <BackupInit />
+      <InstallPing />
       <OnboardingGate />
       <PermissionsGate />
       <BackgroundGuide />
