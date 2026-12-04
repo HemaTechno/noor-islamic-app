@@ -4,6 +4,8 @@ import { Glass } from './Glass';
 import { colors, lazyStyles } from '../theme';
 import { Banner, Announcement, DEFAULT_WELCOME, RemoteConfig, cachedConfig, refreshConfig, notifyNew, markSeen, seenIds, welcomeSeenId, setWelcomeSeen } from '../remote';
 import { Icon, hasIcon } from './Icon';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { installedVersionCode } from '../update';
 
 export function useRemote() {
   const [cfg, setCfg] = useState<RemoteConfig>({});
@@ -46,11 +48,30 @@ export function BannerBoard({ banners }: { banners: Banner[] }) {
   );
 }
 
+const SKIP_KEY = 'upd-skip';
+
 export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
   const welcome = cfg.welcome || DEFAULT_WELCOME;
   const [showWelcome, setShowWelcome] = useState(false);
+  const [upd, setUpd] = useState(false);
 
   useEffect(() => { welcomeSeenId().then((id) => { if (id !== welcome.id) setShowWelcome(true); }); }, [welcome.id]);
+
+  // A light "there is a newer version" notice: it only opens the download link in the browser. It never downloads or
+  // installs anything, and it does not come back for a version he has already waved away.
+  const u = cfg.update;
+  useEffect(() => {
+    if (!u || !u.versionCode || !u.apkUrl) return;
+    if (u.versionCode <= installedVersionCode()) return;
+    AsyncStorage.getItem(SKIP_KEY).then((v) => { if (String(u.versionCode) !== v) setUpd(true); }).catch(() => {});
+  }, [u?.versionCode]);
+  const later = () => { setUpd(false); if (u?.versionCode) AsyncStorage.setItem(SKIP_KEY, String(u.versionCode)).catch(() => {}); };
+  const openLink = () => {
+    const url = u?.apkUrl || '';
+    if (url) Linking.openURL(url).catch(() => {});
+    later();
+  };
+
   return (
     <>
       <Modal visible={showWelcome} transparent animationType="fade" onRequestClose={() => {}}>
@@ -62,6 +83,17 @@ export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
             <TouchableOpacity style={s.dBtn} onPress={() => { setWelcomeSeen(welcome.id); setShowWelcome(false); }}>
               <Text style={s.dBtnTxt}>{welcome.button || 'ابدأ'}</Text>
             </TouchableOpacity>
+          </Glass>
+        </View>
+      </Modal>
+      <Modal visible={upd && !showWelcome} transparent animationType="fade" onRequestClose={later}>
+        <View style={s.wrap}>
+          <Glass strong style={[s.dlg, { backgroundColor: colors.bgMid }]}>
+            <View style={{ alignItems: 'center' }}><Icon name="download" size={42} color={colors.gold} /></View>
+            <Text style={s.dTitle}>فيه نسخة جديدة</Text>
+            <Text style={s.dBody}>{u?.versionName ? `الإصدار ${u.versionName}\n` : ''}{u?.notes || 'تحسينات وإصلاحات.'}</Text>
+            <TouchableOpacity style={s.dBtn} onPress={openLink}><Text style={s.dBtnTxt}>تحميل من المتصفح</Text></TouchableOpacity>
+            <TouchableOpacity onPress={later}><Text style={[s.dBody, { textAlign: 'center', marginTop: 12 }]}>مش دلوقتي</Text></TouchableOpacity>
           </Glass>
         </View>
       </Modal>
