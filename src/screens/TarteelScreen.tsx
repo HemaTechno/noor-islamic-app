@@ -407,7 +407,7 @@ export default function TarteelScreen() {
     let txt = w.text;
     if (mode === 'hifz') {
       // memorising mode: the text stays hidden until he taps a word or asks for a hint, and it stays that way after the take
-      if (!shown[i]) style = [s.w, { color: 'transparent', backgroundColor: colors.glassStrong }];
+      if (!shown[i]) style = [s.w, { color: 'transparent', backgroundColor: colors.glassStrong, lineHeight: 48, borderRadius: 6 }];
       else if (st === 'ok' || st === 'close') style = [s.w, { color: colors.primary }];
       else if (st === 'wrong' || st === 'missing') style = [s.w, { color: BAD }];
       else style = [s.w, { color: colors.gold }];
@@ -417,8 +417,9 @@ export default function TarteelScreen() {
       else if (st === 'wrong' || st === 'missing') style = [s.w, { color: BAD }];
       else style = [s.w, { color: heardAny ? colors.muted : colors.text }];
     }
+    // the trailing space stays OUTSIDE the styled word so a hidden word's pill covers exactly that word and never the next one
     wordNodes.push(
-      <Text key={i} style={[style, ff]} onPress={mode === 'hifz' ? () => setShown((x) => ({ ...x, [i]: !x[i] })) : undefined}>{txt}{' '}</Text>,
+      <Text key={i} onPress={mode === 'hifz' ? () => setShown((x) => ({ ...x, [i]: !x[i] })) : undefined}><Text style={[style, ff]}>{txt}</Text>{' '}</Text>,
     );
   });
   if (lastAyah) wordNodes.push(<Text key={'e' + lastAyah} style={[s.mark, ff]}> ﴿{toAr(lastAyah)}﴾</Text>);
@@ -483,15 +484,6 @@ export default function TarteelScreen() {
             </View>
           )}
           <Text style={[s.text, ff]} onTextLayout={(e) => { let c = 0; lineInfo.current = e.nativeEvent.lines.map((l) => ({ y: l.y, h: l.height, len: l.text.length })); }}>{wordNodes}</Text>
-          {mode === 'hifz' && (
-            <View style={s.hifzBar}>
-              <TouchableOpacity activeOpacity={0.85} style={[s.mini, { backgroundColor: colors.glassStrong }]} onPress={() => setShown({})}><Text style={[s.miniTxt, { color: colors.text }]}>إخفاء الكل</Text></TouchableOpacity>
-              <TouchableOpacity activeOpacity={0.85} style={[s.mini, { backgroundColor: colors.glassStrong }]} onPress={hintWord}><Text style={[s.miniTxt, { color: colors.text }]}>تلميح</Text></TouchableOpacity>
-              <View style={{ flex: 1 }} />
-              <Text style={[s.cnt, { color: colors.primary }]}>{toAr(nRight)} ✓</Text>
-              {done && <Text style={[s.cnt, { color: BAD }]}>{toAr(nWrong)} ✗</Text>}
-            </View>
-          )}
           {isFull(sheikh) && <Text style={s.hint}>صوت الشيخ ده متاح للسورة كاملة، وبيشتغل من أولها.</Text>}
           {mode === 'hifz' && !heardAny && <Text style={s.hint}>النص مخفي. اضغط الميكروفون وابدأ احفظ. تقدر تلمس أي كلمة تظهرها.</Text>}
           {mode === 'fix' && !heardAny && <Text style={s.hint}>اضغط الميكروفون واقرأ الآيات. الكلمة الصح بتخضرّ والغلط بيحمرّ.</Text>}
@@ -537,6 +529,15 @@ export default function TarteelScreen() {
       </ScrollView>
 
       <View style={s.micWrap}>
+        {mode === 'hifz' && (
+          <View style={s.hifzBar}>
+            <TouchableOpacity activeOpacity={0.85} style={[s.mini, { backgroundColor: colors.glassStrong }]} onPress={() => setShown({})}><Text style={[s.miniTxt, { color: colors.text }]}>إخفاء الكل</Text></TouchableOpacity>
+            <TouchableOpacity activeOpacity={0.85} style={[s.mini, { backgroundColor: colors.glassStrong }]} onPress={hintWord}><Text style={[s.miniTxt, { color: colors.text }]}>تلميح</Text></TouchableOpacity>
+            <View style={{ flex: 1 }} />
+            <Text style={[s.cnt, { color: colors.primary }]}>{toAr(nRight)} ✓</Text>
+            {done && <Text style={[s.cnt, { color: BAD }]}>{toAr(nWrong)} ✗</Text>}
+          </View>
+        )}
         <View style={s.micRow}>
         <View style={s.micBox}>
         <Animated.View style={[s.halo, { opacity: glow, transform: [{ scale }] }]} />
@@ -620,7 +621,7 @@ const s = lazyStyles(() => StyleSheet.create({
   snum: { color: colors.gold, width: 34, fontSize: 14 },
   sname: { color: colors.text, fontSize: 17, flex: 1, textAlign: 'right' },
   scount: { color: colors.muted, fontSize: 12, marginLeft: 10 },
-  hifzBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
+  hifzBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
   cnt: { fontSize: 15, fontWeight: '700' },
   setLbl: { color: colors.muted, fontSize: 12.5, textAlign: 'right', marginBottom: 6 },
   setRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
