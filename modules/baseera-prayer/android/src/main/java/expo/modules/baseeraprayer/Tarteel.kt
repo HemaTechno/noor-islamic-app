@@ -17,6 +17,12 @@ object Tarteel {
   private const val MAX_SECONDS = 300
   // a phrase needs at least this many voiced 100 ms frames, so a click, breath, cough or the app's own beep is never decoded (the model invents words for noise)
   private const val MIN_VOICE = 2
+  // longest stretch of speech handed to the model in one go. Beyond about six seconds the decoder starts dropping
+  // the words at the head of the stretch, and the head of a stretch is exactly where the basmala sits.
+  private const val SEG_MAX = 6
+  // at the cap, look this many seconds back for the quietest gap and cut there instead of cutting mid-word
+  private const val SEG_TAIL = 3
+  private const val SEG_MIN = 1.5f
   private var rec: OfflineRecognizer? = null
   private var ar: AudioRecord? = null
   private var buf = FloatArray(RATE * 30)
@@ -94,6 +100,26 @@ object Tarteel {
 
   private fun slice(a: Int, b: Int): FloatArray = synchronized(lock) { buf.copyOfRange(a, minOf(b, len)) }
 
+  /** Sample index of the quietest 100 ms between [s] and [e]: a cut belongs in a gap, not across a word. */
+  private fun quietestCut(s: Int, e: Int): Int {
+    val w = RATE / 10
+    val lo = maxOf(s + (SEG_MIN * RATE).toInt(), e - RATE * SEG_TAIL)
+    val hi = e - w
+    if (hi <= lo) return e
+    var best = -1
+    var bestV = Float.MAX_VALUE
+    var t = lo
+    while (t <= hi) {
+      var sum = 0.0
+      var i = t
+      while (i < t + w) { val v = buf[i].toDouble(); sum += v * v; i++ }
+      val rms = Math.sqrt(sum / w).toFloat()
+      if (rms < bestV) { bestV = rms; best = t }
+      t += RATE / 50
+    }
+    return if (best > 0) best else e
+  }
+
   fun start(): String {
     if (recording) return ""
     if (rec == null) return "model not loaded"
@@ -170,9 +196,12 @@ object Tarteel {
               segStart = len; segVoice = 0; silentRun = 0
             } else if (segVoice == 0) {
               segStart = maxOf(segStart, len - RATE / 4)
-            } else if (len - segStart > RATE * 10) {
-              if (segVoice >= MIN_VOICE) pending.add(intArrayOf(segStart, len))
-              segStart = len; segVoice = 0; silentRun = 0
+            } else if (len - segStart > RATE * SEG_MAX) {
+              // a phrase that runs on is cut in the quietest gap of its last seconds, never at an arbitrary point:
+              // a cut across a word loses the words either side of it, which is how the basmala was being swallowed
+              val cut = quietestCut(segStart, len)
+              if (segVoice >= MIN_VOICE) pending.add(intArrayOf(segStart, cut))
+              segStart = cut; segVoice = MIN_VOICE; silentRun = 0
             }
           }
         }
@@ -194,7 +223,7 @@ object Tarteel {
             // segment every time is quadratic work and is what made the app fall behind and freeze
             if (v >= MIN_VOICE && n - s0 - lastLen >= RATE * 3 / 5) {
               lastLen = n - s0
-              val from = maxOf(s0, n - RATE * 8)
+              val from = maxOf(s0, n - RATE * SEG_MAX)
               val lt = decode(slice(from, n))
               // a decode that finishes after the stop must not add its text again (it would duplicate the tail)
               if (recording && !finalized) liveText = lt
