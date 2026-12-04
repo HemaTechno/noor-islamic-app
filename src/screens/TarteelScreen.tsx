@@ -435,7 +435,9 @@ export default function TarteelScreen() {
   const outside = res ? res.extras.filter((e) => !e.repeat && (e.before === 0 || e.before >= nSpan)) : [];
   const repeats = res ? res.extras.filter((e) => e.repeat) : [];
   const realExtras = midExtras;
-  const pct = sc ? sc.pct : 0;
+  // one denominator for everything on screen: every word of the chosen range, so a skipped opening ayah lowers the percent the same way it lowers the ayah count
+  const rangeWords = res ? res.words.length : 0;
+  const pct = sc && rangeWords ? Math.round((sc.right / rangeWords) * 100) : 0;
   // the ayah view is the real result: a whole ayah he did not recite must not hide behind a word percentage
   const aOk = rows.filter((r) => r.status === 'mutqan').length;
   const aRev = rows.filter((r) => r.status === 'review').length;
@@ -454,10 +456,13 @@ export default function TarteelScreen() {
       const st = statusOf(j);
       let style: any = s.w;
       if (mode === 'hifz') {
-        // memorising mode: the text stays hidden until he taps a word or asks for a hint, and it stays that way after the take
-        if (!shown[j] && !hifzReveal) style = [s.w, { color: 'transparent', textDecorationLine: 'underline', textDecorationColor: colors.glassBorder }];
-        else if (st === 'ok' || st === 'close') style = [s.w, { color: colors.primary }];
-        else if (st === 'wrong' || st === 'missing') style = [s.w, { color: BAD }];
+        // memorising mode: the text is not on screen. A word appears only when a heard word matches it exactly (st === 'ok'),
+        // so the reveal follows what he really said. Near, unsure, wrong and unspoken words stay hidden: showing one would give away the answer.
+        // A tap or the reveal button still opens a word on request.
+        const open = st === 'ok' || shown[j] || hifzReveal;
+        if (!open) style = [s.w, { color: 'transparent', textDecorationLine: 'underline', textDecorationColor: colors.glassBorder }];
+        else if (st === 'ok') style = [s.w, { color: colors.primary }];
+        else if (st === 'wrong' || st === 'missing' || st === 'close') style = [s.w, { color: st === 'close' ? colors.gold : BAD }];
         else style = [s.w, { color: colors.gold }];
       } else {
         if (st === 'ok') style = [s.w, { color: colors.primary }];
@@ -559,7 +564,7 @@ export default function TarteelScreen() {
               </View>
             </View>
           )}
-          {mode === 'hifz' && !hifzReveal ? (
+          {mode === 'hifz' && !hifzReveal && !rec && !heardAny ? (
             <View style={s.hiddenBox}>
               <Icon name="bookmark" size={22} color={colors.gold} />
               <Text style={s.hiddenTxt}>{done ? 'خلصت. النتيجة تحت، والنص بيتفتح بزر «ورّيني النص».' : 'النص مخفي. اقرأ من حفظك.'}</Text>
@@ -591,7 +596,8 @@ export default function TarteelScreen() {
               <>
                 <Text style={s.cheer}>{aNone === 0 && aRev === 0 ? 'ما شاء الله، النطاق كله متقن' : aNone > 0 ? 'فيه ' + toAr(aNone) + ' آية ما اتقرأتش' : 'فيه ' + toAr(aRev) + ' آية محتاجة مراجعة'}</Text>
                 <Text style={s.score}>{toAr(aOk)} من {toAr(rows.length)} آية متقنة</Text>
-                <Text style={s.scoreSub2}>{toAr(pct)}٪ من الكلمات ({toAr(sc.right)} صح من {toAr(sc.span)} كلمة في النطاق)</Text>
+                <Text style={s.scoreSub2}>{toAr(pct)}٪ من الكلمات ({toAr(sc.right)} صح من {toAr(rangeWords)} كلمة في النطاق)</Text>
+                {conf && <Text style={[s.line, { color: colors.muted, fontSize: 12 }]}>سمعنا {toAr(conf.heard)} كلمة وربطنا {toAr(conf.mapped)} بالنص.</Text>}
                 {sc.close > 0 && <Text style={s.line}>و{toAr(sc.close)} كلمة قريبة، مش محسوبة صح.</Text>}
                 {sc.unverified > 0 && <Text style={s.line}>و{toAr(sc.unverified)} كلمة مقدرناش نتأكد منها، ما اتحسبتش لا صح ولا غلط.</Text>}
                 <View style={s.ayahRows}>
