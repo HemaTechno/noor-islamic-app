@@ -134,8 +134,12 @@ object Tarteel {
             // the meter shows the real input, not the lifted one: a meter that fills on a whisper would lie to him
             level = rms
             floor = maxOf(0.0015f, minOf(rms, floor * 1.01f))
-            // the raw level is what decides speech: 0.002 is about -54 dBFS, low enough for a soft, distant voice
-            val voice = rms > maxOf(0.002f, floor * 2.0f)
+            // the raw level is what decides speech: 0.002 is about -54 dBFS, low enough for a soft, distant voice.
+            // it also follows the level he is reciting at: without that, a quiet pre-roll opens a segment before he
+            // starts, the segment runs on, and the recognizer keeps only its last phrase - that is how the basmala
+            // was swallowed. the cap stops a loud take from gating out a soft word.
+            val relGate = minOf(0.03f, spLevel * 0.2f)
+            val voice = rms > maxOf(0.002f, floor * 2.0f, relGate)
             if (voice) {
               // fast attack: a quiet take is lifted from its first syllable
               spLevel += (rms - spLevel) * 0.3f
