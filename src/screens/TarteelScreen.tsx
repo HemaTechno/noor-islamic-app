@@ -10,7 +10,8 @@ import { Icon } from '../components/Icon';
 import { Segmented, Stepper } from '../components/ui';
 import { colors, lazyStyles } from '../theme';
 import { tarteelInit, tarteelStart, tarteelPoll, tarteelStop, tarteelCancel } from '../native';
-import { align, firstProblem, hearWords, refWords, AlignResult, Aligned } from '../tarteelAlign';
+import { align, firstProblem, hearWords, refWords, scoreOf, byAyah, confidence, AlignResult, Aligned } from '../tarteelAlign';
+import { recordTake, summary as hifzSummary, dueRange } from '../hifz';
 import { SHEIKHS, getSheikh, setSheikh, savedCount, surahBytes, downloadSurah as dlAyahs, deleteSurah as delAyahs, playUri, errTone, isFull } from '../sheikh';
 
 type Surah = { n: number; name: string; ayahs: string[] };
@@ -55,6 +56,7 @@ export default function TarteelScreen() {
   const [sheikh, setSheikhId] = useState(SHEIKHS[0].id);
   const [pickSheikh, setPickSheikh] = useState(false);
   const [saved, setSaved] = useState({ have: 0, total: 0 });
+  const [hsum, setHsum] = useState({ mutqan: 0, review: 0, due: 0, total: 0 });
   const [dlProg, setDlProg] = useState<{ done: number; total: number } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [halt, setHalt] = useState<{ k: number; at: number } | null>(null);
@@ -144,6 +146,8 @@ export default function TarteelScreen() {
   const saveOpts = (st: boolean, es: boolean) => AsyncStorage.setItem('tarteel-opts', JSON.stringify({ strict: st, errSound: es }));
 
   const refreshSaved = () => { savedCount(sheikh, sn).then(setSaved).catch(() => {}); };
+  const refreshHifz = () => { hifzSummary().then(setHsum).catch(() => {}); };
+  useEffect(() => { refreshHifz(); }, []);
   useEffect(() => { refreshSaved(); }, [sheikh, sn]);
   const [size, setSize] = useState(0);
   useEffect(() => { setSize(0); surahBytes(sheikh, sn).then(setSize).catch(() => {}); }, [sheikh, sn]);
@@ -329,7 +333,22 @@ export default function TarteelScreen() {
     Animated.timing(pulse, { toValue: 0, duration: 200, useNativeDriver: true }).start();
     const t = await tarteelStop();
     setHeard(t); setFixedTxt(t); setDone(true); setBusy(false);
+    // a memorising take is a test, so it is the only thing that changes the record
+    if (mode === 'hifz') {
+      const rr = align(ref, hearWords(t, ref, from === 1), false);
+      recordTake({ surah: sn, from, to, at: Date.now(), rows: byAyah(rr).map((r) => ({ ayah: r.ayah, status: r.status, right: r.right, total: r.total })) })
+        .then(refreshHifz).catch(() => {});
+    }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+  };
+
+  const openDue = async () => {
+    const d = await dueRange();
+    if (!d) return;
+    setMode('hifz');
+    setSel(d.surah, d.from, d.to);
+    reset();
+    Alert.alert('مراجعة', 'اتظبطت الآيات المستحقة في وضع الحفظ. اضغط الميكروفون واقرأ من غير ما تبص على النص.');
   };
 
   const ff = fontReady ? { fontFamily: FONT } : null;
@@ -374,21 +393,17 @@ export default function TarteelScreen() {
   // ---------- main ----------
   const statusOf = (i: number) => (res ? res.words[i].status : 'pending');
   const heardAny = !!res && res.heardCount > 0;
-  const recited = res ? res.counts.ok + res.counts.close + res.counts.wrong + res.counts.missing : 0;
-  // one source of truth for every number on screen: right = ok + close, wrong = wrong + missing, out of the words actually reached
-  const nRight = res ? res.counts.ok + res.counts.close : 0;
-  const nWrong = res ? res.counts.wrong : 0;
+  // one source of truth for every number on screen: a word counts only when a heard word is behind it
+  const sc = res ? scoreOf(res) : null;
+  const rows = res ? byAyah(res) : [];
+  const conf = res ? confidence(res) : null;
+  const nRight = sc ? sc.right : 0;
+  const nWrong = sc ? sc.wrong : 0;
   const nSpan = res ? res.words.length - (done ? 0 : base.current.refStart) : 0;
-  // the score covers the span from the first word it could place to the last one it reached, so unread words before he started
-  // or after he stopped are not counted, and words it could not check still count in the total instead of vanishing from it
+  // the span runs from the first word it could place to the last one it reached: words before he started or after he stopped
+  // are outside it, and a word it could not check is reported on its own instead of being counted against him
   let scStart = -1, scEnd = 0;
   if (res) res.words.forEach((w, i) => { if (w.status !== 'pending') { if (scStart < 0) scStart = i; scEnd = i + 1; } });
-  let scRight = 0, scWrong = 0, scUnk = 0;
-  if (res && scStart >= 0) for (let i = scStart; i < scEnd; i++) {
-    const st = res.words[i].status;
-    if (st === 'ok' || st === 'close') scRight++; else if (st === 'wrong' || st === 'missing') scWrong++; else scUnk++;
-  }
-  const scTotal = scRight + scWrong + scUnk;
   // words inside the span with no heard word behind them: reported as text, never drawn as a red mark
   const missingRuns: { start: number; end: number; ayah: number; text: string }[] = [];
   if (res) res.words.forEach((w, i) => {
@@ -402,7 +417,7 @@ export default function TarteelScreen() {
   const outside = res ? res.extras.filter((e) => !e.repeat && (e.before === 0 || e.before >= nSpan)) : [];
   const repeats = res ? res.extras.filter((e) => e.repeat) : [];
   const realExtras = midExtras;
-  const pct = scTotal > 0 ? Math.round((scRight / scTotal) * 100) : 0;
+  const pct = sc ? sc.pct : 0;
 
   const wordNodes: React.ReactNode[] = [];
   let lastAyah = 0;
@@ -443,6 +458,23 @@ export default function TarteelScreen() {
         onScrollBeginDrag={() => { pauseUntil.current = Date.now() + 4000; }}
         scrollEventThrottle={50}>
         <Segmented items={[{ id: 'fix', label: 'تصحيح الكلمات', icon: 'check' }, { id: 'hifz', label: 'وضع الحفظ', icon: 'bookmark' }]} value={mode} onChange={(m) => { setMode(m as any); setShown({}); }} />
+
+        {mode === 'hifz' && (
+          <Glass style={{ marginTop: 12, padding: 14 }}>
+            <Text style={s.setLbl}>حفظك</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 2 }}>
+              <Text style={[s.cnt, { color: colors.primary }]}>{toAr(hsum.mutqan)} متقنة</Text>
+              <Text style={[s.cnt, { color: colors.gold }]}>{toAr(hsum.review)} مراجعة</Text>
+              <Text style={[s.cnt, { color: colors.muted }]}>{toAr(hsum.due)} مستحقة</Text>
+            </View>
+            {hsum.total === 0 && <Text style={s.hint}>لسه مفيش اختبار محفوظ. اعمل اختبار في وضع الحفظ وهنا هتشوف اللي اتقنته واللي محتاج مراجعة. الآية بتتقن بعد اختبارين نضاف في يومين مختلفين.</Text>}
+            {hsum.due > 0 && (
+              <TouchableOpacity activeOpacity={0.85} onPress={openDue} style={[s.mini, { backgroundColor: colors.primary, alignSelf: 'flex-start', marginTop: 10 }]}>
+                <Text style={s.miniTxt}>راجع المستحق ({toAr(hsum.due)})</Text>
+              </TouchableOpacity>
+            )}
+          </Glass>
+        )}
 
         <Glass style={{ marginTop: 12, padding: 14 }}>
           <TouchableOpacity activeOpacity={0.8} onPress={() => !rec && setPick(true)} style={s.pickRow}>
@@ -506,12 +538,28 @@ export default function TarteelScreen() {
 
         {res && heardAny && (
           <Glass style={{ marginTop: 12, padding: 14 }}>
-            {done && <Text style={s.cheer}>{scWrong === 0 && scUnk === 0 && scEnd >= ref.length ? 'ما شاء الله، قراءة ممتازة' : scWrong === 0 ? 'اللي سمعناه كله صح' : pct >= 80 ? 'ما شاء الله، قراءة حلوة' : pct >= 50 ? 'بداية طيبة، شوية كلمات بس تراجعها' : 'خطوة حلوة. جرّب تاني على مهلك'}</Text>}
-            {done && <Text style={s.score}>{toAr(pct)}٪ صحيحة <Text style={s.scoreSub}>({toAr(scRight)} من {toAr(scTotal)} كلمة)</Text></Text>}
+            {done && conf && conf.level === 'low' && (
+              <Text style={[s.line, { color: colors.gold }]}>الصوت ما وصلش واضح، فمش هنحسبلك نتيجة على التيك ده. قرّب من الميكروفون واقرأ بصوت أعلى وجرّب تاني.</Text>
+            )}
+            {done && conf && conf.level !== 'low' && sc && (
+              <>
+                <Text style={s.cheer}>{sc.wrong === 0 && sc.unverified === 0 ? 'ما شاء الله، قراءة ممتازة' : sc.wrong === 0 ? 'اللي سمعناه كله صح' : pct >= 80 ? 'ما شاء الله، قراءة حلوة' : pct >= 50 ? 'بداية طيبة، شوية كلمات بس تراجعها' : 'خطوة حلوة. جرّب تاني على مهلك'}</Text>
+                <Text style={s.score}>{toAr(pct)}٪ <Text style={s.scoreSub}>({toAr(sc.right)} صح من {toAr(sc.checked)} كلمة اتسمعت)</Text></Text>
+                {sc.close > 0 && <Text style={s.line}>و{toAr(sc.close)} كلمة قريبة، مش محسوبة صح.</Text>}
+                {sc.unverified > 0 && <Text style={s.line}>و{toAr(sc.unverified)} كلمة مقدرناش نتأكد منها، ما اتحسبتش لا صح ولا غلط.</Text>}
+                <View style={s.ayahRows}>
+                  {rows.map((row) => (
+                    <View key={'a' + row.ayah} style={s.ayahRow}>
+                      <Text style={[s.ayahTag, { color: row.status === 'mutqan' ? colors.primary : row.status === 'review' ? BAD : colors.muted }]}>{row.status === 'mutqan' ? 'متقنة' : row.status === 'review' ? 'مراجعة' : 'ما اتقرأتش'}</Text>
+                      <Text style={s.ayahTxt}>آية {toAr(row.ayah)}{row.status === 'review' ? ' · ' + toAr(row.right) + '/' + toAr(row.total) : ''}</Text>
+                    </View>
+                  ))}
+                </View>
+              </>
+            )}
             {done && scEnd > 0 && scEnd < ref.length && (
               <Text style={s.line}>وقفت عند الآية <Text style={[s.lineW, ff]}>{toAr(ref[scEnd - 1].ayah)}</Text> من {toAr(to)}</Text>
             )}
-            {done && scUnk > 0 && <Text style={s.line}>فيه {toAr(scUnk)} كلمة مقدرناش نتأكد منها.</Text>}
             {mode === 'hifz' && bad >= 0 && (
               <Text style={s.line}>{shown[bad] ? <>وقفت عند كلمة: <Text style={[s.lineW, ff]}>{ref[bad].text}</Text></> : 'وقفت عند كلمة مخفية. اضغط تلميح لو عايز تشوفها.'}</Text>
             )}
@@ -529,7 +577,7 @@ export default function TarteelScreen() {
             ))}
             {repeats.length > 0 && <Text style={s.line}>كرّرت جزء من الآيات، وده مش محسوب غلط ولا بيأثر على النتيجة.</Text>}
             {outside.length > 0 && <Text style={s.line}>قلت كلمات برّه الآيات المختارة، وما اتحسبتش في النتيجة.</Text>}
-            {done && mode === 'fix' && scWrong + realExtras.length === 0 && (
+            {done && mode === 'fix' && (sc ? sc.wrong : 0) + realExtras.length === 0 && (
               <Text style={s.line}>{scEnd >= ref.length ? 'ما لقيناش أخطاء. ما شاء الله.' : 'ما لقيناش أخطاء في اللي قريته.'}</Text>
             )}
             <Text style={s.fine}>التعرّف الآلي مش معصوم ويمكن يغلط في السمع، خصوصًا مع الضوضاء. ده مساعد للمراجعة، مش بديل للمعلّم، وما بيحكمش على أحكام التجويد.</Text>
@@ -639,6 +687,10 @@ const s = lazyStyles(() => StyleSheet.create({
   miniTxt: { color: '#0B1512', fontSize: 13, fontWeight: '700' },
   delTxt: { color: BAD, fontSize: 13 },
   banner: { backgroundColor: colors.glass, borderRadius: 12, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: colors.gold + '66' },
+  ayahRows: { marginTop: 12, gap: 6 },
+  ayahRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, backgroundColor: colors.glass },
+  ayahTag: { fontSize: 12.5, fontWeight: '700' },
+  ayahTxt: { color: colors.text, fontSize: 14.5 },
   bannerTxt: { color: colors.text, fontSize: 14.5, textAlign: 'right', lineHeight: 24 },
   close: { alignSelf: 'center', marginTop: 12, paddingHorizontal: 26, paddingVertical: 10, borderRadius: 22, backgroundColor: colors.glassStrong },
 }));
