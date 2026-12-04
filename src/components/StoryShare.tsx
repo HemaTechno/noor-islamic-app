@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Modal, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system/legacy';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Font from 'expo-font';
 import * as Haptics from 'expo-haptics';
@@ -9,6 +10,8 @@ import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg';
 import { Icon } from './Icon';
 import { showDialog } from './Dialog';
 import { colors, lazyStyles } from '../theme';
+import { storyAudio } from '../storyAudio';
+import { storyVideo } from '../native';
 
 const FONT = 'AmiriQuran';
 const W = 250;               // preview width; the captured file is 1080x1920
@@ -20,6 +23,7 @@ type Props = {
   onClose: () => void;
   surah: Surah;
   reciter: string;
+  reciterId: string;
   startAyah?: number;
 };
 
@@ -28,13 +32,14 @@ const AYAH_MARK = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 const arNum = (n: number) => String(n).split('').map((d) => AYAH_MARK[Number(d)]).join('');
 
 /** Story-sized ayah card for the player: pick the ayahs and the on-screen time, then share it to WhatsApp/Instagram. */
-export function StoryShare({ visible, onClose, surah, reciter, startAyah = 1 }: Props) {
+export function StoryShare({ visible, onClose, surah, reciter, reciterId, startAyah = 1 }: Props) {
   const shot = useRef<any>(null);
   const [from, setFrom] = useState(startAyah);
   const [to, setTo] = useState(startAyah);
   const [busy, setBusy] = useState(false);
   const [fontOk, setFontOk] = useState(false);
   const [showNum, setShowNum] = useState(true);
+  const [dur, setDur] = useState(15);   // 0 = the whole selected ayahs
 
   useEffect(() => {
     if (!visible) return;
@@ -73,17 +78,29 @@ export function StoryShare({ visible, onClose, surah, reciter, startAyah = 1 }: 
   };
 
   const share = async () => {
+    if (busy) return;
     try {
       setBusy(true);
       const uri = await shot.current?.capture?.();
-      if (!uri) throw new Error('capture failed');
+      if (!uri) throw new Error('capture');
+      const audio = await storyAudio(reciterId, surah.n, a, b);
+      if (!audio) {
+        showDialog({ title: 'محتاج نت مرة واحدة', body: 'صوت الشيخ بيتنزّل مرة واحدة عشان يتعمل الفيديو. اتأكد من النت وجرّب تاني.', icon: 'info' });
+        return;
+      }
+      const out = (FileSystem.cacheDirectory || '') + 'baseera-story-' + Date.now() + '.mp4';
+      const r = await storyVideo(uri, audio, dur * 1000, out);
+      if (!r || r.indexOf('ERR') === 0) {
+        showDialog({ title: 'تعذّر تجهيز الفيديو', body: 'جرّب تاني، أو اختار آية واحدة بس.', icon: 'info' });
+        return;
+      }
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'مشاركة استوري · بصيرة' });
+        await Sharing.shareAsync(r, { mimeType: 'video/mp4', dialogTitle: 'مشاركة استوري · بصيرة' });
       } else {
         showDialog({ title: 'المشاركة غير متاحة', body: 'جهازك مايدعمش المشاركة من التطبيق.', icon: 'info' });
       }
     } catch {
-      showDialog({ title: 'تعذّر تجهيز الصورة', body: 'جرّب تاني بعد لحظة.', icon: 'info' });
+      showDialog({ title: 'تعذّر تجهيز الفيديو', body: 'جرّب تاني بعد لحظة.', icon: 'info' });
     } finally {
       setBusy(false);
     }
@@ -149,6 +166,17 @@ export function StoryShare({ visible, onClose, surah, reciter, startAyah = 1 }: 
             <Text style={s.pickVal}>{toAr(to)}</Text>
             <TouchableOpacity onPress={() => stepTo(1)} style={s.step} hitSlop={8}><Text style={s.stepTxt}>+</Text></TouchableOpacity>
           </View>
+          <View style={s.pickRow}>
+            <Text style={s.pickLbl}>مدة الفيديو</Text>
+            {[10, 15, 20, 30].map((d) => (
+              <TouchableOpacity key={d} onPress={() => { Haptics.selectionAsync(); setDur(d); }} style={[s.chip, dur === d && s.chipOn]}>
+                <Text style={[s.chipTxt, dur === d && s.chipTxtOn]}>{toAr(d)} ث</Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity onPress={() => { Haptics.selectionAsync(); setDur(0); }} style={[s.chip, dur === 0 && s.chipOn]}>
+              <Text style={[s.chipTxt, dur === 0 && s.chipTxtOn]}>طول الآيات</Text>
+            </TouchableOpacity>
+          </View>
           <TouchableOpacity onPress={() => { Haptics.selectionAsync(); setShowNum(!showNum); }} style={[s.pickRow, { justifyContent: 'space-between' }]}>
             <Text style={s.pickLbl}>أرقام الآيات في الصورة</Text>
             <View style={[s.toggle, showNum && s.toggleOn]}><View style={[s.knob, showNum && s.knobOn]} /></View>
@@ -159,11 +187,11 @@ export function StoryShare({ visible, onClose, surah, reciter, startAyah = 1 }: 
           {busy ? <ActivityIndicator color={colors.bgTop} /> : (
             <>
               <Icon name="arrowUpRight" size={17} color={colors.bgTop} />
-              <Text style={s.shareTxt}>شارك الستوري</Text>
+              <Text style={s.shareTxt}>{busy ? 'بنجهّز الفيديو…' : 'شارك الستوري'}</Text>
             </>
           )}
         </TouchableOpacity>
-        <Text style={s.note}>تنفع ستوري واتساب وإنستجرام · بتتجهّز على الجهاز من غير نت · بتتنشر كصورة</Text>
+        <Text style={s.note}>فيديو ٩:١٦ بصوت الشيخ · بيتجهّز على الموبايل · الصوت بيتنزّل مرة واحدة وبيفضل محفوظ</Text>
       </View>
     </Modal>
   );
