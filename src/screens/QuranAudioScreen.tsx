@@ -256,7 +256,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
           data={onlyFav ? QURAN.filter((q) => favs.indexOf(q.n) >= 0) : QURAN}
           ListEmptyComponent={<Text style={{ color: colors.muted, textAlign: 'center', marginTop: 30, fontSize: 13 }}>لسه مفيش سور في المفضلة. اضغط على النجمة جنب أي سورة.</Text>}
           keyExtractor={(x) => String(x.n)}
-          contentContainerStyle={{ paddingBottom: showBar ? 300 : 150 }}
+          contentContainerStyle={{ paddingBottom: showBar ? 210 : 150 }}
           renderItem={({ item }) => {
             const p = busy[item.n];
             const dl = isDl(item.n);
