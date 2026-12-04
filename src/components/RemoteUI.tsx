@@ -63,9 +63,11 @@ export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
   useEffect(() => {
     if (!u || !u.versionCode || !u.apkUrl) return;
     if (u.versionCode <= installedVersionCode()) return;
-    AsyncStorage.getItem(SKIP_KEY).then((v) => { if (String(u.versionCode) !== v) setUpd(true); }).catch(() => {});
+    AsyncStorage.getItem(SKIP_KEY).then((v) => { if (u.force || String(u.versionCode) !== v) setUpd(true); }).catch(() => {});
   }, [u?.versionCode]);
-  const later = () => { setUpd(false); if (u?.versionCode) AsyncStorage.setItem(SKIP_KEY, String(u.versionCode)).catch(() => {}); };
+  // the control page can mark a release as mandatory: then the notice comes back every launch and has no "not now"
+  const forced = !!u?.force;
+  const later = () => { setUpd(false); if (!forced && u?.versionCode) AsyncStorage.setItem(SKIP_KEY, String(u.versionCode)).catch(() => {}); };
   const openLink = () => {
     const url = u?.apkUrl || '';
     if (url) Linking.openURL(url).catch(() => {});
@@ -86,14 +88,14 @@ export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
           </Glass>
         </View>
       </Modal>
-      <Modal visible={upd && !showWelcome} transparent animationType="fade" onRequestClose={later}>
+      <Modal visible={upd && !showWelcome} transparent animationType="fade" onRequestClose={forced ? () => {} : later}>
         <View style={s.wrap}>
           <Glass strong style={[s.dlg, { backgroundColor: colors.bgMid }]}>
             <View style={{ alignItems: 'center' }}><Icon name="download" size={42} color={colors.gold} /></View>
             <Text style={s.dTitle}>فيه نسخة جديدة</Text>
             <Text style={s.dBody}>{u?.versionName ? `الإصدار ${u.versionName}\n` : ''}{u?.notes || 'تحسينات وإصلاحات.'}</Text>
             <TouchableOpacity style={s.dBtn} onPress={openLink}><Text style={s.dBtnTxt}>تحميل من المتصفح</Text></TouchableOpacity>
-            <TouchableOpacity onPress={later}><Text style={[s.dBody, { textAlign: 'center', marginTop: 12 }]}>مش دلوقتي</Text></TouchableOpacity>
+            {!forced && <TouchableOpacity onPress={later}><Text style={[s.dBody, { textAlign: 'center', marginTop: 12 }]}>مش دلوقتي</Text></TouchableOpacity>}
           </Glass>
         </View>
       </Modal>
