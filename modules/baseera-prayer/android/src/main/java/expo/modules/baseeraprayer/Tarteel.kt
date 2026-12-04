@@ -35,6 +35,10 @@ object Tarteel {
   private var reader: Thread? = null
   private var decoder: Thread? = null
   private val lock = Any()
+  private val decodeLock = Any()
+  private var hp = 0f
+  private var prevIn = 0f
+  private val gain = 2.0f
 
   @Synchronized fun init(dir: String): String {
     if (rec != null) return ""
@@ -57,13 +61,16 @@ object Tarteel {
 
   fun ready() = rec != null
 
-  private fun decode(samples: FloatArray): String {
+  // the recognizer is not thread safe: one decode at a time, whichever thread asks for it
+  private fun decode(samples: FloatArray): String = synchronized(decodeLock) { decodeInner(samples) }
+
+  private fun decodeInner(samples: FloatArray): String {
     val r = rec ?: return ""
     if (samples.size < RATE / 4) return ""
-    // quiet phone mics: lift the level before recognition
+    // quiet phone mics: lift the level before recognition, but never amplify a nearly silent phrase up to full scale
     var peak = 0f
     for (v in samples) { val a = Math.abs(v); if (a > peak) peak = a }
-    if (peak in 0.001f..0.35f) { val g = minOf(8f, 0.5f / peak); for (i in samples.indices) samples[i] *= g }
+    if (peak in 0.002f..0.2f) { val g = minOf(4f, 0.3f / peak); for (i in samples.indices) samples[i] *= g }
     val s = r.createStream()
     return try {
       s.acceptWaveform(samples, RATE)
@@ -102,12 +109,21 @@ object Tarteel {
               if (buf.size >= RATE * MAX_SECONDS) { recording = false; return@synchronized }
               buf = buf.copyOf(minOf(buf.size * 2, RATE * MAX_SECONDS))
             }
-            for (i in 0 until n) { val f = sh[i] / 32768f; buf[len + i] = f; sum += (f * f).toDouble() }
+            for (i in 0 until n) {
+              // one-pole high-pass (~80 Hz) kills handling rumble and DC, then a fixed 2x lift with a hard clip
+              val raw = sh[i] / 32768f
+              hp = raw - prevIn + 0.99f * hp
+              prevIn = raw
+              var f = hp * gain
+              if (f > 1f) f = 1f else if (f < -1f) f = -1f
+              buf[len + i] = f
+              sum += (f * f).toDouble()
+            }
             len += n
             val rms = Math.sqrt(sum / n).toFloat()
             level = rms
-            floor = maxOf(0.002f, minOf(rms, floor * 1.01f))
-            val voice = rms > maxOf(0.006f, floor * 3f)
+            floor = maxOf(0.0015f, minOf(rms, floor * 1.01f))
+            val voice = rms > maxOf(0.0045f, floor * 2.5f)
             if (voice) { segVoice++; silentRun = 0 } else silentRun++
             if (segVoice > 0 && silentRun >= 3) {
               if (segVoice >= MIN_VOICE) pending.add(intArrayOf(segStart, len))
@@ -134,9 +150,12 @@ object Tarteel {
               continue
             }
             val (s0, n, v) = synchronized(lock) { Triple(segStart, len, segVoice) }
-            if (v >= MIN_VOICE && n - s0 - lastLen >= RATE / 4) {
+            // the live tail is re-decoded as it grows, so it is capped to the last few seconds: decoding the whole
+            // segment every time is quadratic work and is what made the app fall behind and freeze
+            if (v >= MIN_VOICE && n - s0 - lastLen >= RATE * 3 / 5) {
               lastLen = n - s0
-              val lt = decode(slice(s0, n))
+              val from = maxOf(s0, n - RATE * 8)
+              val lt = decode(slice(from, n))
               // a decode that finishes after the stop must not add its text again (it would duplicate the tail)
               if (recording && !finalized) liveText = lt
             }
@@ -157,7 +176,7 @@ object Tarteel {
     recording = false
     finalized = true
     try { reader?.join(1500) } catch (e: Throwable) {}
-    try { decoder?.join(25000) } catch (e: Throwable) {}
+    try { decoder?.join(3000) } catch (e: Throwable) {}
     try { ar?.stop() } catch (e: Throwable) {}
     try { ar?.release() } catch (e: Throwable) {}
     ar = null
