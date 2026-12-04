@@ -187,7 +187,7 @@ export default function QiblaScreen() {
 }
 
 const s = lazyStyles(() => StyleSheet.create({
-  wrap: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingTop: 6, paddingBottom: 130 },
+  wrap: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingTop: 6, paddingBottom: 150 },
   stage: { width: S, height: S, marginTop: 4, marginBottom: 0 },
   num: { position: 'absolute', width: 40, height: 20, textAlign: 'center', color: colors.muted, fontSize: 13, lineHeight: 20 },
   deg: { fontSize: 44, fontWeight: '300', color: colors.text, marginTop: 4 },
