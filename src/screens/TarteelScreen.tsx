@@ -52,6 +52,8 @@ export default function TarteelScreen() {
   const [hifzReveal, setHifzReveal] = useState(false);
   const [done, setDone] = useState(false);
   const [shown, setShown] = useState<Record<number, boolean>>({});
+  // every word in the range is already on screen: the hint button says so and stops taking presses
+  const [hintNone, setHintNone] = useState(false);
   const [strict, setStrict] = useState(false);
   const [errSound, setErrSound] = useState(true);
   const [sheikh, setSheikhId] = useState(SHEIKHS[0].id);
@@ -251,12 +253,18 @@ export default function TarteelScreen() {
     base.current = { refStart: h.k + 1, off: hwRef.current.length };
     haltRef.current = null; setHalt(null); setHaltWaited(false); setRev((x) => x + 1);
   };
-  // memorising mode: reveal one word he has not revealed yet, preferring a word he got wrong or missed
+  // memorising mode: reveal one word he has not revealed yet, preferring a word he got wrong or missed.
+  // before he starts there is no result yet, so the range itself is the list and the first word opens.
   const hintWord = () => {
-    const ws = res ? res.words : [];
-    let j = ws.findIndex((w, i) => w.status !== 'ok' && w.status !== 'close' && !shown[i]);
-    if (j < 0) j = ws.findIndex((w, i) => !shown[i]);
-    if (j < 0) j = 0;
+    if (hifzReveal) { setHintNone(true); return; }
+    const n = res ? res.words.length : ref.length;
+    const st = (i: number) => (res ? res.words[i]?.status : undefined);
+    let j = -1;
+    for (let i = 0; i < n && j < 0; i++) if (!shown[i] && st(i) !== 'ok' && st(i) !== 'close') j = i;
+    for (let i = 0; i < n && j < 0; i++) if (!shown[i]) j = i;
+    // nothing left to open: say so instead of pressing a button that does nothing
+    if (j < 0) { setHintNone(true); return; }
+    setHintNone(false);
     setShown((x) => ({ ...x, [j]: true }));
   };
 
@@ -647,8 +655,8 @@ export default function TarteelScreen() {
       <View style={s.micWrap}>
         {mode === 'hifz' && (
           <View style={s.hifzBar}>
-            <TouchableOpacity activeOpacity={0.85} style={[s.mini, { backgroundColor: colors.glassStrong }]} onPress={() => setShown({})}><Text style={[s.miniTxt, { color: colors.text }]}>إخفاء الكل</Text></TouchableOpacity>
-            <TouchableOpacity activeOpacity={0.85} style={[s.mini, { backgroundColor: colors.glassStrong }]} onPress={hintWord}><Text style={[s.miniTxt, { color: colors.text }]}>تلميح</Text></TouchableOpacity>
+            <TouchableOpacity activeOpacity={0.85} style={[s.mini, { backgroundColor: colors.glassStrong }]} onPress={() => { setShown({}); setHintNone(false); }}><Text style={[s.miniTxt, { color: colors.text }]}>إخفاء الكل</Text></TouchableOpacity>
+            <TouchableOpacity activeOpacity={0.85} disabled={hintNone} style={[s.mini, { backgroundColor: colors.glassStrong, opacity: hintNone ? 0.45 : 1 }]} onPress={hintWord}><Text style={[s.miniTxt, { color: colors.text }]}>{hintNone ? 'كله ظاهر' : 'تلميح'}</Text></TouchableOpacity>
             <View style={{ flex: 1 }} />
             <Text style={[s.cnt, { color: colors.primary }]}>{toAr(nRight)} ✓</Text>
             {done && <Text style={[s.cnt, { color: BAD }]}>{toAr(nWrong)} ✗</Text>}
