@@ -18,6 +18,7 @@ import * as Application from 'expo-application';
 import { PREVIEW } from '../sounds';
 import { saveNow, restoreFromPicker } from '../backup';
 import { showAutostartGuide } from '../autostartGuide';
+import { AppStats, cachedStats, fetchStats } from '../installPing';
 import { openBackgroundGuide } from '../components/BackgroundGuide';
 import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock, hasStorageAccess, openStorageSettings } from '../native';
 
@@ -38,6 +39,13 @@ export default function SettingsScreen() {
   const rail = useRail();
   const [st, commit] = useSettings();
   const [tab, setTab] = useState<Tab>('look');
+  const [stats, setStats] = useState<AppStats>({});
+  useEffect(() => {
+    if (tab !== 'more') return;
+    cachedStats().then(setStats);
+    fetchStats().then(setStats);
+  }, [tab]);
+  const fmt = (n?: number) => (typeof n === 'number' && n > 0 ? n.toLocaleString('en-US') : '—');
   const [prev, setPrev] = useState<string | null>(null);
   const customList = st.customSounds || [];
   const srcFor = (id: string | null) => (id ? (PREVIEW[id] || (customList.find((c) => c.id === id) ? { uri: customList.find((c) => c.id === id)!.uri } : null)) : null);
@@ -327,6 +335,9 @@ export default function SettingsScreen() {
         <Section icon="info">معلومات</Section>
         <Card>
           <Text style={s.ver}>الإصدار {Application.nativeApplicationVersion || '—'} (كود {Application.nativeBuildVersion || '—'})</Text>
+          {(stats.downloads || stats.installs) ? (
+            <Text style={s.ver}>التحميلات {fmt(stats.downloads)} · التثبيتات {fmt(stats.installs)}</Text>
+          ) : null}
         </Card>
         <Card>
           <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
