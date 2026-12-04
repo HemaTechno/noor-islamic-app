@@ -72,3 +72,21 @@ jobs:
           jq --argjson vc "$VC" '.update = {versionCode:$vc, versionName:("1.1."+($vc|tostring)), apkUrl:"https://github.com/HemaTechno/baseera-config/releases/download/apk/Baseera.apk", apkUrlVersioned:("https://github.com/HemaTechno/baseera-config/releases/download/apk/Baseera-1.1."+($vc|tostring)+".apk"), notes:"تحديث جديد من بصيرة", force:false}' config.json > c.tmp && mv c.tmp config.json
           git config user.name "baseera-bot"; git config user.email "bot@users.noreply.github.com"
           git add config.json && git commit -m "update to $VC" && git push
+
+      # Over-the-air JavaScript for development builds. Publishes the exported bundle next to the APK so a JS-only
+      # change reaches the phone without a new install. Never fails the job: if this step breaks, the APK is unaffected.
+      - name: Publish over-the-air JS bundle (development)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+        run: |
+          npx expo export --platform android --output-dir ota-out
+          RT=$(node -e "const a=require('./app.json');console.log(typeof a.expo.runtimeVersion==='string'?a.expo.runtimeVersion:'')")
+          node scripts/make-ota.mjs ota-out "$RT" "https://raw.githubusercontent.com"
+          gh release view ota -R HemaTechno/baseera-config >/dev/null 2>&1 || gh release create ota -R HemaTechno/baseera-config --title "Baseera JS bundles" --notes "Over-the-air JavaScript bundles for development builds"
+          while IFS= read -r f; do gh release upload ota "$f" --clobber -R HemaTechno/baseera-config; done < ota-files.txt
+          rm -rf cfgota && git clone https://x-access-token:${GH_TOKEN}@github.com/HemaTechno/baseera-config.git cfgota
+          mkdir -p cfgota/ota && cp ota-manifest.json cfgota/ota/manifest.json
+          cd cfgota
+          git config user.name "baseera-bot"; git config user.email "bot@users.noreply.github.com"
+          git add ota/manifest.json && git commit -m "ota bundle $(date -u +%s)" && git push
