@@ -8,10 +8,10 @@ export type AlignResult = { words: Aligned[]; extras: { before: number; heard: s
 /** Strip marks and unify spelling so the Uthmani text and the model's bare letters can be compared. */
 export function norm(w: string): string {
   return w
-    // the dagger alif (U+0670) is a real long vowel written small: الرحمن, مالك and صراط all carry it.
-    // Turning it into a plain alif keeps the word intact, so dropping that alif in recitation shows up as a difference
-    // instead of vanishing. Deleting it is what made مالك and ملك the same word.
-    .replace(/\u0670/g, '\u0627')
+    // the dagger alif (U+0670) is dropped: the speech model writes the Uthmani rasm, which has no letter for it, so a
+    // correctly recited مالك comes out as ملك and الصراط as الصرط. Comparing against the same spelling the model uses keeps
+    // the match exact on letters. Whether the long vowel was held is not something this model can hear, and the result says so.
+    .replace(/\u0670/g, '')
     .replace(/[\u064B-\u065F\u06D6-\u06ED\u0640\uFEFF\u200C\u200D\u0654\u0655]/g, '')
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ى/g, 'ي')
