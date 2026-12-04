@@ -7,6 +7,7 @@ import { Screen, Glass } from '../components/Glass';
 import { Icon } from '../components/Icon';
 import { colors, lazyStyles } from '../theme';
 import { showDialog } from '../components/Dialog';
+import { StoryShare } from '../components/StoryShare';
 import {
   RECITERS, surahUrl, downloadAll, cancelDownload, cancelAllDownloads, fileFor, isDownloaded, downloadedList, downloadSurah, deleteSurah, getReciter, setReciter,
 } from '../quranAudio';
@@ -201,6 +202,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
   const recName = useMemo(() => (RECITERS.find((r) => r.id === reciter) || RECITERS[0]).name, [reciter]);
   const curN = st && st.count > 0 ? st.index + 1 : 0;
   const showBar = !!st && st.count > 0;
+  const [storyOpen, setStoryOpen] = useState(false);
 
   return (
     <Screen>
@@ -228,6 +230,10 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
             <Text style={{ color: colors.gold, fontSize: 15.5, fontWeight: '600', marginTop: 2 }} numberOfLines={1}>{recName}</Text>
           </View>
           <Text style={{ color: colors.gold, fontSize: 18, marginRight: 4 }}>{'\u2039'}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => { Haptics.selectionAsync(); setStoryOpen(true); }} activeOpacity={0.8} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.gold, borderRadius: 14, paddingVertical: 10, marginBottom: 8 }}>
+          <Icon name="arrowUpRight" size={16} color={colors.gold} />
+          <Text style={{ color: colors.gold, fontSize: 14.5 }}>مشاركة استوري</Text>
         </TouchableOpacity>
         <Modal visible={pick} transparent animationType="fade" onRequestClose={() => setPick(false)}>
           <TouchableOpacity activeOpacity={1} onPress={() => setPick(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }}>
@@ -307,6 +313,13 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
           onSeek={(sec) => { quranSeek(sec); setTimeout(() => setSt(quranState()), 250); }}
         />
       )}
+      <StoryShare
+        visible={storyOpen}
+        onClose={() => setStoryOpen(false)}
+        surah={QURAN[Math.max(1, curN) - 1]}
+        reciter={recName}
+        startAyah={1}
+      />
     </Screen>
   );
 }
