@@ -465,7 +465,9 @@ export default function TarteelScreen() {
         <Text key={'w' + j} onPress={mode === 'hifz' ? () => setShown((x) => ({ ...x, [j]: !x[j] })) : undefined} style={[style, ff]}>{ref[j].text}{j === i - 1 ? '' : ' '}</Text>,
       );
     }
-    spans.push(<Text key={'n' + a} style={[s.mark, ff]}> ﴿{toAr(a)}﴾</Text>);
+    // a non-breaking space keeps the ornament on the same line as the last word of its own ayah:
+    // a long ayah wraps inside the card, and the ﴿n﴾ never drops onto a line by itself
+    spans.push(<Text key={'n' + a} style={[s.mark, ff]}>{'\u00A0'}﴿{toAr(a)}﴾</Text>);
     ayahNodes.push(
       <Text key={'a' + a} style={[s.ayah, ff]} onLayout={(e) => { ayahBox.current[a] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}>{spans}</Text>,
     );
@@ -702,7 +704,8 @@ const s = lazyStyles(() => StyleSheet.create({
   pickRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
   pickName: { color: colors.gold, fontSize: 18, fontWeight: '600', flex: 1, textAlign: 'right', paddingRight: 8 },
   pickLbl: { color: colors.text, fontSize: 14.5 },
-  ayah: { fontSize: 28, lineHeight: 66, textAlign: 'right', writingDirection: 'rtl', color: colors.text, marginBottom: 6 },
+  // width 100% + flexShrink 1 bind the ayah to the card's content width so a long ayah wraps inside it instead of running past the edge
+  ayah: { width: '100%', flexShrink: 1, fontSize: 28, lineHeight: 66, textAlign: 'right', writingDirection: 'rtl', color: colors.text, marginBottom: 6 },
   w: { fontSize: 28, lineHeight: 66 },
   mark: { color: colors.gold, fontSize: 20, lineHeight: 66 },
   live: { color: colors.muted, fontSize: 14, textAlign: 'right', lineHeight: 22 },
