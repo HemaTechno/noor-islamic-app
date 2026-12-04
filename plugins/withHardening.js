@@ -1,4 +1,4 @@
-const { withDangerousMod, withGradleProperties } = require('expo/config-plugins');
+const { withAndroidManifest, withDangerousMod, withGradleProperties } = require('expo/config-plugins');
 const fs = require('fs');
 const path = require('path');
 
@@ -13,6 +13,12 @@ module.exports = function withHardening(config) {
     set('android.enableShrinkResourcesInReleaseBuilds', 'true');
     // resource name collapsing broke Resources.getIdentifier("adhan_1", "raw"): the adhan and dhikr sounds were silent
     set('android.enableResourceOptimizations', 'false');
+    return cfg;
+  });
+  // every network call the app makes is https, so the platform should refuse a plain http one outright
+  config = withAndroidManifest(config, (cfg) => {
+    const app = cfg.modResults.manifest && cfg.modResults.manifest.application && cfg.modResults.manifest.application[0];
+    if (app && app.$) app.$['android:usesCleartextTraffic'] = 'false';
     return cfg;
   });
   config = withDangerousMod(config, ['android', async (cfg) => {
