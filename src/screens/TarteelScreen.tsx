@@ -11,7 +11,7 @@ import { Segmented, Stepper } from '../components/ui';
 import { colors, lazyStyles } from '../theme';
 import { tarteelInit, tarteelStart, tarteelPoll, tarteelStop, tarteelCancel } from '../native';
 import { align, firstProblem, hearWords, refWords, scoreOf, byAyah, confidence, AlignResult, Aligned } from '../tarteelAlign';
-import { recordTake, summary as hifzSummary, dueRange } from '../hifz';
+import { recordTake, summary as hifzSummary, dueRange, nextNew } from '../hifz';
 import { SHEIKHS, getSheikh, setSheikh, savedCount, surahBytes, downloadSurah as dlAyahs, deleteSurah as delAyahs, playUri, errTone, isFull } from '../sheikh';
 
 type Surah = { n: number; name: string; ayahs: string[] };
@@ -148,6 +148,8 @@ export default function TarteelScreen() {
   const refreshSaved = () => { savedCount(sheikh, sn).then(setSaved).catch(() => {}); };
   const refreshHifz = () => { hifzSummary().then(setHsum).catch(() => {}); };
   useEffect(() => { refreshHifz(); }, []);
+  const [next, setNext] = useState<{ from: number; to: number } | null>(null);
+  useEffect(() => { if (mode === 'hifz') nextNew(sn, total).then(setNext).catch(() => {}); }, [mode, sn, total, hsum]);
   useEffect(() => { refreshSaved(); }, [sheikh, sn]);
   const [size, setSize] = useState(0);
   useEffect(() => { setSize(0); surahBytes(sheikh, sn).then(setSize).catch(() => {}); }, [sheikh, sn]);
@@ -471,6 +473,11 @@ export default function TarteelScreen() {
             {hsum.due > 0 && (
               <TouchableOpacity activeOpacity={0.85} onPress={openDue} style={[s.mini, { backgroundColor: colors.primary, alignSelf: 'flex-start', marginTop: 10 }]}>
                 <Text style={s.miniTxt}>راجع المستحق ({toAr(hsum.due)})</Text>
+              </TouchableOpacity>
+            )}
+            {next && next.from <= total && (
+              <TouchableOpacity activeOpacity={0.85} onPress={() => { setSel(sn, next.from, next.to); reset(); }} style={[s.mini, { backgroundColor: colors.glassStrong, alignSelf: 'flex-start', marginTop: 8 }]}>
+                <Text style={[s.miniTxt, { color: colors.text }]}>ورد جديد: آية {toAr(next.from)}{next.to > next.from ? '–' + toAr(next.to) : ''}</Text>
               </TouchableOpacity>
             )}
           </Glass>
