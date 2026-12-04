@@ -328,7 +328,7 @@ export default function TarteelScreen() {
   // ---------- setup / error states ----------
   if (stage !== 'ready') {
     return (
-      <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 160 }}>
+      <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 150 }}>
         <Glass strong style={s.hero}>
           <View style={s.heroIcon}><Icon name="mic" size={30} color={colors.gold} /></View>
           <Text style={s.heroTitle}>ترتيل</Text>
