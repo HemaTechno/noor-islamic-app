@@ -98,19 +98,17 @@ export default function TarteelScreen() {
     const rs = done ? 0 : b.refStart;
     const of = done ? 0 : b.off;
     const sub = align(ref.slice(rs), hw.slice(of), live);
-    // a word only turns green for good when it is backed by finished audio (a phrase the mic already closed) or when a later word was heard after it:
-    // the model completes known ayahs from a half-heard phrase, so the live tail is never trusted on its own
+    // a word only turns green when the phrase it was heard in is already closed (the committed text), never because a later
+    // word was matched: the model completes known ayahs from a half-heard phrase, so a gap between two matches proves nothing
     const fx = hearWords(fixedTxt, ref, from === 1);
     const subF = align(ref.slice(rs), fx.slice(of), false);
-    let lastOk = -1;
-    sub.words.forEach((w, q) => { if (w.status === 'ok' || w.status === 'close') lastOk = q; });
     rawRef.current = { start: rs, raw: sub.words.map((w) => w.status) };
     const words: Aligned[] = ref.map((rw, i) => {
       if (i < rs) return frozen.current[i] || { ref: rw, status: 'pending' as const };
       const w = sub.words[i - rs];
       if (w.status === 'ok' || w.status === 'close') {
         const fs = subF.words[i - rs].status;
-        if (!live || fs === 'ok' || fs === 'close' || i - rs < lastOk) { sticky.current[i] = { status: w.status, heard: w.heard }; return w; }
+        if (!live || fs === 'ok' || fs === 'close') { sticky.current[i] = { status: w.status, heard: w.heard }; return w; }
         return { ref: rw, status: 'pending' as const };
       }
       const k = sticky.current[i];
@@ -237,6 +235,14 @@ export default function TarteelScreen() {
     frozen.current[h.k] = { ref: ref[h.k], status: 'wrong', heard: lastWords.current[h.k]?.heard };
     base.current = { refStart: h.k + 1, off: hwRef.current.length };
     haltRef.current = null; setHalt(null); setHaltWaited(false); setRev((x) => x + 1);
+  };
+  // memorising mode: reveal one word he has not revealed yet, preferring a word he got wrong or missed
+  const hintWord = () => {
+    const ws = res ? res.words : [];
+    let j = ws.findIndex((w, i) => w.status !== 'ok' && w.status !== 'close' && !shown[i]);
+    if (j < 0) j = ws.findIndex((w, i) => !shown[i]);
+    if (j < 0) j = 0;
+    setShown((x) => ({ ...x, [j]: true }));
   };
 
   // auto-scroll: keep the word being recited near the middle, pause after a manual swipe
@@ -399,22 +405,20 @@ export default function TarteelScreen() {
     const st = statusOf(i);
     let style: any = s.w;
     let txt = w.text;
-    if (mode === 'fix' || done) {
+    if (mode === 'hifz') {
+      // memorising mode: the text stays hidden until he taps a word or asks for a hint, and it stays that way after the take
+      if (!shown[i]) style = [s.w, { color: 'transparent', backgroundColor: colors.glassStrong }];
+      else if (st === 'ok' || st === 'close') style = [s.w, { color: colors.primary }];
+      else if (st === 'wrong' || st === 'missing') style = [s.w, { color: BAD }];
+      else style = [s.w, { color: colors.gold }];
+    } else {
       if (st === 'ok') style = [s.w, { color: colors.primary }];
       else if (st === 'close') style = [s.w, { color: colors.gold }];
       else if (st === 'wrong' || st === 'missing') style = [s.w, { color: BAD }];
       else style = [s.w, { color: heardAny ? colors.muted : colors.text }];
-    } else {
-      const first = i === bad;
-      const hid = !!halt && halt.k === i && !revealed;
-      if (hid) style = [s.w, { color: 'transparent', backgroundColor: BAD + '55' }];
-      else if (first) style = [s.w, { color: BAD }];
-      else if ((st === 'ok' || st === 'close') && (bad < 0 || i < bad))  style = [s.w, { color: colors.primary }];
-      else if (shown[i]) style = [s.w, { color: colors.gold }];
-      else style = [s.w, { color: 'transparent', backgroundColor: colors.glassStrong }]; // a blank where the hidden word is, as wide as the word
     }
     wordNodes.push(
-      <Text key={i} style={[style, ff]} onPress={mode === 'hifz' && !done ? () => setShown((x) => ({ ...x, [i]: !x[i] })) : undefined}>{txt}{' '}</Text>,
+      <Text key={i} style={[style, ff]} onPress={mode === 'hifz' ? () => setShown((x) => ({ ...x, [i]: !x[i] })) : undefined}>{txt}{' '}</Text>,
     );
   });
   if (lastAyah) wordNodes.push(<Text key={'e' + lastAyah} style={[s.mark, ff]}> ﴿{toAr(lastAyah)}﴾</Text>);
@@ -482,7 +486,7 @@ export default function TarteelScreen() {
           {mode === 'hifz' && (
             <View style={s.hifzBar}>
               <TouchableOpacity activeOpacity={0.85} style={[s.mini, { backgroundColor: colors.glassStrong }]} onPress={() => setShown({})}><Text style={[s.miniTxt, { color: colors.text }]}>إخفاء الكل</Text></TouchableOpacity>
-              <TouchableOpacity activeOpacity={0.85} style={[s.mini, { backgroundColor: colors.glassStrong }]} onPress={() => { const k = res ? res.words.findIndex((w, i) => w.status !== 'ok' && w.status !== 'close' && !shown[i]) : 0; const j = k < 0 ? 0 : k; setShown((x) => ({ ...x, [j]: true })); }}><Text style={[s.miniTxt, { color: colors.text }]}>تلميح</Text></TouchableOpacity>
+              <TouchableOpacity activeOpacity={0.85} style={[s.mini, { backgroundColor: colors.glassStrong }]} onPress={hintWord}><Text style={[s.miniTxt, { color: colors.text }]}>تلميح</Text></TouchableOpacity>
               <View style={{ flex: 1 }} />
               <Text style={[s.cnt, { color: colors.primary }]}>{toAr(nRight)} ✓</Text>
               {done && <Text style={[s.cnt, { color: BAD }]}>{toAr(nWrong)} ✗</Text>}
@@ -508,7 +512,7 @@ export default function TarteelScreen() {
             )}
             {done && scUnk > 0 && <Text style={s.line}>فيه {toAr(scUnk)} كلمة مقدرناش نتأكد منها.</Text>}
             {mode === 'hifz' && bad >= 0 && (
-              <Text style={s.line}>وقفت عند كلمة: <Text style={[s.lineW, ff]}>{ref[bad].text}</Text></Text>
+              <Text style={s.line}>{shown[bad] ? <>وقفت عند كلمة: <Text style={[s.lineW, ff]}>{ref[bad].text}</Text></> : 'وقفت عند كلمة مخفية. اضغط تلميح لو عايز تشوفها.'}</Text>
             )}
             {mode === 'fix' && res.words.map((w, i) => (w.status === 'wrong' ? (
               <Text key={'w' + i} style={s.line}>قلت <Text style={[s.lineW, { color: colors.gold }]}>{w.heard}</Text> والصح <Text style={[s.lineW, ff]}>{w.ref.text}</Text></Text>
