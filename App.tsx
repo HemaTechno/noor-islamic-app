@@ -15,6 +15,7 @@ import { colors, applyThemeLive } from './src/theme';
 import { AppBackground } from './src/components/Glass';
 import { loadSettings, onSettings } from './src/settings';
 import { WelcomeAndUpdate, useRemote } from './src/components/RemoteUI';
+import { otaCheck } from './src/ota';
 import { DialogHost } from './src/components/Dialog';
 import { OnboardingGate } from './src/components/Onboarding';
 import { PermissionsGate } from './src/components/PermissionsGate';
@@ -90,6 +91,9 @@ export default function App() {
     loadSettings().then((s) => { applyThemeLive(s.theme); setReady(true); });
     return onSettings((s) => { if (s.theme !== colors.id) { applyThemeLive(s.theme); setKey((k) => k + 1); } });
   }, []);
+
+  // over-the-air JS updates: silent, applies on the spot, no prompt
+  useEffect(() => { otaCheck(); }, []);
 
   if (!ready) return (
     <View style={{ flex: 1, backgroundColor: '#06201C', alignItems: 'center', justifyContent: 'center' }}>
