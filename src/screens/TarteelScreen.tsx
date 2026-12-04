@@ -76,9 +76,8 @@ export default function TarteelScreen() {
   const pauseUntil = useRef(0);
   const cardY = useRef(0);
   const viewH = useRef(600);
-  const lineInfo = useRef<{ y: number; h: number; len: number }[]>([]);
-  const charAt = useRef<number[]>([]);
-  const lastLine = useRef(-1);
+  const ayahBox = useRef<Record<number, { y: number; h: number }>>({});
+  const lastScrolled = useRef(-1);
   const pulse = useRef(new Animated.Value(0)).current;
   const timer = useRef<any>(null);
   const dl = useRef<FileSystem.DownloadResumable | null>(null);
@@ -251,23 +250,16 @@ export default function TarteelScreen() {
     setShown((x) => ({ ...x, [j]: true }));
   };
 
-  // auto-scroll: keep the word being recited near the middle, pause after a manual swipe
-  const offs = useMemo(() => {
-    const o: number[] = []; let c = 0; let la = 0;
-    ref.forEach((w, i) => { if (w.ayah !== la) { if (la) c += 6; la = w.ayah; } o.push(c); c += w.text.length + 1; });
-    return o;
-  }, [ref]);
+  // auto-scroll: keep the ayah being recited in view, pause for a few seconds after a manual swipe
   const curIdx = res ? (halt ? halt.k : (() => { let m = -1; res.words.forEach((w, i) => { if (w.status === 'ok' || w.status === 'close') m = i; }); return m; })()) : -1;
+  const curAyah = res && curIdx >= 0 ? res.words[curIdx].ref.ayah : 0;
   useEffect(() => {
-    if (!rec || curIdx < 0 || Date.now() < pauseUntil.current) return;
-    const lines = lineInfo.current; if (!lines.length) return;
-    let acc = 0, li = lines.length - 1;
-    for (let i = 0; i < lines.length; i++) { acc += lines[i].len; if (offs[Math.min(curIdx + 1, offs.length - 1)] <= acc) { li = i; break; } }
-    if (li === lastLine.current) return;
-    lastLine.current = li;
-    const y = Math.max(0, cardY.current + 18 + lines[li].y + lines[li].h / 2 - viewH.current * 0.42);
-    scrollRef.current?.scrollTo({ y, animated: true });
-  }, [curIdx, rec]);
+    if (!rec || !curAyah || Date.now() < pauseUntil.current) return;
+    const box = ayahBox.current[curAyah];
+    if (!box || box.y === lastScrolled.current) return;
+    lastScrolled.current = box.y;
+    scrollRef.current?.scrollTo({ y: Math.max(0, cardY.current + 18 + box.y - viewH.current * 0.3), animated: true });
+  }, [curAyah, rec]);
 
   const load = async () => {
     setStage('loading');
@@ -297,7 +289,7 @@ export default function TarteelScreen() {
     AsyncStorage.setItem('tarteel-sel', JSON.stringify({ sn: n, from: f, to: t }));
   };
 
-  const reset = () => { sticky.current = {}; frozen.current = {}; errFired.current = {}; base.current = { refStart: 0, off: 0 }; haltRef.current = null; setHalt(null); setHaltWaited(false); lastLine.current = -1; setHeard(''); setFixedTxt(''); setRevealed(false); setDone(false); setShown({}); };
+  const reset = () => { sticky.current = {}; frozen.current = {}; errFired.current = {}; base.current = { refStart: 0, off: 0 }; haltRef.current = null; setHalt(null); setHaltWaited(false); lastScrolled.current = -1; ayahBox.current = {}; setHeard(''); setFixedTxt(''); setRevealed(false); setDone(false); setShown({}); };
 
   const lastText = useRef('');
   const lastFixed = useRef('');
@@ -421,41 +413,47 @@ export default function TarteelScreen() {
   const realExtras = midExtras;
   const pct = sc ? sc.pct : 0;
 
-  const wordNodes: React.ReactNode[] = [];
-  let lastAyah = 0;
-  ref.forEach((w, i) => {
-    if (w.ayah !== lastAyah) {
-      if (lastAyah) wordNodes.push(<Text key={'e' + lastAyah} style={[s.mark, ff]}> ﴿{toAr(lastAyah)}﴾ </Text>);
-      lastAyah = w.ayah;
+  // one Text per ayah, every span with the same font size and the same line box: that is what keeps the harakat of one
+  // line clear of the next, keeps word spacing normal, and puts the ayah ornament at the end of its own ayah
+  const ayahNodes: React.ReactNode[] = [];
+  let aStart = 0;
+  for (let i = 1; i <= ref.length; i++) {
+    const done = i === ref.length || ref[i].ayah !== ref[aStart].ayah;
+    if (!done) continue;
+    const a = ref[aStart].ayah;
+    const spans: React.ReactNode[] = [];
+    for (let j = aStart; j < i; j++) {
+      const st = statusOf(j);
+      let style: any = s.w;
+      if (mode === 'hifz') {
+        // memorising mode: the text stays hidden until he taps a word or asks for a hint, and it stays that way after the take
+        if (!shown[j]) style = [s.w, { color: 'transparent', textDecorationLine: 'underline', textDecorationColor: colors.glassBorder }];
+        else if (st === 'ok' || st === 'close') style = [s.w, { color: colors.primary }];
+        else if (st === 'wrong' || st === 'missing') style = [s.w, { color: BAD }];
+        else style = [s.w, { color: colors.gold }];
+      } else {
+        if (st === 'ok') style = [s.w, { color: colors.primary }];
+        else if (st === 'close') style = [s.w, { color: colors.gold }];
+        else if (st === 'wrong' || st === 'missing') style = [s.w, { color: BAD }];
+        else style = [s.w, { color: heardAny ? colors.muted : colors.text }];
+      }
+      spans.push(
+        <Text key={'w' + j} onPress={mode === 'hifz' ? () => setShown((x) => ({ ...x, [j]: !x[j] })) : undefined} style={[style, ff]}>{ref[j].text}{j === i - 1 ? '' : ' '}</Text>,
+      );
     }
-    const st = statusOf(i);
-    let style: any = s.w;
-    let txt = w.text;
-    if (mode === 'hifz') {
-      // memorising mode: the text stays hidden until he taps a word or asks for a hint, and it stays that way after the take
-      if (!shown[i]) style = [s.w, { color: 'transparent', backgroundColor: colors.glassStrong, lineHeight: 48, borderRadius: 6 }];
-      else if (st === 'ok' || st === 'close') style = [s.w, { color: colors.primary }];
-      else if (st === 'wrong' || st === 'missing') style = [s.w, { color: BAD }];
-      else style = [s.w, { color: colors.gold }];
-    } else {
-      if (st === 'ok') style = [s.w, { color: colors.primary }];
-      else if (st === 'close') style = [s.w, { color: colors.gold }];
-      else if (st === 'wrong' || st === 'missing') style = [s.w, { color: BAD }];
-      else style = [s.w, { color: heardAny ? colors.muted : colors.text }];
-    }
-    // the trailing space stays OUTSIDE the styled word so a hidden word's pill covers exactly that word and never the next one
-    wordNodes.push(
-      <Text key={i} onPress={mode === 'hifz' ? () => setShown((x) => ({ ...x, [i]: !x[i] })) : undefined}><Text style={[style, ff]}>{txt}</Text>{' '}</Text>,
+    spans.push(<Text key={'n' + a} style={[s.mark, ff]}> ﴿{toAr(a)}﴾</Text>);
+    ayahNodes.push(
+      <Text key={'a' + a} style={[s.ayah, ff]} onLayout={(e) => { ayahBox.current[a] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}>{spans}</Text>,
     );
-  });
-  if (lastAyah) wordNodes.push(<Text key={'e' + lastAyah} style={[s.mark, ff]}> ﴿{toAr(lastAyah)}﴾</Text>);
+    aStart = i;
+  }
 
   const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] });
   const glow = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.15, 0.5] });
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 16 }}
+      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 150 }}
         onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; }}
         onScrollBeginDrag={() => { pauseUntil.current = Date.now() + 4000; }}
         scrollEventThrottle={50}>
@@ -531,7 +529,7 @@ export default function TarteelScreen() {
               </View>
             </View>
           )}
-          <Text style={[s.text, ff]} onTextLayout={(e) => { let c = 0; lineInfo.current = e.nativeEvent.lines.map((l) => ({ y: l.y, h: l.height, len: l.text.length })); }}>{wordNodes}</Text>
+          {ayahNodes}
           {isFull(sheikh) && <Text style={s.hint}>صوت الشيخ ده متاح للسورة كاملة، وبيشتغل من أولها.</Text>}
           {mode === 'hifz' && !heardAny && <Text style={s.hint}>النص مخفي. اضغط الميكروفون وابدأ احفظ. تقدر تلمس أي كلمة تظهرها.</Text>}
           {mode === 'fix' && !heardAny && <Text style={s.hint}>اضغط الميكروفون واقرأ الآيات. الكلمة الصح بتخضرّ والغلط بيحمرّ.</Text>}
@@ -662,9 +660,9 @@ const s = lazyStyles(() => StyleSheet.create({
   pickRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
   pickName: { color: colors.gold, fontSize: 18, fontWeight: '600', flex: 1, textAlign: 'right', paddingRight: 8 },
   pickLbl: { color: colors.text, fontSize: 14.5 },
-  text: { fontSize: 29, lineHeight: 58, textAlign: 'right', writingDirection: 'rtl', color: colors.text },
-  w: { fontSize: 29 },
-  mark: { color: colors.gold, fontSize: 22 },
+  ayah: { fontSize: 28, lineHeight: 66, textAlign: 'right', writingDirection: 'rtl', color: colors.text, marginBottom: 6 },
+  w: { fontSize: 28, lineHeight: 66 },
+  mark: { color: colors.gold, fontSize: 20, lineHeight: 66 },
   live: { color: colors.muted, fontSize: 14, textAlign: 'right', lineHeight: 22 },
   hint: { color: colors.muted, textAlign: 'center', fontSize: 12.5, marginTop: 10, lineHeight: 19 },
   cheer: { color: colors.primary, fontSize: 16, fontWeight: '600', textAlign: 'right', marginBottom: 6 },
