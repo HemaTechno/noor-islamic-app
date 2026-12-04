@@ -29,7 +29,7 @@ export function BannerBoard({ banners }: { banners: Banner[] }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 10, flexDirection: 'row-reverse' }}>
       {list.map((b) => (
-        <TouchableOpacity key={b.id} activeOpacity={0.85} disabled={!b.link} onPress={() => b.link && Linking.openURL(b.link)}
+        <TouchableOpacity key={b.id} activeOpacity={0.85} disabled={!b.link} onPress={() => { const l = safeUrl(b.link); if (l) Linking.openURL(l).catch(() => {}); }}
           style={[s.banner, { backgroundColor: b.bg || colors.primary }]}>
           {hasIcon(b.icon) ? <Icon name={b.icon} size={28} color={b.fg || '#fff'} /> : <Icon name="star" size={28} color={b.fg || '#fff'} />}
           <View style={{ flex: 1, paddingRight: 10 }}>
@@ -50,6 +50,13 @@ export function BannerBoard({ banners }: { banners: Banner[] }) {
 
 const SKIP_KEY = 'upd-skip';
 
+/** A link typed into the control page may come without https:// or with stray spaces; make it openable. */
+const safeUrl = (raw?: string) => {
+  const v = (raw || '').trim();
+  if (!v) return '';
+  return /^https?:\/\//i.test(v) ? v : 'https://' + v.replace(/^\/+/, '');
+};
+
 export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
   const welcome = cfg.welcome || DEFAULT_WELCOME;
   const [showWelcome, setShowWelcome] = useState(false);
@@ -69,7 +76,7 @@ export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
   const forced = !!u?.force;
   const later = () => { setUpd(false); if (!forced && u?.versionCode) AsyncStorage.setItem(SKIP_KEY, String(u.versionCode)).catch(() => {}); };
   const openLink = () => {
-    const url = u?.apkUrl || '';
+    const url = safeUrl(u?.apkUrl);
     if (url) Linking.openURL(url).catch(() => {});
     later();
   };
