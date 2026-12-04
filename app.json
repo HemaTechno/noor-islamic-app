@@ -3,7 +3,7 @@
     "name": "Basira",
     "slug": "baseera",
     "version": "1.1.0",
-    "runtimeVersion": { "policy": "appVersion" },
+    "runtimeVersion": "dev1",
     "updates": {
       "url": "https://raw.githubusercontent.com/HemaTechno/baseera-config/main/ota/manifest.json",
       "enabled": true,
