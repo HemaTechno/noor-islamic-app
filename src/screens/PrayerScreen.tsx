@@ -16,22 +16,9 @@ import { Icon, IconName, hasIcon } from '../components/Icon';
 import { Flame } from '../components/Flame';
 
 import { AyahShare } from '../components/AyahShare';
-const QURAN: { n: number; name: string; ayahs: string[] }[] = require('../data/quran.json');
+import { ayahOfDay } from '../dailyAyah';
 const ICONS: Record<PrayerKey, IconName> = { fajr: 'sunrise', sunrise: 'sun', dhuhr: 'sun', asr: 'cloudSun', maghrib: 'sunset', isha: 'moon' };
 const toAr = (n: number) => n.toLocaleString('ar-EG');
-
-function dailyAyah() {
-  const d = new Date();
-  let seed = d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate();
-  for (let i = 0; i < 400; i++) {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    const s = QURAN[seed % QURAN.length];
-    const a = (seed >> 3) % s.ayahs.length;
-    const t = s.ayahs[a];
-    if (t.length > 25 && t.length < 170) return { text: t.replace('\ufeff', ''), ref: `${s.name.replace('سُورَةُ ', '')} ﴿${toAr(a + 1)}﴾` };
-  }
-  return { text: QURAN[0].ayahs[1], ref: 'الفاتحة' };
-}
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
@@ -78,7 +65,7 @@ export default function PrayerScreen() {
   const [st, setSt] = useState<Settings | null>(null);
   const [now, setNow] = useState(new Date());
   const [done, setDone] = useState<Record<string, boolean>>({});
-  const ayah = useMemo(dailyAyah, []);
+  const ayah = useMemo(() => ayahOfDay(), []);
   const [shareOpen, setShareOpen] = useState(false);
   const likeKey = 'ayah-like-' + new Date().toDateString();
   const [liked, setLiked] = useState(false);
@@ -289,6 +276,7 @@ export default function PrayerScreen() {
               </View>
               <Text style={s.thText}>{ayah.text}</Text>
               <Text style={s.thRef}>{ayah.ref}</Text>
+              <Text style={s.thMeaning}>{ayah.meaning}</Text>
               <View style={s.thActions}>
                 <TouchableOpacity onPress={toggleLike} activeOpacity={0.7} hitSlop={10} style={s.thAct}>
                   <Icon name="heart" size={21} color={liked ? '#F0506E' : colors.muted} />
@@ -354,6 +342,7 @@ const s = lazyStyles(() => StyleSheet.create({
   thMeta: { color: colors.muted, fontSize: 13 },
   thText: { color: colors.text, fontSize: 20, lineHeight: 38, textAlign: 'right', marginTop: 8 },
   thRef: { color: colors.muted, fontSize: 13, textAlign: 'right', marginTop: 4 },
+  thMeaning: { color: colors.muted, fontSize: 13, lineHeight: 24, textAlign: 'right', marginTop: 8, opacity: 0.95 },
   thActions: { flexDirection: 'row-reverse', alignItems: 'center', gap: 22, marginTop: 12 },
   thAct: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
   thCount: { color: colors.muted, fontSize: 13 },
