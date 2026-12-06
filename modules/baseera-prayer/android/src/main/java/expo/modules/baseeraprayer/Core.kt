@@ -288,9 +288,11 @@ object Core {
   }
 
   fun postEvent(ctx: Context, e: Event) {
+    var adhanStarted = false
     if (e.iqama > 0 && e.iqamaSnd && e.title.startsWith("حان الآن موعد صلاة")) armIqamaSound(ctx, e.title.replace("حان الآن موعد صلاة", "").trim(), e.t + e.iqama * 60000L)
     if (e.title.startsWith("حان الآن موعد صلاة") && (e.sound.startsWith("adhan_") || e.sound.startsWith("uri:"))) {
-      try { AdhanService.start(ctx, e.title, e.body, e.sound, if (e.iqama > 0) e.t + e.iqama * 60000L else 0L); return } catch (t: Throwable) {}
+      adhanStarted = try { AdhanService.start(ctx, e.title, e.body, e.sound, if (e.iqama > 0) e.t + e.iqama * 60000L else 0L); true } catch (t: Throwable) { false }
+      if (adhanStarted) return
     }
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val ch = alertChannel(ctx, e.sound)
@@ -301,8 +303,20 @@ object Core {
       .setStyle(Notification.BigTextStyle().bigText(e.body))
       .setContentIntent(launchIntent(ctx))
       .setAutoCancel(true)
-      .setCategory(Notification.CATEGORY_REMINDER)
+      .setCategory(if (adhanStarted) Notification.CATEGORY_ALARM else Notification.CATEGORY_REMINDER)
       .setVisibility(Notification.VISIBILITY_PUBLIC)
+    // Android 12+ can refuse to start the sound service from the background. In that case the full-screen
+    // alarm notification opens the adhan screen, and the screen starts the sound itself.
+    if (!adhanStarted && e.title.startsWith("حان الآن موعد صلاة")) {
+      try {
+        val fi = Intent(ctx, AdhanActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+          .putExtra("prayer", e.title.replace("حان الآن موعد صلاة", "").trim())
+          .putExtra("body", e.body).putExtra("sound", e.sound)
+          .putExtra("iqamaAt", if (e.iqama > 0) e.t + e.iqama * 60000L else 0L)
+        b.setFullScreenIntent(PendingIntent.getActivity(ctx, 5, fi, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), true)
+        b.setOngoing(true)
+      } catch (t: Throwable) {}
+    }
     if (Build.VERSION.SDK_INT < 26) {
       b.setPriority(Notification.PRIORITY_MAX)
       val rawN = rawName(ctx, e.sound)

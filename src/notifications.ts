@@ -140,7 +140,7 @@ function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<s
       if (cur.day !== todayKey && cur.day !== tomorrowKey) continue;
       const nextT = i + 1 < fard.length ? fard[i + 1].t : cur.t + 6 * 3600 * 1000;
       if (doneMap[`${cur.dk}-${cur.k}`]) continue;
-      for (let m = 5; m <= 30; m += 5) {
+      for (let m = 15; m <= 60; m += 15) {
         const when = cur.t + m * 60000;
         if (when >= nextT) break;
         push(new Date(when), `هل صلّيت ${PRAYER_NAMES[cur.k]}؟`, 'لسه ما سجّلتهاش. افتح التطبيق وعلّم عليها عشان سلسلتك تكمل.', 'default');
@@ -162,7 +162,14 @@ export async function schedulePrayerAlerts(coords: Coords): Promise<boolean> {
     const s = await loadSettings();
     if (s.alertsOn) {
       let perm = await Notifications.getPermissionsAsync();
-      if (!perm.granted) perm = await Notifications.requestPermissionsAsync();
+      if (!perm.granted) {
+        let asked = false;
+        try { asked = (await AsyncStorage.getItem('perm-asked-notif')) === '1'; } catch {}
+        if (!asked) {
+          try { await Notifications.requestPermissionsAsync(); } catch {}
+          try { await AsyncStorage.setItem('perm-asked-notif', '1'); } catch {}
+        }
+      }
     }
     const lang = (s.cityLang === 'en' ? 'en' : 'ar') as 'ar' | 'en';
     const city = await Promise.race([resolveCity(coords, lang), new Promise<string>((r) => setTimeout(async () => r((await AsyncStorage.getItem(`${CITY_KEY}-${lang}`)) || ''), 5000))]);

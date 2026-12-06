@@ -34,8 +34,16 @@ class AdhanActivity : Activity() {
       val f = IntentFilter(AdhanService.ACTION_DONE)
       if (Build.VERSION.SDK_INT >= 33) registerReceiver(doneReceiver, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(doneReceiver, f)
     } catch (e: Throwable) {}
-    if (!AdhanService.running) { finish(); return }
-    build(intent?.getStringExtra("prayer") ?: "")
+    val wanted = intent?.getStringExtra("prayer") ?: ""
+    // Opened from a full-screen alarm notification because the background service start was blocked:
+    // the screen is in the foreground now, so the sound can start from here.
+    if (!AdhanService.running && wanted.isNotEmpty()) {
+      try {
+        val snd = intent?.getStringExtra("sound") ?: ""
+        if (snd.isNotEmpty()) AdhanService.start(this, "حان الآن موعد صلاة " + wanted, intent?.getStringExtra("body") ?: "", snd, intent?.getLongExtra("iqamaAt", 0L) ?: 0L)
+      } catch (e: Throwable) {}
+    }
+    build(wanted)
   }
 
   override fun onNewIntent(intent: Intent?) {

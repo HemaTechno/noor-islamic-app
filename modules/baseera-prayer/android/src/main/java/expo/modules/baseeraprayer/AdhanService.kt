@@ -48,7 +48,9 @@ class AdhanService : Service() {
 
     fun start(ctx: Context, title: String, body: String, sound: String, iqamaAt: Long = 0L) {
       val i = Intent(ctx, AdhanService::class.java).putExtra("title", title).putExtra("body", body).putExtra("sound", sound).putExtra("iqamaAt", iqamaAt)
-      if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+      if (Build.VERSION.SDK_INT >= 26) {
+        try { ctx.startForegroundService(i) } catch (e: Throwable) { ctx.startService(i) }
+      } else ctx.startService(i)
     }
   }
 

@@ -1,43 +1,41 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, AppState, Modal, ScrollView, PermissionsAndroid, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, AppState, Modal, ScrollView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import * as Location from 'expo-location';
 import { Icon } from './Icon';
 import { colors, lazyStyles } from '../theme';
-import {
-  canScheduleExact, openExactAlarmSettings, isIgnoringBattery, openBatterySettings,
-  hasOverlayPermission, openOverlaySettings, hasStorageAccess, openStorageSettings,
-} from '../native';
+import { canScheduleExact, isIgnoringBattery, openBatterySettings } from '../native';
 import { tryAutoRestore } from '../backup';
 
 import { showAutostartGuide } from '../autostartGuide';
 const KEY = 'perms-v1';
 const DND_KEY = 'onboard-dnd-v1';
-
-type Row = { id: string; title: string; sub: string; ok: boolean | null; act: () => void; manual?: boolean };
 const MANUAL_KEY = 'perms-manual-v1';
 
-/** First run: asks for everything the adhan and reminders need in one place, so nothing has to be hunted in settings. */
+type Row = { id: string; title: string; sub: string; ok: boolean | null; optional?: boolean };
+
+/**
+ * First run: every permission the adhan needs is asked here, once, from inside the app.
+ * Nothing here sends the user to the settings app; the one optional item (autostart) is
+ * offered as a single button and the app works without it.
+ */
 export function PermissionsGate() {
   const [show, setShow] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
+  const [busy, setBusy] = useState(false);
 
   const build = useCallback(async () => {
-    let notif = false; let loc = false;
+    let notif = false; let loc = false; let auto = false;
     try { notif = (await Notifications.getPermissionsAsync()).granted; } catch {}
     try { loc = (await Location.getForegroundPermissionsAsync()).granted; } catch {}
-    const refresh = () => build();
-    let manualDone = false;
-    try { manualDone = (await AsyncStorage.getItem(MANUAL_KEY + '-auto')) === '1'; } catch {}
+    try { auto = (await AsyncStorage.getItem(MANUAL_KEY + '-auto')) === '1'; } catch {}
     setRows([
-      { id: 'notif', title: 'الإشعارات', sub: 'للأذان والأذكار والتذكيرات', ok: notif, act: async () => { try { await Notifications.requestPermissionsAsync(); } catch {} refresh(); } },
-      { id: 'loc', title: 'الموقع', sub: 'لحساب مواقيت الصلاة والقبلة بدقة', ok: loc, act: async () => { try { await Location.requestForegroundPermissionsAsync(); } catch {} refresh(); } },
-      { id: 'alarm', title: 'المنبّهات الدقيقة', sub: 'عشان الأذان يوصل في ثانيته', ok: canScheduleExact(), act: () => openExactAlarmSettings() },
-      { id: 'battery', title: 'تشغيل في الخلفية', sub: 'استثناء من توفير البطارية', ok: isIgnoringBattery(), act: () => openBatterySettings() },
-      { id: 'auto', title: 'التشغيل التلقائي', sub: 'يدوي: الجهاز مابيقولناش لو فعّلتها. افتح الصفحة وفعّل التشغيل التلقائي والثانوي والخلفية، وبعدين اضغط «عملتها».', ok: manualDone, manual: true, act: () => showAutostartGuide() },
-      { id: 'files', title: 'الوصول للملفات', sub: 'لحفظ نسخة احتياطية في Documents/Baseera ونلاقيها لوحدنا لو نزّلت التطبيق تاني', ok: hasStorageAccess(), act: async () => { if (Number(Platform.Version) >= 30) openStorageSettings(); else { try { await PermissionsAndroid.requestMultiple([PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE, PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE]); } catch {} refresh(); } } },
-      { id: 'overlay', title: 'العرض فوق التطبيقات', sub: 'لشاشة سؤال «هل صلّيتها؟» عند دخول الوقت', ok: hasOverlayPermission(), act: () => openOverlaySettings() },
+      { id: 'notif', title: 'الإشعارات', sub: 'للأذان والأذكار والتذكيرات', ok: notif },
+      { id: 'loc', title: 'الموقع', sub: 'لحساب المواقيت والقبلة بدقة', ok: loc },
+      { id: 'alarm', title: 'المنبّهات الدقيقة', sub: 'مفعّلة مع التطبيق — عشان الأذان يوصل في ثانيته', ok: canScheduleExact() },
+      { id: 'battery', title: 'تشغيل في الخلفية', sub: 'استثناء من توفير البطارية', ok: isIgnoringBattery() },
+      { id: 'auto', title: 'التشغيل التلقائي', sub: 'اختياري: بيفرق في بعض الأجهزة (شاومي وأوبو وفيفو)', ok: auto, optional: true },
     ]);
   }, []);
 
@@ -50,11 +48,9 @@ export function PermissionsGate() {
       if (done || !dnd) {
         setShow(false);
         shown.current = false;
-        // once the gate is settled there is nothing left to watch: stop the 2.5 s poll instead of running it forever
         if (timer.current) { clearInterval(timer.current); timer.current = null; }
         return;
       }
-      // rebuild only on the transition to visible, not on every poll
       if (!shown.current) { shown.current = true; setShow(true); build(); }
     } catch {}
   }, [build]);
@@ -69,35 +65,48 @@ export function PermissionsGate() {
   if (!show) return null;
   const finish = async () => { await AsyncStorage.setItem(KEY, '1'); setShow(false); tryAutoRestore(true); };
 
+  // One button, the in-app dialogs, in the order Android wants them.
+  const askAll = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await Notifications.requestPermissionsAsync(); } catch {}
+    try { await AsyncStorage.setItem('perm-asked-notif', '1'); } catch {}
+    try { await Location.requestForegroundPermissionsAsync(); } catch {}
+    try { if (!isIgnoringBattery()) openBatterySettings(); } catch {}
+    setBusy(false);
+    build();
+  };
+
   return (
     <Modal visible transparent={false} animationType="fade" onRequestClose={() => {}}>
       <View style={s.root}>
         <ScrollView contentContainerStyle={s.scroll}>
           <View style={s.badge}><Icon name="bell" size={32} color={colors.gold} /></View>
           <Text style={s.title}>جهّز بصيرة مرة واحدة</Text>
-          <Text style={s.body}>فعّل الأذونات دي عشان الأذان والأذكار يشتغلوا في وقتهم من غير ما تدوّر في الإعدادات.</Text>
+          <Text style={s.body}>دوسة واحدة، وهيظهرلك سؤال من التطبيق نفسه على كل إذن. بعد كده مش هنسألك تاني.</Text>
           {rows.map((r) => (
             <View key={r.id} style={s.row}>
-              <View style={{ gap: 6, alignItems: 'center' }}>
-                <TouchableOpacity activeOpacity={0.8} onPress={r.act} style={[s.btn, !r.manual && r.ok && s.btnOk]}>
-                  {!r.manual && r.ok ? <Icon name="check" size={16} color={colors.bgTop} /> : <Text style={s.btnTxt}>{r.manual ? 'افتح' : 'تفعيل'}</Text>}
-                </TouchableOpacity>
-                {r.manual && (
-                  <TouchableOpacity activeOpacity={0.8} onPress={async () => { try { await AsyncStorage.setItem(MANUAL_KEY + '-' + r.id, r.ok ? '0' : '1'); } catch {} build(); }} style={[s.btn, r.ok && s.btnOk]}>
-                    {r.ok ? <Icon name="check" size={16} color={colors.bgTop} /> : <Text style={s.btnTxt}>عملتها</Text>}
-                  </TouchableOpacity>
-                )}
+              <View style={[s.dot, r.ok ? s.dotOk : r.optional ? s.dotOpt : null]}>
+                {r.ok ? <Icon name="check" size={14} color={colors.bgTop} /> : null}
               </View>
               <View style={{ flex: 1, alignItems: 'flex-end', paddingRight: 4 }}>
                 <Text style={s.rt}>{r.title}</Text>
-                <Text style={s.rs}>{r.sub}</Text>
+                <Text style={s.rs}>{r.ok ? r.sub : r.optional ? r.sub : r.sub + ' — لو رفضتها التطبيق بيفضل شغال'}</Text>
               </View>
             </View>
           ))}
-          <TouchableOpacity style={s.done} activeOpacity={0.85} onPress={finish}>
-            <Text style={s.doneTxt}>تمام، كمّل</Text>
+          {!rows.find((r) => r.id === 'auto')?.ok && (
+            <TouchableOpacity activeOpacity={0.8} onPress={() => showAutostartGuide()} style={s.optBtn}>
+              <Text style={s.optTxt}>تشغيل تلقائي (اختياري)</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity style={[s.done, busy && { opacity: 0.6 }]} activeOpacity={0.85} onPress={askAll}>
+            <Text style={s.doneTxt}>{busy ? 'ثانية…' : 'سماح للكل'}</Text>
           </TouchableOpacity>
-          <Text style={s.note}>تقدر ترجع لها أي وقت من الإعدادات.</Text>
+          <TouchableOpacity style={s.skip} activeOpacity={0.8} onPress={finish}>
+            <Text style={s.skipTxt}>بعدين</Text>
+          </TouchableOpacity>
+          <Text style={s.note}>الأذان بيشتغل حتى لو رفضت أي إذن، بس ممكن يتأخر دقايق على بعض الأجهزة.</Text>
         </ScrollView>
       </View>
     </Modal>
@@ -113,10 +122,14 @@ const s = lazyStyles(() => StyleSheet.create({
   row: { flexDirection: 'row-reverse', alignItems: 'center', backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 18, padding: 14, marginBottom: 10, gap: 10 },
   rt: { color: colors.text, fontSize: 15.5, fontWeight: '600' },
   rs: { color: colors.muted, fontSize: 12, marginTop: 3, textAlign: 'right' },
-  btn: { minWidth: 64, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.gold, paddingHorizontal: 12 },
-  btnOk: { backgroundColor: colors.primary, borderColor: colors.primary },
-  btnTxt: { color: colors.gold, fontSize: 13.5, fontWeight: '600' },
-  done: { marginTop: 14, backgroundColor: colors.gold, paddingVertical: 15, borderRadius: 18, alignItems: 'center' },
+  dot: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
+  dotOk: { backgroundColor: colors.primary, borderColor: colors.primary },
+  dotOpt: { borderColor: colors.glassBorder },
+  optBtn: { alignItems: 'center', paddingVertical: 10 },
+  optTxt: { color: colors.muted, fontSize: 13, textDecorationLine: 'underline' },
+  done: { marginTop: 8, backgroundColor: colors.gold, paddingVertical: 15, borderRadius: 18, alignItems: 'center' },
   doneTxt: { color: colors.bgTop, fontSize: 16, fontWeight: '700' },
-  note: { color: colors.muted, fontSize: 11.5, textAlign: 'center', marginTop: 14 },
+  skip: { alignItems: 'center', paddingVertical: 12 },
+  skipTxt: { color: colors.muted, fontSize: 14 },
+  note: { color: colors.muted, fontSize: 11.5, textAlign: 'center', marginTop: 6, lineHeight: 18 },
 }));
