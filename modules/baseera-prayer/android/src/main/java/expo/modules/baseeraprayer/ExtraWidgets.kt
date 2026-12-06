@@ -273,6 +273,8 @@ object ExtraWidgets {
     rv.setTextViewText(R.id.r_lbl, label)
     rv.setTextColor(R.id.r_lbl, accent)
     rv.setTextColor(R.id.r_time, text)
+    rv.setTextViewText(R.id.r_city, data.optString("city", ""))
+    rv.setTextColor(R.id.r_city, soft)
     try {
       rv.setChronometer(R.id.r_time, android.os.SystemClock.elapsedRealtime() + Math.max(0L, target - now), null, true)
       rv.setChronometerCountDown(R.id.r_time, true)
