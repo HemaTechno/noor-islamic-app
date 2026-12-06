@@ -86,7 +86,14 @@ function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<s
   const entries: any[] = [];
   const events: Ev[] = [];
   const now = Date.now();
-  const push = (t: Date, title: string, body: string, sound: string, iqama?: number) => { if (t.getTime() > now || (iqama && t.getTime() + iqama * 60000 > now)) events.push(iqama ? { t: t.getTime(), title, body, sound, iqama, ...(s.iqamaSound ? { iqamaSnd: true } : {}) } : { t: t.getTime(), title, body, sound }); };
+  // route: which screen the notification opens when it is tapped (Prayer / Quran / Azkar / Reminders)
+  const push = (t: Date, title: string, body: string, sound: string, iqama?: number, route?: string) => {
+    if (!(t.getTime() > now || (iqama && t.getTime() + iqama * 60000 > now))) return;
+    const base: any = { t: t.getTime(), title, body, sound };
+    if (route) base.route = route;
+    if (iqama) { base.iqama = iqama; if (s.iqamaSound) base.iqamaSnd = true; }
+    events.push(base);
+  };
   for (let d = 0; d < 14; d++) {
     const day = new Date();
     day.setDate(day.getDate() + d);
@@ -96,35 +103,35 @@ function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<s
     for (const k of PRAYER_KEYS) {
       entries.push({ k, n: PRAYER_NAMES[k], t: t[k].getTime(), day: dayKey, dk: doneKey(day), hijri: h });
       if (s.alertsOn && s.alert[k]) {
-        push(t[k], k === 'sunrise' ? 'حان وقت الشروق' : `حان الآن موعد صلاة ${PRAYER_NAMES[k]}`, k === 'sunrise' ? 'انتهى وقت الفجر' : 'حيّ على الصلاة', resolveSound(s.sound[k], s), k !== 'sunrise' && s.iqamaOn !== false ? (s.iqamaMins?.[k as 'fajr'] ?? 0) : 0);
+        push(t[k], k === 'sunrise' ? 'حان وقت الشروق' : `حان الآن موعد صلاة ${PRAYER_NAMES[k]}`, k === 'sunrise' ? 'انتهى وقت الفجر' : 'حيّ على الصلاة', resolveSound(s.sound[k], s), k !== 'sunrise' && s.iqamaOn !== false ? (s.iqamaMins?.[k as 'fajr'] ?? 0) : 0, 'Prayer');
       }
       if (s.alertsOn && k !== 'sunrise') {
-        if (s.preMin > 0) push(new Date(t[k].getTime() - s.preMin * 60000), `بقي ${s.preMin} دقيقة على صلاة ${PRAYER_NAMES[k]}`, 'استعدّ للصلاة', 'default');
+        if (s.preMin > 0) push(new Date(t[k].getTime() - s.preMin * 60000), `بقي ${s.preMin} دقيقة على صلاة ${PRAYER_NAMES[k]}`, 'استعدّ للصلاة', 'default', 0, 'Prayer');
       }
     }
     // streak reminder: 23:30, only while today's five fards are not all confirmed
     if (s.alertsOn && (d > 0 || fardDone < 5)) {
-      push(at(day, 23, 30), 'سلسلتك هتضيع', 'فاضل نص ساعة على منتصف الليل ولسه ما سجلتش الخمس صلوات النهاردة. علّم على اللي صليتها عشان سلسلتك تكمل.', 'none');
+      push(at(day, 23, 30), 'سلسلتك هتضيع', 'فاضل نص ساعة على منتصف الليل ولسه ما سجلتش الخمس صلوات النهاردة. علّم على اللي صليتها عشان سلسلتك تكمل.', 'none', 0, 'Prayer');
     }
     // reminders
     const r = s.reminders;
     const dow = day.getDay();
-    if (r.morning.on) push(at(day, r.morning.hour, r.morning.minute), 'أذكار الصباح', 'أصبحنا وأصبح الملك لله. افتح التطبيق لقراءة أذكار الصباح', 'default');
-    if (r.evening.on) push(at(day, r.evening.hour, r.evening.minute), 'أذكار المساء', 'أمسينا وأمسى الملك لله. افتح التطبيق لقراءة أذكار المساء', 'default');
-    if (r.sleep.on) push(at(day, r.sleep.hour, r.sleep.minute), 'أذكار النوم', 'لا تنسَ أذكار النوم قبل أن تنام', 'default');
-    if (r.kahf.on && dow === 5) push(at(day, r.kahf.hour, r.kahf.minute), 'يوم الجمعة', 'لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ', 'default');
-    if (r.khatma.on) push(at(day, r.khatma.hour, r.khatma.minute), 'وردك من القرآن', 'حان وقت وردك اليومي من القرآن الكريم', 'default');
-    if (r.sunnahFast.on && (dow === 0 || dow === 3)) push(at(day, 20, 0), 'صيام سنّة', dow === 0 ? 'غداً الاثنين، يُستحب صيامه' : 'غداً الخميس، يُستحب صيامه', 'default');
+    if (r.morning.on) push(at(day, r.morning.hour, r.morning.minute), 'أذكار الصباح', 'أصبحنا وأصبح الملك لله. افتح التطبيق لقراءة أذكار الصباح', 'default', 0, 'Azkar');
+    if (r.evening.on) push(at(day, r.evening.hour, r.evening.minute), 'أذكار المساء', 'أمسينا وأمسى الملك لله. افتح التطبيق لقراءة أذكار المساء', 'default', 0, 'Azkar');
+    if (r.sleep.on) push(at(day, r.sleep.hour, r.sleep.minute), 'أذكار النوم', 'لا تنسَ أذكار النوم قبل أن تنام', 'default', 0, 'Azkar');
+    if (r.kahf.on && dow === 5) push(at(day, r.kahf.hour, r.kahf.minute), 'يوم الجمعة', 'لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ', 'default', 0, 'Quran');
+    if (r.khatma.on) push(at(day, r.khatma.hour, r.khatma.minute), 'وردك من القرآن', 'حان وقت وردك اليومي من القرآن الكريم', 'default', 0, 'Quran');
+    if (r.sunnahFast.on && (dow === 0 || dow === 3)) push(at(day, 20, 0), 'صيام سنّة', dow === 0 ? 'غداً الاثنين، يُستحب صيامه' : 'غداً الخميس، يُستحب صيامه', 'default', 0, 'Reminders');
     if (d < 4 && r.salawat.on) {
       let i = 0;
       for (let m = r.salawat.from * 60; m <= r.salawat.to * 60; m += Math.max(5, r.salawat.everyMin)) {
-        push(at(day, Math.floor(m / 60), m % 60), 'الصلاة على النبي ﷺ', SALAWAT[(d * 7 + i++) % SALAWAT.length], 'default');
+        push(at(day, Math.floor(m / 60), m % 60), 'الصلاة على النبي ﷺ', SALAWAT[(d * 7 + i++) % SALAWAT.length], 'default', 0, 'Azkar');
       }
     }
     if (d < 3 && r.istighfar.on) {
       let i = 0;
       for (let m = 7 * 60; m <= 23 * 60; m += Math.max(15, r.istighfar.everyMin)) {
-        push(at(day, Math.floor(m / 60), m % 60), 'ذكر', ISTIGHFAR[(d + i++) % ISTIGHFAR.length], 'default');
+        push(at(day, Math.floor(m / 60), m % 60), 'ذكر', ISTIGHFAR[(d + i++) % ISTIGHFAR.length], 'default', 0, 'Azkar');
       }
     }
   }
@@ -143,7 +150,7 @@ function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<s
       for (let m = 15; m <= 60; m += 15) {
         const when = cur.t + m * 60000;
         if (when >= nextT) break;
-        push(new Date(when), `هل صلّيت ${PRAYER_NAMES[cur.k]}؟`, 'لسه ما سجّلتهاش. افتح التطبيق وعلّم عليها عشان سلسلتك تكمل.', 'default');
+        push(new Date(when), `هل صلّيت ${PRAYER_NAMES[cur.k]}؟`, 'لسه ما سجّلتهاش. افتح التطبيق وعلّم عليها عشان سلسلتك تكمل.', 'default', 0, 'Prayer');
       }
     }
   }

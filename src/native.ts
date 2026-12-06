@@ -25,6 +25,7 @@ type Native = {
   quranPicked(): string;
   quranSetReciter(id: string): boolean;
   pinWidget(name: string): boolean;
+  takeRoute(): string;
   downloadNotify(text: string, done: number, total: number): boolean;
   downloadClear(): boolean;
   downloadCancelled(): boolean;
@@ -73,6 +74,8 @@ export const quranPicked = (): QuranPicked | null => { try { const r = mod ? mod
 export const quranSetReciter = (id: string): boolean => { try { return mod ? mod.quranSetReciter(id) : false; } catch { return false; } };
 /** Asks the launcher to put one of our widgets on the home screen (Android 8+). */
 export const pinWidget = (name: string): boolean => { try { return mod ? mod.pinWidget(name) : false; } catch { return false; } };
+/** The screen a tapped notification asked for, read once and cleared. */
+export const takeRoute = (): string => { try { return mod ? mod.takeRoute() : ''; } catch { return ''; } };
 export const testDhikr = (clip: string, title: string, body: string): boolean => { try { return mod ? mod.testDhikr(clip, title, body) : false; } catch { return false; } };
 
 export const isIgnoringBattery = (): boolean => { try { return mod ? mod.isIgnoringBattery() : true; } catch { return true; } };

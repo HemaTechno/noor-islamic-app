@@ -45,6 +45,35 @@ object Core {
   const val ACTION_PRAYED = "expo.modules.baseeraprayer.PRAYED"
   const val ACTION_TOGGLE = "expo.modules.baseeraprayer.TOGGLE"
   const val ACTION_DL_CANCEL = "expo.modules.baseeraprayer.DL_CANCEL"
+  const val ACTION_OPEN = "expo.modules.baseeraprayer.OPEN"
+
+  /** Remembers which screen a tapped notification wants, then opens the app. */
+  fun openRoute(ctx: Context, route: String) {
+    try {
+      ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("pendingRoute", route).apply()
+    } catch (e: Throwable) {}
+    try {
+      val i = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName) ?: return
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+      ctx.startActivity(i)
+    } catch (e: Throwable) {}
+  }
+
+  /** The screen the last tapped notification asked for; cleared once the app has used it. */
+  fun takeRoute(ctx: Context): String {
+    return try {
+      val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      val r = sp.getString("pendingRoute", "") ?: ""
+      if (r.isNotEmpty()) sp.edit().remove("pendingRoute").apply()
+      r
+    } catch (e: Throwable) { "" }
+  }
+
+  fun routeIntent(ctx: Context, route: String): PendingIntent {
+    val i = Intent(ctx, PrayerReceiver::class.java).setAction(ACTION_OPEN).putExtra("route", route)
+    val code = 7500 + (route.hashCode() and 0xFF)
+    return PendingIntent.getBroadcast(ctx, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  }
   const val DL_CHANNEL = "baseera_download"
   const val DL_ID = 7002
   @Volatile var dlCancel = false
@@ -54,14 +83,14 @@ object Core {
   val KEYS = listOf("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")
 
   class Entry(val k: String, val n: String, val t: Long, val alert: Boolean, val day: String, val hijri: String)
-  class Event(val t: Long, val title: String, val body: String, val sound: String, val iqama: Int = 0, val iqamaSnd: Boolean = false)
+  class Event(val t: Long, val title: String, val body: String, val sound: String, val iqama: Int = 0, val iqamaSnd: Boolean = false, val route: String = "")
 
   fun events(o: JSONObject): List<Event> {
     val a = o.optJSONArray("events") ?: JSONArray()
     val out = ArrayList<Event>()
     for (i in 0 until a.length()) {
       val e = a.getJSONObject(i)
-      out.add(Event(e.getLong("t"), e.optString("title"), e.optString("body"), e.optString("sound", "default"), e.optInt("iqama", 0), e.optBoolean("iqamaSnd", false)))
+      out.add(Event(e.getLong("t"), e.optString("title"), e.optString("body"), e.optString("sound", "default"), e.optInt("iqama", 0), e.optBoolean("iqamaSnd", false), e.optString("route", "")))
     }
     return out.sortedBy { it.t }
   }
@@ -347,7 +376,7 @@ object Core {
       .setContentTitle(e.title)
       .setContentText(e.body)
       .setStyle(Notification.BigTextStyle().bigText(e.body))
-      .setContentIntent(launchIntent(ctx))
+      .setContentIntent(if (e.route.isEmpty()) launchIntent(ctx) else routeIntent(ctx, e.route))
       .setAutoCancel(true)
       .setCategory(if (adhanStarted) Notification.CATEGORY_ALARM else Notification.CATEGORY_REMINDER)
       .setVisibility(Notification.VISIBILITY_PUBLIC)

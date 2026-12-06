@@ -12,13 +12,22 @@ class PrayerReceiver : BroadcastReceiver() {
 
   private fun handle(context: Context, intent: Intent) {
     if (intent.action == Core.ACTION_DL_CANCEL) { Core.dlCancel = true; Core.downloadClear(context); return }
+    if (intent.action == Core.ACTION_OPEN) {
+      Core.openRoute(context, intent.getStringExtra("route") ?: "")
+      return
+    }
     val data = Core.load(context)
     when (intent.action) {
       Core.ACTION_ALARM -> {
         if (data != null && data.optBoolean("enabled", true)) {
           val now = System.currentTimeMillis()
           // fire every event that is due now (within the last 3 minutes)
-          val due = Core.events(data).filter { it.t <= now + 1000 && it.t > now - 180000 }
+          // the streak nudge is pointless once the whole day is marked: drop it at fire time, not at schedule time
+          val st = data.optJSONObject("streak")
+          val cal = java.util.Calendar.getInstance()
+          val todayKey = "" + cal.get(java.util.Calendar.YEAR) + "-" + (cal.get(java.util.Calendar.MONTH) + 1) + "-" + cal.get(java.util.Calendar.DAY_OF_MONTH)
+          val doneToday = if (st != null && st.optString("day") == todayKey) st.optInt("done", 0) else 0
+          val due = Core.events(data).filter { it.t <= now + 1000 && it.t > now - 180000 && !(doneToday >= 5 && it.title.contains("سلسلتك")) }
           val fp = context.getSharedPreferences(Core.PREFS, Context.MODE_PRIVATE)
           val seen = HashSet<String>(fp.getStringSet("firedKeys", emptySet()) ?: emptySet())
           due.forEach {

@@ -98,6 +98,7 @@ class BaseeraPrayerModule : Module() {
       try { QuranMedia.player?.seekTo((seconds * 1000).toInt()); true } catch (e: Throwable) { false }
     }
     Function("quranState") { QuranMedia.state().toString() }
+    Function("takeRoute") { Core.takeRoute(ctx) }
     Function("pinWidget") { name: String ->
       var ok = false
       try {

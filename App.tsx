@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Text, View, TouchableOpacity, StyleSheet } from 'react-native';
+import { Text, View, TouchableOpacity, StyleSheet, AppState } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconName } from './src/components/Icon';
 import { StatusBar } from 'expo-status-bar';
-import { NavigationContainer, DarkTheme } from '@react-navigation/native';
+import { NavigationContainer, DarkTheme, createNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import PrayerScreen from './src/screens/PrayerScreen';
 import QuranScreen from './src/screens/QuranScreen';
@@ -23,6 +23,7 @@ import { initBackup } from './src/backup';
 import { initDoneSync } from './src/doneSync';
 import * as Font from 'expo-font';
 import { pingInstallOnce } from './src/installPing';
+import { takeRoute } from './src/native';
 
 // One refined UI font everywhere (regular / semibold), applied to every <Text> that has no font of its own.
 let uiFontReady = false;
@@ -45,6 +46,7 @@ try {
   }
 } catch {}
 
+const navRef = createNavigationContainerRef<any>();
 const Tab = createBottomTabNavigator();
 const ICONS: Record<string, IconName> = { Prayer: 'mosque', Quran: 'book', Azkar: 'heart', Tools: 'compass', Reminders: 'bell', Settings: 'settings' };
 
@@ -89,6 +91,20 @@ export default function App() {
       .then(() => { uiFontReady = true; setKey((k) => k + 1); }).catch(() => {});
   }, []);
 
+  // A tapped notification asks for its own screen (azkar, wird, prayer times...) instead of the home tab.
+  useEffect(() => {
+    const go = () => {
+      try {
+        const r = takeRoute();
+        if (r && navRef.isReady()) navRef.navigate(r as never);
+      } catch {}
+    };
+    const first = setTimeout(go, 600);
+    const sub = AppState.addEventListener('change', (v) => { if (v === 'active') setTimeout(go, 300); });
+    const t = setInterval(go, 4000);
+    return () => { clearTimeout(first); sub.remove(); clearInterval(t); };
+  }, []);
+
   useEffect(() => {
     loadSettings().then((s) => { applyThemeLive(s.theme); setReady(true); });
     return onSettings((s) => { if (s.theme !== colors.id) { applyThemeLive(s.theme); setKey((k) => k + 1); } });
@@ -104,7 +120,7 @@ export default function App() {
   );
   return (
     <AppBackground key={key}>
-    <NavigationContainer theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, background: 'transparent', card: colors.tabBg, primary: colors.gold, text: colors.text } }}>
+    <NavigationContainer ref={navRef} theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, background: 'transparent', card: colors.tabBg, primary: colors.gold, text: colors.text } }}>
       <StatusBar style={colors.light ? 'dark' : 'light'} />
       <Tab.Navigator tabBar={(p) => <Dock {...p} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: 'transparent' } } as any}>
         <Tab.Screen name="Prayer" component={PrayerScreen} options={{ title: 'الصلوات' }} />
