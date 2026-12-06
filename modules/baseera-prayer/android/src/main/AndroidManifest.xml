@@ -85,5 +85,23 @@
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_count_info" />
     </receiver>
+    <receiver android:name="expo.modules.baseeraprayer.DayBigWidgetProvider" android:exported="false" android:label="اسم اليوم (كبير)">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_daybig_info" />
+    </receiver>
+    <receiver android:name="expo.modules.baseeraprayer.DayMarkWidgetProvider" android:exported="false" android:label="اليوم والعدّاد">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_daywm_info" />
+    </receiver>
+    <receiver android:name="expo.modules.baseeraprayer.RamadanWidgetProvider" android:exported="false" android:label="رمضان">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_ramadan_info" />
+    </receiver>
   </application>
 </manifest>

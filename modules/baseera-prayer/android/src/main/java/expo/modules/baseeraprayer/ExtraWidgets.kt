@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.widget.RemoteViews
+import org.json.JSONObject
 import java.util.Calendar
 
 /** Quran player, daily ayah, dhikr and streak widgets. Everything is computed natively (works with the app closed). */
@@ -34,6 +35,23 @@ object ExtraWidgets {
     try { streak(ctx) } catch (e: Throwable) {}
     try { day(ctx) } catch (e: Throwable) {}
     try { count(ctx) } catch (e: Throwable) {}
+    try { dayBig(ctx) } catch (e: Throwable) {}
+    try { dayMark(ctx) } catch (e: Throwable) {}
+    try { ramadan(ctx) } catch (e: Throwable) {}
+  }
+
+  private fun dayName(): String = try { java.text.SimpleDateFormat("EEEE", java.util.Locale("ar")).format(java.util.Date()) } catch (e: Throwable) { "" }
+
+  /** "25 فبراير  •  7 رمضان", the line above the day name. */
+  private fun dateLine(data: JSONObject): String {
+    val greg = try { java.text.SimpleDateFormat("d MMMM", java.util.Locale("ar")).format(java.util.Date()) } catch (e: Throwable) { "" }
+    val hij = try { Core.entries(data).firstOrNull()?.hijri ?: "" } catch (e: Throwable) { "" }
+    return listOf(greg, hij).filter { it.isNotEmpty() }.joinToString("  •  ")
+  }
+
+  private fun nextLine(data: JSONObject): String {
+    val next = try { Core.entries(data).firstOrNull { it.t > System.currentTimeMillis() } } catch (e: Throwable) { null } ?: return ""
+    return "باقي على " + next.n + " · " + hm(next.t)
   }
 
   fun svc(ctx: Context, action: String, code: Int): PendingIntent {
@@ -180,6 +198,91 @@ object ExtraWidgets {
     try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
   }
 
+  /** The day name alone, filling the card: no times row. */
+  fun dayBig(ctx: Context) {
+    val all = ids(ctx, DayBigWidgetProvider::class.java)
+    if (all.isEmpty()) return
+    val data = Core.load(ctx) ?: return
+    val w = data.optJSONObject("widget")
+    val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_daybig)
+    try { Core.styleBg(ctx, rv, w, 0) } catch (e: Throwable) {}
+    val text = Core.widgetText(ctx, w)
+    val soft = (text and 0x00FFFFFF) or 0x99000000.toInt()
+    rv.setTextViewText(R.id.b_date, dateLine(data))
+    rv.setTextColor(R.id.b_date, soft)
+    rv.setTextViewText(R.id.b_day, dayName())
+    rv.setTextColor(R.id.b_day, text)
+    rv.setTextViewText(R.id.b_sub, nextLine(data))
+    rv.setTextColor(R.id.b_sub, soft)
+    rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
+    try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
+  }
+
+  /** Day name over a huge, faded countdown: the layered design from his reference. */
+  fun dayMark(ctx: Context) {
+    val all = ids(ctx, DayMarkWidgetProvider::class.java)
+    if (all.isEmpty()) return
+    val data = Core.load(ctx) ?: return
+    val w = data.optJSONObject("widget")
+    val now = System.currentTimeMillis()
+    val next = try { Core.entries(data).firstOrNull { it.t > now } } catch (e: Throwable) { null }
+    val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_daywm)
+    try { Core.styleBg(ctx, rv, w, 0) } catch (e: Throwable) {}
+    val text = Core.widgetText(ctx, w)
+    val soft = (text and 0x00FFFFFF) or 0xCC000000.toInt()
+    rv.setTextViewText(R.id.w_date, dateLine(data))
+    rv.setTextColor(R.id.w_date, soft)
+    rv.setTextViewText(R.id.w_day, dayName())
+    rv.setTextColor(R.id.w_day, text)
+    rv.setTextViewText(R.id.w_next, nextLine(data))
+    rv.setTextColor(R.id.w_next, soft)
+    rv.setTextColor(R.id.w_big, text)
+    if (next != null) {
+      try {
+        rv.setChronometer(R.id.w_big, android.os.SystemClock.elapsedRealtime() + Math.max(0L, next.t - now), null, true)
+        rv.setChronometerCountDown(R.id.w_big, true)
+      } catch (e: Throwable) {}
+    }
+    rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
+    try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
+  }
+
+  /** Ramadan: the word رمضان, the countdown to imsak or iftar, and the day's times. */
+  fun ramadan(ctx: Context) {
+    val all = ids(ctx, RamadanWidgetProvider::class.java)
+    if (all.isEmpty()) return
+    val data = Core.load(ctx) ?: return
+    val list = Core.entries(data)
+    val now = System.currentTimeMillis()
+    val fajr = list.firstOrNull { it.k == "fajr" && it.t > now }
+    val maghrib = list.firstOrNull { it.k == "maghrib" && it.t > now }
+    // before fajr the deadline is imsak, until maghrib it is iftar, after that the next adhan
+    val label: String
+    var target = now
+    if (fajr != null && now < fajr.t) { label = "باقي على الإمساك"; target = fajr.t }
+    else if (maghrib != null) { label = "باقي على الإفطار"; target = maghrib.t }
+    else if (fajr != null) { label = "باقي على أذان الفجر"; target = fajr.t }
+    else label = "رمضان كريم"
+    val w = data.optJSONObject("widget")
+    val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_ramadan)
+    try { Core.styleBg(ctx, rv, w, 0) } catch (e: Throwable) {}
+    val text = Core.widgetText(ctx, w)
+    val soft = (text and 0x00FFFFFF) or 0xB3000000.toInt()
+    val accent = Core.parseColor(w?.optString("accent", "#F59E3B"), 0xFFF59E3B.toInt())
+    rv.setTextColor(R.id.r_head, text)
+    rv.setTextViewText(R.id.r_lbl, label)
+    rv.setTextColor(R.id.r_lbl, accent)
+    rv.setTextColor(R.id.r_time, text)
+    try {
+      rv.setChronometer(R.id.r_time, android.os.SystemClock.elapsedRealtime() + Math.max(0L, target - now), null, true)
+      rv.setChronometerCountDown(R.id.r_time, true)
+    } catch (e: Throwable) {}
+    prayerRow(ctx, rv, list, intArrayOf(R.id.r_nm0, R.id.r_nm1, R.id.r_nm2, R.id.r_nm3, R.id.r_nm4, R.id.r_nm5),
+      intArrayOf(R.id.r_tm0, R.id.r_tm1, R.id.r_tm2, R.id.r_tm3, R.id.r_tm4, R.id.r_tm5), soft, text, accent)
+    rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
+    try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
+  }
+
   /** Countdown to the next prayer with the day's times underneath. */
   fun count(ctx: Context) {
     val all = ids(ctx, CountdownWidgetProvider::class.java)
@@ -288,4 +391,16 @@ class DayWidgetProvider : AppWidgetProvider() {
 class CountdownWidgetProvider : AppWidgetProvider() {
   override fun onUpdate(context: Context, m: AppWidgetManager, ids: IntArray) { ExtraWidgets.count(context) }
   override fun onEnabled(context: Context) { ExtraWidgets.count(context) }
+}
+class DayBigWidgetProvider : AppWidgetProvider() {
+  override fun onUpdate(context: Context, m: AppWidgetManager, ids: IntArray) { ExtraWidgets.dayBig(context) }
+  override fun onEnabled(context: Context) { ExtraWidgets.dayBig(context) }
+}
+class DayMarkWidgetProvider : AppWidgetProvider() {
+  override fun onUpdate(context: Context, m: AppWidgetManager, ids: IntArray) { ExtraWidgets.dayMark(context) }
+  override fun onEnabled(context: Context) { ExtraWidgets.dayMark(context) }
+}
+class RamadanWidgetProvider : AppWidgetProvider() {
+  override fun onUpdate(context: Context, m: AppWidgetManager, ids: IntArray) { ExtraWidgets.ramadan(context) }
+  override fun onEnabled(context: Context) { ExtraWidgets.ramadan(context) }
 }
