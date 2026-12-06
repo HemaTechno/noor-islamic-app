@@ -219,9 +219,10 @@ export default function SettingsScreen() {
               : <View style={[s.preview, { backgroundColor: w.bg, opacity: Math.max(0.25, w.alpha / 255), borderRadius: w.radius }]} />}
             <View style={[s.preview, { borderRadius: w.radius, backgroundColor: 'rgba(0,0,0,0.38)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }]} pointerEvents="none" />
             <View style={[s.previewTxt, { position: 'absolute', top: 16, left: 16, right: 16 }]} pointerEvents="none">
-              <Text style={{ color: w.accent, fontSize: 14, fontWeight: '700' }}>العشاء خلال</Text>
-              <Text style={{ color: w.text, fontSize: 34, fontWeight: '300' }}>1:23:45</Text>
-              <Text style={{ color: w.text, opacity: 0.7, fontSize: 12 }}>{[w.showCity ? (dCity === 'en' ? 'Cairo' : 'القاهرة') : '', w.showHijri ? '٢٠ جمادى الآخرة' : ''].filter(Boolean).join('  •  ')}</Text>
+              <Text style={{ color: w.text, opacity: 0.75, fontSize: 10.5 }}>{['٢٥ فبراير', w.showHijri ? '٧ رمضان' : ''].filter(Boolean).join('  •  ')}</Text>
+              <Text style={{ color: w.text, fontSize: 24, fontFamily: w.font === 'ruqaa' ? 'Ruqaa' : w.font === 'amiri' ? 'Amiri' : 'UIBold' }}>الأربعاء</Text>
+              <Text style={{ color: w.accent, fontSize: 12, fontWeight: '700' }}>العشاء خلال 1:23:45</Text>
+              <Text style={{ color: w.text, opacity: 0.7, fontSize: 11 }}>{w.showCity ? (dCity === 'en' ? 'Cairo' : 'القاهرة') : ''}</Text>
             </View>
           </View>
           <View style={{ height: 8 }} />
@@ -254,6 +255,13 @@ export default function SettingsScreen() {
             <Chip label="بلون النص" on={w.iconStyle === 'text'} onPress={() => editW((x) => { x.iconStyle = 'text'; })} />
             <Chip label="بدون أيقونات" on={w.iconStyle === 'none'} onPress={() => editW((x) => { x.iconStyle = 'none'; })} />
           </View>
+          <Text style={s.lbl}>خط اسم اليوم</Text>
+          <View style={s.wrap}>
+            <Chip label="المرعي" on={(w.font || 'almarai') === 'almarai'} onPress={() => editW((x) => { x.font = 'almarai'; })} />
+            <Chip label="رقعة" on={w.font === 'ruqaa'} onPress={() => editW((x) => { x.font = 'ruqaa'; })} />
+            <Chip label="أميري" on={w.font === 'amiri'} onPress={() => editW((x) => { x.font = 'amiri'; })} />
+          </View>
+          <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 4 }}>التلات خطوط مجانية برخصة OFL ومرفقة مع التطبيق.</Text>
           <Text style={s.lbl}>لغة اسم المدينة</Text>
           <View style={s.wrap}>
             <Chip label="عربي" on={dCity === 'ar'} onPress={() => { setDCity('ar'); setDirty(true); }} />

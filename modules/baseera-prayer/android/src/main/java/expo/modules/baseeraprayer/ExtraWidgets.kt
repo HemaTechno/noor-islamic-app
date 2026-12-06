@@ -40,6 +40,15 @@ object ExtraWidgets {
     try { ramadan(ctx) } catch (e: Throwable) {}
   }
 
+  private fun fontOf(w: JSONObject?): String = w?.optString("font", "almarai") ?: "almarai"
+
+  /** The day-name face is a real font choice: Almarai, Aref Ruqaa or Amiri, each a bundled OFL face. */
+  private fun dayLayout(w: JSONObject?, base: Int, ruqaa: Int, amiri: Int): Int = when (fontOf(w)) {
+    "ruqaa" -> ruqaa
+    "amiri" -> amiri
+    else -> base
+  }
+
   private fun dayName(): String = try { java.text.SimpleDateFormat("EEEE", java.util.Locale("ar")).format(java.util.Date()) } catch (e: Throwable) { "" }
 
   /** "25 فبراير  •  7 رمضان", the line above the day name. */
@@ -180,7 +189,7 @@ object ExtraWidgets {
     val data = Core.load(ctx) ?: return
     val list = Core.entries(data)
     val w = data.optJSONObject("widget")
-    val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_day)
+    val rv = RemoteViews(ctx.packageName, dayLayout(w, R.layout.baseera_w_day, R.layout.baseera_w_day_ruqaa, R.layout.baseera_w_day_amiri))
     try { Core.styleBg(ctx, rv, w, 0) } catch (e: Throwable) {}
     val text = Core.widgetText(ctx, w)
     val soft = (text and 0x00FFFFFF) or 0xB3000000.toInt()
@@ -204,7 +213,7 @@ object ExtraWidgets {
     if (all.isEmpty()) return
     val data = Core.load(ctx) ?: return
     val w = data.optJSONObject("widget")
-    val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_daybig)
+    val rv = RemoteViews(ctx.packageName, dayLayout(w, R.layout.baseera_w_daybig, R.layout.baseera_w_daybig_ruqaa, R.layout.baseera_w_daybig_amiri))
     try { Core.styleBg(ctx, rv, w, 0) } catch (e: Throwable) {}
     val text = Core.widgetText(ctx, w)
     val soft = (text and 0x00FFFFFF) or 0x99000000.toInt()
@@ -226,7 +235,7 @@ object ExtraWidgets {
     val w = data.optJSONObject("widget")
     val now = System.currentTimeMillis()
     val next = try { Core.entries(data).firstOrNull { it.t > now } } catch (e: Throwable) { null }
-    val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_daywm)
+    val rv = RemoteViews(ctx.packageName, dayLayout(w, R.layout.baseera_w_daywm, R.layout.baseera_w_daywm_ruqaa, R.layout.baseera_w_daywm_amiri))
     try { Core.styleBg(ctx, rv, w, 0) } catch (e: Throwable) {}
     val text = Core.widgetText(ctx, w)
     val soft = (text and 0x00FFFFFF) or 0xCC000000.toInt()
@@ -264,7 +273,7 @@ object ExtraWidgets {
     else if (fajr != null) { label = "باقي على أذان الفجر"; target = fajr.t }
     else label = "رمضان كريم"
     val w = data.optJSONObject("widget")
-    val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_ramadan)
+    val rv = RemoteViews(ctx.packageName, dayLayout(w, R.layout.baseera_w_ramadan, R.layout.baseera_w_ramadan_ruqaa, R.layout.baseera_w_ramadan_amiri))
     try { Core.styleBg(ctx, rv, w, 0) } catch (e: Throwable) {}
     val text = Core.widgetText(ctx, w)
     val soft = (text and 0x00FFFFFF) or 0xB3000000.toInt()

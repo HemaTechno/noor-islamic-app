@@ -29,5 +29,9 @@ npx expo start
 - adhan 3: Andrewler, CC BY-SA 4.0
 - adhan 4: Aaqib Azeez (uploaded by Atcovi), CC BY-SA 4.0
 
+## Font licences
+The app bundles Almarai, Aref Ruqaa and Amiri (SIL Open Font License 1.1) for the widget day-name face,
+which is a user choice in Settings. Full texts are in `licenses/`, summary in `THIRD-PARTY-LICENSES.md`.
+
 ## Before the stores
 Needs a signed release build (EAS or your own keystore), store listing, privacy policy. Package: com.hematechno.baseera.

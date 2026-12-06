@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/baseera_bg_r28" />
+    <ImageView android:id="@+id/sheen" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/baseera_sheen_r28" />
+    <Chronometer android:id="@+id/w_big" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:gravity="center" android:textColor="#FFFFFFFF" android:alpha="0.16" android:textSize="70sp"
+        android:fontFamily="@font/almarai_bold" android:includeFontPadding="false" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:paddingLeft="18dp" android:paddingRight="18dp"
+        android:paddingTop="14dp" android:paddingBottom="12dp" android:layoutDirection="rtl" android:gravity="center">
+        <TextView android:id="@+id/w_date" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="#CCFFFFFF" android:textSize="11.5sp" android:gravity="center" android:singleLine="true" />
+        <TextView android:id="@+id/w_day" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="#FFFFFFFF" android:textSize="40sp" android:gravity="center" android:singleLine="true"
+            android:maxLines="1" android:fontFamily="@font/aref_ruqaa_bold"
+            android:autoSizeTextType="uniform" android:autoSizeMinTextSize="18sp" android:autoSizeMaxTextSize="52sp"
+            android:autoSizeStepGranularity="2sp" android:layout_marginTop="2dp" />
+        <TextView android:id="@+id/w_next" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="#B3FFFFFF" android:textSize="12sp" android:gravity="center" android:singleLine="true"
+            android:layout_marginTop="2dp" />
+    </LinearLayout>
+</FrameLayout>

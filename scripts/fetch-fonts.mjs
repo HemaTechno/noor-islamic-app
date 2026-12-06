@@ -13,3 +13,11 @@ for (const [file, out] of [['IBMPlexSansArabic-Regular', 'UIReg'], ['IBMPlexSans
   writeFileSync(`assets/fonts/${out}.ttf`, Buffer.from(await r.arrayBuffer()));
   console.log(out, 'saved');
 }
+
+// Widget day-name faces (SIL Open Font License): Aref Ruqaa and Amiri, for the in-app widget preview.
+for (const [file, out] of [['arefruqaa/ArefRuqaa-Bold', 'Ruqaa'], ['amiri/Amiri-Bold', 'Amiri']]) {
+  const r = await fetch(`https://raw.githubusercontent.com/google/fonts/main/ofl/${file}.ttf`);
+  if (!r.ok) throw new Error('display font download failed: ' + r.status);
+  writeFileSync(`assets/fonts/${out}.ttf`, Buffer.from(await r.arrayBuffer()));
+  console.log(out, 'saved');
+}

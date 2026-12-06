@@ -95,7 +95,7 @@ export default function App() {
   const { cfg } = useRemote();
 
   useEffect(() => {
-    Font.loadAsync({ UIReg: require('./assets/fonts/UIReg.ttf'), UIBold: require('./assets/fonts/UIBold.ttf') })
+    Font.loadAsync({ UIReg: require('./assets/fonts/UIReg.ttf'), UIBold: require('./assets/fonts/UIBold.ttf'), Ruqaa: require('./assets/fonts/Ruqaa.ttf'), Amiri: require('./assets/fonts/Amiri.ttf') })
       .then(() => { uiFontReady = true; setKey((k) => k + 1); }).catch(() => {});
   }, []);
 

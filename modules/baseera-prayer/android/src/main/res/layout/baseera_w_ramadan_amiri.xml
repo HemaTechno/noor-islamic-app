@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/baseera_bg_r28" />
+    <ImageView android:id="@+id/sheen" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/baseera_sheen_r28" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:paddingLeft="16dp" android:paddingRight="16dp"
+        android:paddingTop="10dp" android:paddingBottom="10dp" android:layoutDirection="rtl">
+        <TextView android:id="@+id/r_head" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="رمضان" android:textColor="#FFFFFFFF" android:textSize="30sp" android:gravity="center"
+            android:singleLine="true" android:maxLines="1" android:fontFamily="@font/amiri_bold"
+            android:autoSizeTextType="uniform" android:autoSizeMinTextSize="16sp" android:autoSizeMaxTextSize="36sp"
+            android:autoSizeStepGranularity="2sp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:layoutDirection="rtl" android:gravity="center_vertical|center"
+            android:layout_marginTop="2dp" android:layout_marginBottom="4dp">
+            <TextView android:id="@+id/r_lbl" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="باقي على الإفطار" android:textColor="#FFF59E3B" android:textSize="13sp" android:singleLine="true" />
+            <Chronometer android:id="@+id/r_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="#FFFFFFFF" android:textSize="26sp" android:fontFamily="@font/almarai_bold"
+                android:layout_marginStart="8dp" android:layout_marginLeft="8dp" />
+            <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+            <TextView android:id="@+id/r_city" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="#B3FFFFFF" android:textSize="11.5sp" android:singleLine="true" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/r_row" android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="1" android:orientation="horizontal" android:layoutDirection="rtl" android:gravity="center_vertical">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center"><TextView android:id="@+id/r_nm0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#B3FFFFFF" android:textSize="10sp" /><TextView android:id="@+id/r_tm0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="12.5sp" android:fontFamily="@font/almarai_bold" /></LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center"><TextView android:id="@+id/r_nm1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#B3FFFFFF" android:textSize="10sp" /><TextView android:id="@+id/r_tm1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="12.5sp" android:fontFamily="@font/almarai_bold" /></LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center"><TextView android:id="@+id/r_nm2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#B3FFFFFF" android:textSize="10sp" /><TextView android:id="@+id/r_tm2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="12.5sp" android:fontFamily="@font/almarai_bold" /></LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center"><TextView android:id="@+id/r_nm3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#B3FFFFFF" android:textSize="10sp" /><TextView android:id="@+id/r_tm3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="12.5sp" android:fontFamily="@font/almarai_bold" /></LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center"><TextView android:id="@+id/r_nm4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#B3FFFFFF" android:textSize="10sp" /><TextView android:id="@+id/r_tm4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="12.5sp" android:fontFamily="@font/almarai_bold" /></LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center"><TextView android:id="@+id/r_nm5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#B3FFFFFF" android:textSize="10sp" /><TextView android:id="@+id/r_tm5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="12.5sp" android:fontFamily="@font/almarai_bold" /></LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
