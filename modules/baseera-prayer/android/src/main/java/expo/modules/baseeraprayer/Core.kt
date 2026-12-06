@@ -128,6 +128,52 @@ object Core {
     }
   }
 
+  /** Average brightness of the widget background: the user's photo when there is one, otherwise the chosen colour. */
+  fun bgBrightness(ctx: Context, w: JSONObject?): Double {
+    try {
+      val photo = (w?.optString("photo", "") ?: "").removePrefix("file://")
+      if (photo.isNotEmpty()) {
+        val f = java.io.File(photo)
+        if (f.exists()) {
+          val o = android.graphics.BitmapFactory.Options()
+          o.inSampleSize = 16
+          val bmp = android.graphics.BitmapFactory.decodeFile(photo, o)
+          if (bmp != null) {
+            var sum = 0.0
+            var n = 0
+            val stepX = Math.max(1, bmp.width / 12)
+            val stepY = Math.max(1, bmp.height / 12)
+            var y = 0
+            while (y < bmp.height) {
+              var x = 0
+              while (x < bmp.width) {
+                val c = bmp.getPixel(x, y)
+                sum += (0.2126 * android.graphics.Color.red(c) + 0.7152 * android.graphics.Color.green(c) + 0.0722 * android.graphics.Color.blue(c)) / 255.0
+                n++
+                x += stepX
+              }
+              y += stepY
+            }
+            try { bmp.recycle() } catch (e: Throwable) {}
+            if (n > 0) return sum / n
+          }
+        }
+      }
+    } catch (e: Throwable) {}
+    val c = parseColor(w?.optString("bg", "#0F1D3A"), 0xFF0F1D3A.toInt())
+    return (0.2126 * android.graphics.Color.red(c) + 0.7152 * android.graphics.Color.green(c) + 0.0722 * android.graphics.Color.blue(c)) / 255.0
+  }
+
+  /**
+   * Text colour for the widgets. With "auto" on (the default) it is picked from the background brightness,
+   * so the widget stays readable over any wallpaper or photo the user chooses.
+   */
+  fun widgetText(ctx: Context, w: JSONObject?): Int {
+    val manual = parseColor(w?.optString("text", "#FFFFFF"), 0xFFFFFFFF.toInt())
+    if (w == null || !w.optBoolean("auto", true)) return manual
+    return if (bgBrightness(ctx, w) > 0.58) 0xFF0B1014.toInt() else 0xFFFFFFFF.toInt()
+  }
+
   fun parseColor(s: String?, def: Int): Int = try { android.graphics.Color.parseColor(s) } catch (e: Exception) { def }
 
   fun save(ctx: Context, json: String) {
@@ -696,7 +742,7 @@ object Core {
   private fun render(ctx: Context, layout: Int, kind: Int, data: JSONObject?, list: List<Entry>, iq: Entry? = null): RemoteViews {
     val rv = RemoteViews(ctx.packageName, layout)
     val w = data?.optJSONObject("widget")
-    val textC = parseColor(w?.optString("text", "#FFFFFF"), -1)
+    val textC = widgetText(ctx, w)
     val accent = parseColor(w?.optString("accent", "#4FE3BF"), 0xFF4FE3BF.toInt())
     val soft = (textC and 0x00FFFFFF) or 0xB3000000.toInt()
     val showCity = w?.optBoolean("showCity", true) ?: true

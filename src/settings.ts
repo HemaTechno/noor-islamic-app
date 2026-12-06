@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export type PrayerKey = 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 export const PRAYER_KEYS: PrayerKey[] = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
-export type WidgetCfg = { bg: string; alpha: number; radius: number; text: string; accent: string; showCity: boolean; showHijri: boolean; photo?: string | null; photoZoom?: number; photoX?: number; photoY?: number; iconStyle?: "accent" | "text" | "none" };
+export type WidgetCfg = { bg: string; alpha: number; radius: number; text: string; accent: string; showCity: boolean; showHijri: boolean; photo?: string | null; photoZoom?: number; photoX?: number; photoY?: number; iconStyle?: "accent" | "text" | "none"; auto?: boolean };
 
 export type Reminders = {
   salawat: { on: boolean; everyMin: number; from: number; to: number }; // from/to hours (0-23)
@@ -71,7 +71,7 @@ export const DEFAULTS: Settings = {
   lockSnooze: 2,
   dhikrAudio: DHIKR_CLIPS.map((c) => ({ id: c.id, on: false, everyMin: 60, loud: false })),
   nudge: true,
-  widget: { bg: '#0F1D3A', alpha: 235, radius: 28, text: '#FFFFFF', accent: '#4FE3BF', showCity: true, showHijri: true },
+  widget: { bg: '#0F1D3A', alpha: 235, radius: 28, text: '#FFFFFF', accent: '#4FE3BF', showCity: true, showHijri: true, auto: true },
   reminders: {
     salawat: { on: false, everyMin: 60, from: 8, to: 22 },
     morning: { on: true, hour: 5, minute: 30 },

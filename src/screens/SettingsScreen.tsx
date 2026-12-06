@@ -20,12 +20,25 @@ import { saveNow, restoreFromPicker } from '../backup';
 import { showAutostartGuide } from '../autostartGuide';
 import { AppStats, cachedStats, fetchStats } from '../installPing';
 import { openBackgroundGuide } from '../components/BackgroundGuide';
-import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock, hasStorageAccess, openStorageSettings } from '../native';
+import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock, hasStorageAccess, openStorageSettings, pinWidget } from '../native';
 
 const BG = ['#10152E', '#0F1D3A', '#0B2B3A', '#1A1245', '#2A1250', '#3A1022', '#1B1405', '#000000', '#FFFFFF', '#0E4D3A', '#1F2937'];
 const TXT = ['#FFFFFF', '#F7F5EC', '#FFD479', '#4FE3BF', '#14231F', '#FFB3C7'];
 const ACC = ['#4FE3BF', '#8B7BFF', '#FFD479', '#FF7A9C', '#5AB0FF', '#B8F36B'];
 const RADII = [{ v: 0, l: 'مربّع' }, { v: 16, l: 'خفيف' }, { v: 28, l: 'متوسط' }, { v: 44, l: 'دائري' }];
+const WIDGETS: { id: string; name: string; desc: string }[] = [
+  { id: 'PrayerWidgetProvider', name: 'المواقيت', desc: 'الصلاة القادمة والعدّاد ومواقيت اليوم' },
+  { id: 'DayWidgetProvider', name: 'اسم اليوم', desc: 'اسم اليوم بالخط الكبير والتاريخ الهجري والمواقيت' },
+  { id: 'CountdownWidgetProvider', name: 'العد التنازلي', desc: 'عدّاد حي للصلاة القادمة مع المواقيت' },
+  { id: 'CompactWidgetProvider', name: 'شريط مصغّر', desc: 'سطر واحد: الصلاة القادمة ووقتها' },
+  { id: 'MiniWidgetProvider', name: 'مربّع صغير', desc: 'الصلاة القادمة فقط' },
+  { id: 'AllWidgetProvider', name: 'بصيرة الشاملة', desc: 'المواقيت والسلسلة ومشغّل القرآن' },
+  { id: 'QuranWidgetProvider', name: 'القرآن', desc: 'مشغّل القرآن: السورة والقارئ والتالي' },
+  { id: 'AyahWidgetProvider', name: 'آية اليوم', desc: 'آية تتغير كل يوم' },
+  { id: 'DhikrWidgetProvider', name: 'ذكر اليوم', desc: 'ذكر قصير يتغير بضغطة' },
+  { id: 'StreakWidgetProvider', name: 'السلسلة', desc: 'أيام الصلاة المتتالية' },
+];
+
 type Tab = 'look' | 'widget' | 'alerts' | 'times' | 'more';
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'look', label: 'المظهر', icon: 'palette' },
@@ -184,6 +197,19 @@ export default function SettingsScreen() {
         {tab === 'widget' && (<>
         <Section icon="grid">الويدجت (شاشة الجهاز الرئيسية)</Section>
         <Card>
+          <Text style={s.lbl}>أشكال الويدجت — دوس «ضيف للشاشة» وهو يطلب منك تأكيد الحط</Text>
+          {WIDGETS.map((it) => (
+            <View key={it.id} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, gap: 10 }}>
+              <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '600' }}>{it.name}</Text>
+                <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2, textAlign: 'right' }}>{it.desc}</Text>
+              </View>
+              <Chip label="ضيف للشاشة" onPress={() => { pinWidget(it.id); }} />
+            </View>
+          ))}
+          <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 6 }}>لو الجهاز مش بيدعم الإضافة من جوه التطبيق، ضيفه من قائمة الويدجت في الشاشة الرئيسية.</Text>
+        </Card>
+        <Card>
           <View style={{ height: 128 }}>
             {w.photo
               ? <Image source={{ uri: w.photo }} resizeMethod="resize" fadeDuration={0} style={[s.preview, { borderRadius: w.radius }]} />
@@ -212,6 +238,7 @@ export default function SettingsScreen() {
           <ColorPicker value={w.bg} presets={BG} onChange={(c) => editW((x) => { x.bg = c; })} />
           <Text style={s.lbl}>لون الخط</Text>
           <ColorPicker value={w.text} presets={TXT} onChange={(c) => editW((x) => { x.text = c; })} />
+          <ToggleRow label="ألوان تتأقلم مع الخلفية (أسود أو أبيض حسب الصورة)" value={w.auto !== false} onChange={(v) => editW((x) => { x.auto = v; })} />
           <Text style={s.lbl}>لون التمييز (الصلاة القادمة)</Text>
           <ColorPicker value={w.accent} presets={ACC} onChange={(c) => editW((x) => { x.accent = c; })} />
           <Text style={s.lbl}>استدارة الزوايا: {w.radius}</Text>

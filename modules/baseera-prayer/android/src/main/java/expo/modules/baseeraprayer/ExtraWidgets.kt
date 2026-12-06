@@ -32,6 +32,8 @@ object ExtraWidgets {
     try { ayah(ctx) } catch (e: Throwable) {}
     try { dhikr(ctx) } catch (e: Throwable) {}
     try { streak(ctx) } catch (e: Throwable) {}
+    try { day(ctx) } catch (e: Throwable) {}
+    try { count(ctx) } catch (e: Throwable) {}
   }
 
   fun svc(ctx: Context, action: String, code: Int): PendingIntent {
@@ -135,6 +137,79 @@ object ExtraWidgets {
     try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
   }
 
+  private fun hm(t: Long): String {
+    val c = Calendar.getInstance()
+    c.timeInMillis = t
+    return String.format("%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
+  }
+
+  private fun prayerRow(ctx: Context, rv: RemoteViews, list: List<Core.Entry>, nmIds: IntArray, tmIds: IntArray, soft: Int, text: Int, accent: Int) {
+    val now = System.currentTimeMillis()
+    val next = list.firstOrNull { it.t > now }
+    for (i in 0 until 6) {
+      val e = list.getOrNull(i) ?: continue
+      rv.setTextViewText(nmIds[i], e.n)
+      rv.setTextViewText(tmIds[i], hm(e.t))
+      rv.setTextColor(nmIds[i], soft)
+      rv.setTextColor(tmIds[i], if (next != null && e.t == next.t) accent else text)
+    }
+  }
+
+  /** Big day name + date + the whole day's times. */
+  fun day(ctx: Context) {
+    val all = ids(ctx, DayWidgetProvider::class.java)
+    if (all.isEmpty()) return
+    val data = Core.load(ctx) ?: return
+    val list = Core.entries(data)
+    val w = data.optJSONObject("widget")
+    val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_day)
+    try { Core.styleBg(ctx, rv, w, 0) } catch (e: Throwable) {}
+    val text = Core.widgetText(ctx, w)
+    val soft = (text and 0x00FFFFFF) or 0xB3000000.toInt()
+    val accent = Core.parseColor(w?.optString("accent", "#4FE3BF"), 0xFF4FE3BF.toInt())
+    val dayName = try { java.text.SimpleDateFormat("EEEE", java.util.Locale("ar")).format(java.util.Date()) } catch (e: Throwable) { "" }
+    val greg = try { java.text.SimpleDateFormat("d MMMM", java.util.Locale("ar")).format(java.util.Date()) } catch (e: Throwable) { "" }
+    val hij = list.firstOrNull()?.hijri ?: ""
+    rv.setTextViewText(R.id.d_date, listOf(greg, hij).filter { it.isNotEmpty() }.joinToString("  •  "))
+    rv.setTextColor(R.id.d_date, soft)
+    rv.setTextViewText(R.id.d_day, dayName)
+    rv.setTextColor(R.id.d_day, text)
+    prayerRow(ctx, rv, list, intArrayOf(R.id.d_nm0, R.id.d_nm1, R.id.d_nm2, R.id.d_nm3, R.id.d_nm4, R.id.d_nm5),
+      intArrayOf(R.id.d_tm0, R.id.d_tm1, R.id.d_tm2, R.id.d_tm3, R.id.d_tm4, R.id.d_tm5), soft, text, accent)
+    rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
+    try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
+  }
+
+  /** Countdown to the next prayer with the day's times underneath. */
+  fun count(ctx: Context) {
+    val all = ids(ctx, CountdownWidgetProvider::class.java)
+    if (all.isEmpty()) return
+    val data = Core.load(ctx) ?: return
+    val list = Core.entries(data)
+    val now = System.currentTimeMillis()
+    val next = list.firstOrNull { it.t > now }
+    val w = data.optJSONObject("widget")
+    val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_count)
+    try { Core.styleBg(ctx, rv, w, 0) } catch (e: Throwable) {}
+    val text = Core.widgetText(ctx, w)
+    val soft = (text and 0x00FFFFFF) or 0xB3000000.toInt()
+    val accent = Core.parseColor(w?.optString("accent", "#4FE3BF"), 0xFF4FE3BF.toInt())
+    rv.setTextViewText(R.id.c_lbl, if (next != null) "باقي على " + next.n else "باقي على الأذان")
+    rv.setTextColor(R.id.c_lbl, accent)
+    rv.setTextColor(R.id.c_time, text)
+    rv.setTextColor(R.id.c_next, soft)
+    if (next != null) {
+      val left = Math.max(0L, next.t - now)
+      try { rv.setChronometer(R.id.c_time, android.os.SystemClock.elapsedRealtime() + left, null, true) } catch (e: Throwable) {}
+      try { rv.setChronometerCountDown(R.id.c_time, true) } catch (e: Throwable) {}
+      rv.setTextViewText(R.id.c_next, next.n + " · " + hm(next.t))
+    }
+    prayerRow(ctx, rv, list, intArrayOf(R.id.c_nm0, R.id.c_nm1, R.id.c_nm2, R.id.c_nm3, R.id.c_nm4, R.id.c_nm5),
+      intArrayOf(R.id.c_tm0, R.id.c_tm1, R.id.c_tm2, R.id.c_tm3, R.id.c_tm4, R.id.c_tm5), soft, text, accent)
+    rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
+    try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
+  }
+
   private fun dayOfYear(): Int = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
 
   fun ayah(ctx: Context) {
@@ -204,4 +279,13 @@ class DhikrWidgetProvider : AppWidgetProvider() {
 }
 class StreakWidgetProvider : AppWidgetProvider() {
   override fun onUpdate(context: Context, m: AppWidgetManager, ids: IntArray) { ExtraWidgets.streak(context) }
+}
+
+class DayWidgetProvider : AppWidgetProvider() {
+  override fun onUpdate(context: Context, m: AppWidgetManager, ids: IntArray) { ExtraWidgets.day(context) }
+  override fun onEnabled(context: Context) { ExtraWidgets.day(context) }
+}
+class CountdownWidgetProvider : AppWidgetProvider() {
+  override fun onUpdate(context: Context, m: AppWidgetManager, ids: IntArray) { ExtraWidgets.count(context) }
+  override fun onEnabled(context: Context) { ExtraWidgets.count(context) }
 }

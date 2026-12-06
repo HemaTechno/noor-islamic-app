@@ -98,6 +98,18 @@ class BaseeraPrayerModule : Module() {
       try { QuranMedia.player?.seekTo((seconds * 1000).toInt()); true } catch (e: Throwable) { false }
     }
     Function("quranState") { QuranMedia.state().toString() }
+    Function("pinWidget") { name: String ->
+      var ok = false
+      try {
+        if (Build.VERSION.SDK_INT >= 26) {
+          val cls = Class.forName("expo.modules.baseeraprayer." + name)
+          val comp = android.content.ComponentName(ctx, cls)
+          val am = android.appwidget.AppWidgetManager.getInstance(ctx)
+          if (am.isRequestPinAppWidgetSupported) ok = am.requestPinAppWidget(comp, null, null)
+        }
+      } catch (e: Throwable) { ok = false }
+      ok
+    }
     Function("quranPicked") {
       val sp = ctx.getSharedPreferences("baseera_quran_last", android.content.Context.MODE_PRIVATE)
       org.json.JSONObject()

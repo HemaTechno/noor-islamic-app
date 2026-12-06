@@ -73,5 +73,17 @@
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_all_info" />
     </receiver>
+    <receiver android:name="expo.modules.baseeraprayer.DayWidgetProvider" android:exported="false" android:label="اليوم">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_day_info" />
+    </receiver>
+    <receiver android:name="expo.modules.baseeraprayer.CountdownWidgetProvider" android:exported="false" android:label="العد التنازلي">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_count_info" />
+    </receiver>
   </application>
 </manifest>
