@@ -5,6 +5,18 @@ export type Coords = { latitude: number; longitude: number };
 const CAIRO: Coords = { latitude: 30.0444, longitude: 31.2357 };
 const KEY = 'last-coords';
 
+/** Instant place for the first frame: the last saved coordinates, else Cairo. No GPS, no permission dialog. */
+export async function getSavedCoords(): Promise<{ coords: Coords; source: 'saved' | 'default' }> {
+  try {
+    const saved = await AsyncStorage.getItem(KEY);
+    if (saved) {
+      const c = JSON.parse(saved);
+      if (c && typeof c.latitude === 'number' && typeof c.longitude === 'number') return { coords: c, source: 'saved' };
+    }
+  } catch {}
+  return { coords: CAIRO, source: 'default' };
+}
+
 /** Works offline: GPS does not need internet. Falls back to last saved place, then Cairo. */
 export async function getCoords(): Promise<{ coords: Coords; source: 'gps' | 'saved' | 'default' }> {
   try {

@@ -27,7 +27,9 @@ class PrayerReceiver : BroadcastReceiver() {
           val cal = java.util.Calendar.getInstance()
           val todayKey = "" + cal.get(java.util.Calendar.YEAR) + "-" + (cal.get(java.util.Calendar.MONTH) + 1) + "-" + cal.get(java.util.Calendar.DAY_OF_MONTH)
           val doneToday = if (st != null && st.optString("day") == todayKey) st.optInt("done", 0) else 0
-          val due = Core.events(data).filter { it.t <= now + 1000 && it.t > now - 180000 && !(doneToday >= 5 && it.title.contains("سلسلتك")) }
+          // the streak nudge and the "did you pray yet" nudges are pointless once the whole day is marked
+          val dayDone = doneToday >= 5
+          val due = Core.events(data).filter { it.t <= now + 1000 && it.t > now - 180000 && !(dayDone && (it.title.contains("سلسلتك") || it.title.startsWith("هل صلّيت"))) }
           val fp = context.getSharedPreferences(Core.PREFS, Context.MODE_PRIVATE)
           val seen = HashSet<String>(fp.getStringSet("firedKeys", emptySet()) ?: emptySet())
           due.forEach {

@@ -24,6 +24,14 @@ import { initDoneSync } from './src/doneSync';
 import * as Font from 'expo-font';
 import { pingInstallOnce } from './src/installPing';
 import { takeRoute } from './src/native';
+import * as SplashScreen from 'expo-splash-screen';
+
+// Keep the native splash on screen until the first real frame is ready: one continuous
+// start instead of splash -> loader -> app.
+try { SplashScreen.preventAutoHideAsync().catch(() => {}); } catch {}
+
+// Settings start loading before the first render, so the gate below is already warm.
+const bootSettings = loadSettings().catch(() => null);
 
 // One refined UI font everywhere (regular / semibold), applied to every <Text> that has no font of its own.
 let uiFontReady = false;
@@ -96,19 +104,29 @@ export default function App() {
     const go = () => {
       try {
         const r = takeRoute();
-        if (r && navRef.isReady()) navRef.navigate(r as never);
+        if (!r) return;
+        if (navRef.isReady()) navRef.navigate(r as never);
       } catch {}
     };
-    const first = setTimeout(go, 600);
+    const first = setTimeout(go, 400);
     const sub = AppState.addEventListener('change', (v) => { if (v === 'active') setTimeout(go, 300); });
-    const t = setInterval(go, 4000);
+    const t = setInterval(go, 10000);
     return () => { clearTimeout(first); sub.remove(); clearInterval(t); };
   }, []);
 
   useEffect(() => {
-    loadSettings().then((s) => { applyThemeLive(s.theme); setReady(true); });
-    return onSettings((s) => { if (s.theme !== colors.id) { applyThemeLive(s.theme); setKey((k) => k + 1); } });
+    bootSettings.then((s) => { if (s) applyThemeLive(s.theme); setReady(true); }).catch(() => setReady(true));
+    const guard = setTimeout(() => { SplashScreen.hideAsync().catch(() => {}); }, 4000);
+    const off = onSettings((s) => { if (s.theme !== colors.id) { applyThemeLive(s.theme); setKey((k) => k + 1); } });
+    return () => { clearTimeout(guard); off(); };
   }, []);
+
+  // Hide the splash as soon as the app content is mounted.
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(() => { SplashScreen.hideAsync().catch(() => {}); }, 60);
+    return () => clearTimeout(t);
+  }, [ready]);
 
   if (!ready) return (
     <View style={{ flex: 1, backgroundColor: '#06201C', alignItems: 'center', justifyContent: 'center' }}>

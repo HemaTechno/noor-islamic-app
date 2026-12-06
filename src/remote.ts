@@ -44,12 +44,23 @@ async function getJson(url: string): Promise<RemoteConfig | null> {
   } catch { return null; }
 }
 
+/** One download at a time: the app and the home screen both ask on launch, and a second
+ *  request would only repeat the same slow fetch. Repeat calls within a minute read the cache. */
+let inflight: Promise<RemoteConfig | null> | null = null;
+let lastFetch = 0;
+
 /** Downloads the latest config when online: admin site first, raw GitHub as fallback. */
 export async function refreshConfig(): Promise<RemoteConfig | null> {
-  const cfg = (await getJson(CONFIG_URL)) || (await getJson(CONFIG_FALLBACK));
-  if (!cfg) return null;
-  try { await AsyncStorage.setItem(CACHE, JSON.stringify(cfg)); } catch {}
-  return cfg;
+  if (inflight) return inflight;
+  if (Date.now() - lastFetch < 60000) return cachedConfig();
+  lastFetch = Date.now();
+  inflight = (async () => {
+    const cfg = (await getJson(CONFIG_URL)) || (await getJson(CONFIG_FALLBACK));
+    if (!cfg) return null;
+    try { await AsyncStorage.setItem(CACHE, JSON.stringify(cfg)); } catch {}
+    return cfg;
+  })();
+  try { return await inflight; } finally { inflight = null; }
 }
 
 export async function seenIds(): Promise<string[]> {

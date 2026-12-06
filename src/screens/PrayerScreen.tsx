@@ -6,7 +6,7 @@ import { previewSound, cancelLock } from '../native';
 import { onDoneSynced } from '../doneSync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Screen, Glass } from '../components/Glass';
-import { getCoords, Coords } from '../location';
+import { getCoords, getSavedCoords, Coords } from '../location';
 import { schedulePrayerAlerts, reschedule, setLastCoords } from '../notifications';
 import { computeDay, fmtTime, hijriText, PRAYER_NAMES, Day, streakStats } from '../prayer';
 import { loadSettings, onSettings, PRAYER_KEYS, PrayerKey, Settings, updateSettings } from '../settings';
@@ -76,12 +76,23 @@ export default function PrayerScreen() {
 
   useEffect(() => {
     (async () => {
-      const { coords: c, source: src } = await getCoords();
-      setCoords(c); setLastCoords(c); setSource(src);
+      // First frame: the saved place and the cached settings only, so the screen paints at once.
+      // GPS, city lookup and alarm scheduling follow in the background.
+      const saved = await getSavedCoords();
+      setCoords(saved.coords);
+      setSource(saved.source);
       setSt(await loadSettings());
-      await schedulePrayerAlerts(c);
-      const raw = await AsyncStorage.getItem('prayer-done');
-      if (raw) setDone(JSON.parse(raw));
+      AsyncStorage.getItem('prayer-done').then((raw) => { if (raw) setDone(JSON.parse(raw)); }).catch(() => {});
+      setTimeout(async () => {
+        let c = saved.coords;
+        try {
+          const g = await getCoords();
+          c = g.coords;
+          setCoords(g.coords);
+          setSource(g.source);
+        } catch {}
+        try { setLastCoords(c); await schedulePrayerAlerts(c); } catch {}
+      }, 300);
     })();
     const off = onSettings(setSt);
     const offDone = onDoneSynced(async () => { try { const r = await AsyncStorage.getItem('prayer-done'); if (r) setDone(JSON.parse(r)); } catch {} });
