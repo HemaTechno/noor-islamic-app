@@ -194,7 +194,7 @@ export async function schedulePrayerAlerts(coords: Coords): Promise<boolean> {
       streak = { cur: st.cur, best: st.best, done: st.doneToday, day: `${nd.getFullYear()}-${nd.getMonth() + 1}-${nd.getDate()}` };
     } catch {}
     const dhikr = (s.dhikrAudio || []).filter((it) => it.on && DHIKR_CLIPS.some((c) => c.id === it.id)).map((it) => { const c = DHIKR_CLIPS.find((x) => x.id === it.id)!; return { clip: c.clip, text: c.text, everyMin: it.everyMin, loud: it.loud }; });
-    nativeSchedule(JSON.stringify({ enabled: s.alertsOn, city, statusNotif: s.statusNotif, lock: !!s.lock, lockMin: s.lockMin ?? 10, lockSnooze: s.lockSnooze ?? 2, widget: s.widget, streak, entries, events, dhikr }));
+    nativeSchedule(JSON.stringify({ enabled: s.alertsOn, city, statusNotif: s.statusNotif, dndBypass: s.dndBypass !== false, lock: !!s.lock, lockMin: s.lockMin ?? 10, lockSnooze: s.lockSnooze ?? 2, widget: s.widget, streak, entries, events, dhikr }));
     return true;
   } catch {
     return false;

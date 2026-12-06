@@ -19,8 +19,8 @@ class AdhanService : Service() {
   private var iqamaAt = 0L
   private var prayerName = ""
   private var volumeRx: android.content.BroadcastReceiver? = null
-  private var dndPrev = -1
-  private var volPrev = -1
+  private var focusAm: android.media.AudioManager? = null
+  private var focusListener: android.media.AudioManager.OnAudioFocusChangeListener? = null
 
   fun mute() { try { mp?.setVolume(0f, 0f) } catch (e: Throwable) {} }
 
@@ -101,14 +101,13 @@ class AdhanService : Service() {
     mp = null
     try { volumeRx?.let { unregisterReceiver(it) } } catch (e: Throwable) {}
     volumeRx = null
+    try { focusListener?.let { focusAm?.abandonAudioFocus(it) } } catch (e: Throwable) {}
+    focusAm = null
+    focusListener = null
     running = false
     instance = null
     try { sendBroadcast(Intent(ACTION_DONE).setPackage(packageName)) } catch (e: Throwable) {}
     try { stopForeground(true) } catch (e: Throwable) {}
-    try { Core.dndRestore(this, dndPrev) } catch (e: Throwable) {}
-    try { Core.volumeRestore(this, volPrev) } catch (e: Throwable) {}
-    dndPrev = -1
-    volPrev = -1
     if (iqamaAt > 0L) { Core.iqamaNotify(this, prayerName, iqamaAt); iqamaAt = 0L }
     stopSelf()
   }
@@ -121,9 +120,16 @@ class AdhanService : Service() {
     iqamaAt = intent?.getLongExtra("iqamaAt", 0L) ?: 0L
     prayerName = title.replace("حان الآن موعد صلاة", "").trim()
     channel()
-    // silent mode and Do Not Disturb must not swallow the adhan
-    try { dndPrev = Core.dndLift(this) } catch (e: Throwable) {}
-    try { volPrev = Core.volumeLift(this) } catch (e: Throwable) {}
+    // The adhan plays on the alarm stream, so silent mode and Do Not Disturb do not mute it.
+    // Nothing global is changed here: no DND filter and no system volume.
+    // ask for the alarm stream transiently so the adhan is not ducked under music
+    try {
+      val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+      val l = android.media.AudioManager.OnAudioFocusChangeListener { }
+      am.requestAudioFocus(l, android.media.AudioManager.STREAM_ALARM, android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+      focusAm = am
+      focusListener = l
+    } catch (e: Throwable) {}
     running = true
     instance = this
     fg(build(title, body))

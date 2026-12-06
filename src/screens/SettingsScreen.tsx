@@ -20,7 +20,7 @@ import { saveNow, restoreFromPicker } from '../backup';
 import { showAutostartGuide } from '../autostartGuide';
 import { AppStats, cachedStats, fetchStats } from '../installPing';
 import { openBackgroundGuide } from '../components/BackgroundGuide';
-import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock, hasStorageAccess, openStorageSettings, pinWidget } from '../native';
+import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock, hasStorageAccess, openStorageSettings, pinWidget, alarmVolume, openSoundSettings } from '../native';
 
 const BG = ['#10152E', '#0F1D3A', '#0B2B3A', '#1A1245', '#2A1250', '#3A1022', '#1B1405', '#000000', '#FFFFFF', '#0E4D3A', '#1F2937'];
 const TXT = ['#FFFFFF', '#F7F5EC', '#FFD479', '#4FE3BF', '#14231F', '#FFB3C7'];
@@ -50,6 +50,19 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'times', label: 'المواقيت', icon: 'clock' },
   { id: 'more', label: 'معلومات', icon: 'info' },
 ];
+
+/** The adhan plays on the alarm stream: if that stream is at zero the app says so instead of changing the volume. */
+function AlarmVolumeNote() {
+  const [v, setV] = useState(-1);
+  useEffect(() => { setV(alarmVolume()); }, []);
+  if (v < 0 || v > 0.001) return null;
+  return (
+    <View style={{ marginTop: 10 }}>
+      <Text style={{ color: '#F5A623', fontSize: 12.5, textAlign: 'right' }}>صوت المنبّه على صفر، فالأذان مش هيتسمع. التطبيق مش بيغيّر صوت الموبايل بنفسه.</Text>
+      <Chip label="افتح إعدادات الصوت" onPress={() => openSoundSettings()} style={{ alignSelf: 'flex-end', marginTop: 8 }} />
+    </View>
+  );
+}
 
 export default function SettingsScreen() {
   const rail = useRail();
@@ -281,6 +294,9 @@ export default function SettingsScreen() {
           <ToggleRow label="تنبيهات الأذان" value={st.alertsOn} onChange={(v) => commit((x) => { x.alertsOn = v; })} />
           <ToggleRow label="عدّاد الصلاة القادمة في الإشعارات" value={st.statusNotif} onChange={(v) => commit((x) => { x.statusNotif = v; })} />
           <ToggleRow label="تذكير كل ٥ دقائق لحد ما تسجّل الصلاة" value={st.nudge !== false} onChange={(v) => commit((x) => { x.nudge = v; })} />
+          <ToggleRow label="الأذان يعدّي وضع عدم الإزعاج" value={st.dndBypass !== false} onChange={(v) => { commit((x) => { x.dndBypass = v; }); setTimeout(() => { reschedule(); }, 400); }} />
+          <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 2 }}>ده بيسمح لإشعار الأذان بس إنه يعدّي. التطبيق مش بيغيّر وضع عدم الإزعاج ولا صوت الموبايل، ولو الوضع «صامت تام» مفيش حاجة بتعدّي.</Text>
+          <AlarmVolumeNote />
           <ToggleRow label="قفل الشاشة عند دخول الوقت" value={!!st.lock} onChange={(v) => commit((x) => { x.lock = v; })} />
           {!!st.lock && <Stepper label="يقفل لوحده بعد (دقيقة)" value={st.lockMin ?? 10} min={1} max={60} step={1} onChange={(v) => commit((x) => { x.lockMin = v; })} />}
           {!!st.lock && <Stepper label="عدد مرات التأجيل" value={st.lockSnooze ?? 2} min={0} max={5} step={1} onChange={(v) => commit((x) => { x.lockSnooze = v; })} />}

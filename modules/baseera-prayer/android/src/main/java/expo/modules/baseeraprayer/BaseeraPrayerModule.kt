@@ -64,6 +64,25 @@ class BaseeraPrayerModule : Module() {
       }
     }
 
+    Function("alarmVolume") {
+      try {
+        val am = ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+        val cur = am.getStreamVolume(android.media.AudioManager.STREAM_ALARM)
+        val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM).coerceAtLeast(1)
+        cur.toDouble() / max
+      } catch (e: Throwable) { -1.0 }
+    }
+
+    /** The adhan plays on the alarm stream: if that stream is at zero nothing can be heard, so the app offers the sound settings instead of changing the volume itself. */
+    Function("openSoundSettings") {
+      try {
+        val i = Intent(Settings.ACTION_SOUND_SETTINGS)
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(i)
+      } catch (e: Throwable) {}
+      true
+    }
+
     Function("openDndSettings") {
       try {
         val i = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)

@@ -45,6 +45,7 @@ export type Settings = {
   lockSnooze: number; // how many times it can be postponed
   dhikrAudio: DhikrAudioItem[];
   nudge: boolean; // repeat a reminder every 5 min after the adhan until the prayer is confirmed
+  dndBypass?: boolean; // let the adhan notification through Do Not Disturb (per-app channel bypass only)
   widget: WidgetCfg;
   reminders: Reminders;
 };
@@ -71,6 +72,7 @@ export const DEFAULTS: Settings = {
   lockSnooze: 2,
   dhikrAudio: DHIKR_CLIPS.map((c) => ({ id: c.id, on: false, everyMin: 60, loud: false })),
   nudge: true,
+  dndBypass: true,
   widget: { bg: '#0F1D3A', alpha: 235, radius: 28, text: '#FFFFFF', accent: '#4FE3BF', showCity: true, showHijri: true, auto: true, font: 'almarai' },
   reminders: {
     salawat: { on: false, everyMin: 60, from: 8, to: 22 },

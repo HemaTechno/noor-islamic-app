@@ -13,6 +13,8 @@ type Native = {
   openOverlaySettings(): void;
   hasDndAccess(): boolean;
   openDndSettings(): void;
+  alarmVolume(): number;
+  openSoundSettings(): void;
   testLock(): void;
   cancelLock(prayer: string): void;
   previewSound(name: string): boolean;
@@ -54,6 +56,9 @@ export const hasOverlayPermission = (): boolean => { try { return mod ? mod.hasO
 export const openOverlaySettings = () => { try { mod?.openOverlaySettings(); } catch {} };
 export const hasDndAccess = (): boolean => { try { return mod ? mod.hasDndAccess() : false; } catch { return false; } };
 export const openDndSettings = () => { try { mod?.openDndSettings(); } catch {} };
+/** Alarm stream level 0..1, or -1 when it cannot be read. The adhan plays on this stream. */
+export const alarmVolume = (): number => { try { return mod ? mod.alarmVolume() : -1; } catch { return -1; } };
+export const openSoundSettings = () => { try { mod?.openSoundSettings(); } catch {} };
 export const cancelLock = (k: string) => { try { mod?.cancelLock(k); } catch {} };
 export const testLock = () => { try { mod?.testLock(); } catch {} };
 export const previewSound = (name: string): boolean => { try { return mod ? mod.previewSound(name) : false; } catch { return false; } };

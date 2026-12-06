@@ -316,10 +316,18 @@ object Core {
   fun alertChannel(ctx: Context, sound: String): String {
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val isUri = sound.startsWith("uri:")
-    val id = if (isUri) "baseera_alert4_u" + (sound.hashCode().toLong() and 0xFFFFFFFFL) else "baseera_alert4_$sound"
+    // the DND bypass is the user's choice, and a channel keeps the settings it was created with,
+    // so the two states get their own channel id
+    val bypass = try { load(ctx)?.optBoolean("dndBypass", true) ?: true } catch (e: Throwable) { true }
+    val id = (if (isUri) "baseera_alert4_u" + (sound.hashCode().toLong() and 0xFFFFFFFFL) else "baseera_alert4_$sound") + (if (bypass) "d" else "p")
     if (Build.VERSION.SDK_INT >= 26) {
       // old channels stored a numeric resource id that moved between builds, so sounds got swapped
       try { nm.notificationChannels.filter { it.id.startsWith("baseera_alert_") || it.id.startsWith("baseera_alert2_") || it.id.startsWith("baseera_alert3_") }.forEach { nm.deleteNotificationChannel(it.id) } } catch (e: Throwable) {}
+      // a channel keeps the DND setting it was born with: drop the other variant of this same sound
+      try {
+        val other = if (id.endsWith("d")) id.dropLast(1) + "p" else id.dropLast(1) + "d"
+        nm.deleteNotificationChannel(other)
+      } catch (e: Throwable) {}
     }
     if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(id) == null) {
       val label = when {
@@ -338,8 +346,10 @@ object Core {
       } else if (rawN != null && sound != "default") {
         ch.setSound(Uri.parse("android.resource://${ctx.packageName}/raw/$rawN"), attrs)
       }
+      // opt-in per-app bypass: this channel is the only thing Baseera asks DND to let through.
+      // The phone's own DND state and volume are never touched.
       if (sound != "none") {
-        try { ch.setBypassDnd(true) } catch (e: Throwable) {}
+        try { ch.setBypassDnd(bypass) } catch (e: Throwable) {}
       }
       ch.enableVibration(true)
       ch.vibrationPattern = longArrayOf(0, 400, 200, 400)
@@ -400,54 +410,6 @@ object Core {
     }
     nm.notify(ALERT_BASE_ID + (("${e.t}${e.title}").hashCode() and 0xFFFFF), b.build())
     if (e.iqama > 0 && e.title.startsWith("حان الآن موعد صلاة")) iqamaNotify(ctx, e.title.replace("حان الآن موعد صلاة", "").trim(), e.t + e.iqama * 60000L)
-  }
-
-  /**
-   * The adhan has to be heard while the phone is on silent or in Do Not Disturb. With the DND access
-   * granted, the interruption filter is lifted for the length of the adhan and put back afterwards.
-   * Returns the filter that was in force, or -1 when nothing was changed.
-   */
-  fun dndLift(ctx: Context): Int {
-    return try {
-      if (Build.VERSION.SDK_INT < 23) return -1
-      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-      if (!nm.isNotificationPolicyAccessGranted) return -1
-      val cur = nm.currentInterruptionFilter
-      if (cur == NotificationManager.INTERRUPTION_FILTER_ALL || cur == NotificationManager.INTERRUPTION_FILTER_UNKNOWN) return -1
-      nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
-      cur
-    } catch (e: Throwable) { -1 }
-  }
-
-  fun dndRestore(ctx: Context, prev: Int) {
-    if (prev < 0) return
-    try {
-      if (Build.VERSION.SDK_INT < 23) return
-      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-      if (!nm.isNotificationPolicyAccessGranted) return
-      nm.setInterruptionFilter(prev)
-    } catch (e: Throwable) {}
-  }
-
-  /** The alarm stream at zero would make the adhan silent: lift it to a sensible level and put it back. */
-  fun volumeLift(ctx: Context): Int {
-    return try {
-      val am = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-      val cur = am.getStreamVolume(android.media.AudioManager.STREAM_ALARM)
-      if (cur > 0) return -1
-      val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM)
-      val target = Math.max(1, (max * 0.7f).toInt())
-      am.setStreamVolume(android.media.AudioManager.STREAM_ALARM, target, 0)
-      cur
-    } catch (e: Throwable) { -1 }
-  }
-
-  fun volumeRestore(ctx: Context, prev: Int) {
-    if (prev < 0) return
-    try {
-      val am = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-      if (am.getStreamVolume(android.media.AudioManager.STREAM_ALARM) > prev) am.setStreamVolume(android.media.AudioManager.STREAM_ALARM, prev, 0)
-    } catch (e: Throwable) {}
   }
 
   const val IQAMA_CHANNEL = "baseera_iqama"

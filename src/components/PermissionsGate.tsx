@@ -36,7 +36,7 @@ export function PermissionsGate() {
       { id: 'loc', title: 'الموقع', sub: 'لحساب المواقيت والقبلة بدقة', ok: loc },
       { id: 'alarm', title: 'المنبّهات الدقيقة', sub: 'مفعّلة مع التطبيق — عشان الأذان يوصل في ثانيته', ok: canScheduleExact() },
       { id: 'battery', title: 'تشغيل في الخلفية', sub: 'استثناء من توفير البطارية', ok: isIgnoringBattery() },
-      { id: 'dnd', title: 'وضع عدم الإزعاج', sub: 'عشان الأذان يرن والموبايل صامت أو في عدم الإزعاج', ok: hasDndAccess(), act: () => openDndSettings() },
+      { id: 'dnd', title: 'عدم الإزعاج', sub: 'عشان إشعار الأذان يعدّي عدم الإزعاج — بنطلب الإذن بس، ومش بنغيّر إعدادات الموبايل', ok: hasDndAccess(), act: () => openDndSettings() },
       { id: 'auto', title: 'التشغيل التلقائي', sub: 'اختياري: بيفرق في بعض الأجهزة (شاومي وأوبو وفيفو)', ok: auto, optional: true },
     ]);
   }, []);
