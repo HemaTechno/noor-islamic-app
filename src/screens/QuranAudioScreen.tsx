@@ -10,7 +10,7 @@ import { showDialog } from '../components/Dialog';
 import {
   RECITERS, surahUrl, downloadAll, cancelDownload, cancelAllDownloads, fileFor, isDownloaded, downloadedList, downloadSurah, deleteSurah, getReciter, setReciter,
 } from '../quranAudio';
-import { QURAN_NEXT, QURAN_PREV, QURAN_STOP, QURAN_TOGGLE, QuranState, quranCommand, quranPlay, quranSeek, quranState } from '../native';
+import { QURAN_NEXT, QURAN_PREV, QURAN_STOP, QURAN_TOGGLE, QuranState, quranCommand, quranPicked, quranPlay, quranSeek, quranSetReciter, quranState } from '../native';
 
 type Surah = { n: number; name: string; ayahs: string[] };
 const QURAN: Surah[] = require('../data/quran.json');
@@ -110,7 +110,15 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
 
   useEffect(() => {
     (async () => {
-      const r = await getReciter();
+      let r = await getReciter();
+      // the lock-screen picker can change the reciter while the app is closed: adopt it here
+      try {
+        const picked = quranPicked();
+        if (picked && picked.reciter && RECITERS.some((x) => x.id === picked.reciter) && picked.reciter !== r) {
+          r = picked.reciter;
+          await setReciter(r);
+        }
+      } catch {}
       setRec(r);
       setDownloaded(await downloadedList(r));
       setReady(true);
@@ -166,6 +174,7 @@ export default function QuranAudioScreen({ initialSurah }: { initialSurah?: numb
       title: q.name,
       artist: (RECITERS.find((r) => r.id === reciter) || RECITERS[0]).name,
     }));
+    quranSetReciter(reciter);
     quranPlay(JSON.stringify(items), n - 1);
     setTimeout(() => setSt(quranState()), 400);
   };

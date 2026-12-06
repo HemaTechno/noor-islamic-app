@@ -98,6 +98,19 @@ class BaseeraPrayerModule : Module() {
       try { QuranMedia.player?.seekTo((seconds * 1000).toInt()); true } catch (e: Throwable) { false }
     }
     Function("quranState") { QuranMedia.state().toString() }
+    Function("quranPicked") {
+      val sp = ctx.getSharedPreferences("baseera_quran_last", android.content.Context.MODE_PRIVATE)
+      org.json.JSONObject()
+        .put("reciter", sp.getString("reciter", "") ?: "")
+        .put("surah", sp.getInt("surah", 0))
+        .toString()
+    }
+    Function("quranSetReciter") { id: String ->
+      try {
+        ctx.getSharedPreferences("baseera_quran_last", android.content.Context.MODE_PRIVATE).edit().putString("reciter", id).apply()
+      } catch (e: Throwable) {}
+      true
+    }
     Function("previewSound") { name: String -> playRaw(name) }
     Function("testDhikr") { clip: String, title: String, body: String ->
       Core.postEvent(ctx, Core.Event(System.currentTimeMillis(), title, body, clip))

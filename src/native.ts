@@ -22,6 +22,8 @@ type Native = {
   quranCommand(action: string): boolean;
   quranSeek(seconds: number): boolean;
   quranState(): string;
+  quranPicked(): string;
+  quranSetReciter(id: string): boolean;
   downloadNotify(text: string, done: number, total: number): boolean;
   downloadClear(): boolean;
   downloadCancelled(): boolean;
@@ -63,6 +65,11 @@ export const quranPlay = (payload: string, index: number): boolean => { try { re
 export const quranCommand = (action: string): boolean => { try { return mod ? mod.quranCommand(action) : false; } catch { return false; } };
 export const quranSeek = (seconds: number): boolean => { try { return mod ? mod.quranSeek(seconds) : false; } catch { return false; } };
 export const quranState = (): QuranState | null => { try { const r = mod ? mod.quranState() : ''; return r ? JSON.parse(r) : null; } catch { return null; } };
+export type QuranPicked = { reciter: string; surah: number };
+/** The reciter and surah last chosen from the lock-screen / notification picker. */
+export const quranPicked = (): QuranPicked | null => { try { const r = mod ? mod.quranPicked() : ''; return r ? JSON.parse(r) : null; } catch { return null; } };
+/** Keeps the native picker in step with the reciter chosen inside the app. */
+export const quranSetReciter = (id: string): boolean => { try { return mod ? mod.quranSetReciter(id) : false; } catch { return false; } };
 export const testDhikr = (clip: string, title: string, body: string): boolean => { try { return mod ? mod.testDhikr(clip, title, body) : false; } catch { return false; } };
 
 export const isIgnoringBattery = (): boolean => { try { return mod ? mod.isIgnoringBattery() : true; } catch { return true; } };

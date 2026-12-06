@@ -126,6 +126,12 @@ object ExtraWidgets {
     rv.setOnClickPendingIntent(R.id.q_play, svc(ctx, QuranMediaService.ACTION_TOGGLE, 2))
     rv.setOnClickPendingIntent(R.id.q_next, svc(ctx, QuranMediaService.ACTION_NEXT, 3))
     rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
+    try {
+      val pk = PendingIntent.getActivity(ctx, 7613,
+        Intent(ctx, QuranPickerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        flags())
+      rv.setOnClickPendingIntent(R.id.q_title, pk)
+    } catch (e: Throwable) {}
     try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
   }
 

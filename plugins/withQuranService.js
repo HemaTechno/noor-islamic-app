@@ -36,6 +36,16 @@ module.exports = function withQuranService(config) {
       }
     }
     if (app) {
+      const pact = 'expo.modules.baseeraprayer.QuranPickerActivity';
+      if (!app.activity.some((a) => a.$ && a.$['android:name'] === pact)) {
+        app.activity.push({ $: {
+          'android:name': pact, 'android:exported': 'false', 'android:launchMode': 'singleTask',
+          'android:excludeFromRecents': 'true', 'android:taskAffinity': '',
+          'android:theme': '@android:style/Theme.Material.NoActionBar',
+        } });
+      }
+    }
+    if (app) {
       const lact = 'expo.modules.baseeraprayer.LockActivity';
       if (!app.activity.some((a) => a.$ && a.$['android:name'] === lact)) {
         app.activity.push({ $: {

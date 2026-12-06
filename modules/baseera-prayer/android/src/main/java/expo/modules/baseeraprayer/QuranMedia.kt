@@ -18,6 +18,7 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -67,15 +68,21 @@ class QuranMediaService : Service() {
     const val ACTION_NEXT = "expo.modules.baseeraprayer.QURAN_NEXT"
     const val ACTION_PREV = "expo.modules.baseeraprayer.QURAN_PREV"
     const val ACTION_STOP = "expo.modules.baseeraprayer.QURAN_STOP"
+    const val ACTION_PLAY_NATIVE = "expo.modules.baseeraprayer.QURAN_PLAY_NATIVE"
     const val EXTRA_PAYLOAD = "payload"
     const val EXTRA_INDEX = "index"
+    const val EXTRA_RECITER = "reciter"
+    const val EXTRA_SURAH = "surah"
   }
 
   private var nm: NotificationManager? = null
   private var audioManager: AudioManager? = null
   private var focusRequest: AudioFocusRequest? = null
+  private var wake: PowerManager.WakeLock? = null
 
   override fun onBind(intent: Intent?): IBinder? = null
+
+  private fun prefs() = getSharedPreferences("baseera_quran_last", Context.MODE_PRIVATE)
 
   override fun onCreate() {
     super.onCreate()
@@ -97,6 +104,7 @@ class QuranMediaService : Service() {
   private fun buildSession() {
     if (QuranMedia.session != null) return
     val s = MediaSession(this, "baseera-quran")
+    s.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS)
     s.setCallback(object : MediaSession.Callback() {
       override fun onPlay() { resume() }
       override fun onPause() { pause() }
@@ -108,12 +116,22 @@ class QuranMediaService : Service() {
       override fun onStop() { stopAll() }
     })
     try { s.setSessionActivity(Core.launchIntent(this)) } catch (e: Throwable) {}
+    try {
+      s.setPlaybackToLocal(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+    } catch (e: Throwable) {}
     s.isActive = true
     QuranMedia.session = s
   }
 
   private fun restoreLast(): Boolean {
     if (QuranMedia.tracks.isNotEmpty()) return true
+    val sp = prefs()
+    val saved = QuranMedia.readTracks(sp.getString("payload", "") ?: "")
+    if (saved.isNotEmpty()) {
+      QuranMedia.tracks = saved
+      QuranMedia.index = sp.getInt("index", 0).coerceIn(0, saved.size - 1)
+      return true
+    }
     val l = ExtraWidgets.lastList(this)
     if (l.first.isEmpty()) return false
     QuranMedia.tracks = l.first
@@ -121,9 +139,34 @@ class QuranMediaService : Service() {
     return true
   }
 
+  /** Rebuilds the playlist for one reciter straight from the built-in catalog: no app needed. */
+  private fun playNative(reciterId: String, surah: Int) {
+    val list = QuranCatalog.tracks(this, reciterId)
+    QuranMedia.tracks = list
+    val payload = JSONArray()
+    list.forEach { t ->
+      payload.put(JSONObject().put("uri", t.uri).put("title", t.title).put("artist", t.artist))
+    }
+    prefs().edit()
+      .putString("payload", payload.toString())
+      .putString("reciter", reciterId)
+      .putInt("surah", surah)
+      .putInt("index", (surah - 1).coerceIn(0, list.size - 1))
+      .putBoolean("playing", true)
+      .apply()
+    open(surah - 1, true)
+  }
+
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    val act = intent?.action
-    if (act != null && act != ACTION_START && act != ACTION_STOP) {
+    if (intent == null) {
+      // Android restarted the service after the process was killed: pick the surah up where it stopped.
+      if (!restoreLast()) { stopSelf(); return START_NOT_STICKY }
+      val sp = prefs()
+      open(sp.getInt("index", 0), sp.getBoolean("playing", false), sp.getInt("pos", 0))
+      return START_STICKY
+    }
+    val act = intent.action
+    if (act != null && act != ACTION_START && act != ACTION_STOP && act != ACTION_PLAY_NATIVE) {
       // started from a widget button: make sure we are foreground and have a playlist
       if (!restoreLast()) {
         try { startForegroundCompat(build()) } catch (e: Throwable) {}
@@ -132,26 +175,33 @@ class QuranMediaService : Service() {
         return START_NOT_STICKY
       }
     }
-    when (intent?.action) {
+    when (act) {
       ACTION_START -> {
         val payload = intent.getStringExtra(EXTRA_PAYLOAD) ?: ""
-        try { getSharedPreferences("baseera_quran_last", Context.MODE_PRIVATE).edit().putString("payload", payload).apply() } catch (e: Throwable) {}
+        prefs().edit().putString("payload", payload).apply()
         QuranMedia.tracks = QuranMedia.readTracks(payload)
         open(intent.getIntExtra(EXTRA_INDEX, 0), true)
       }
-      ACTION_TOGGLE -> { if (QuranMedia.playing) pause() else resume() }
-      ACTION_NEXT -> next()
-      ACTION_PREV -> prev()
-      ACTION_STOP -> stopAll()
+      ACTION_PLAY_NATIVE -> {
+        val rec = intent.getStringExtra(EXTRA_RECITER) ?: (prefs().getString("reciter", null) ?: QuranCatalog.RECITERS[0].id)
+        playNative(rec, intent.getIntExtra(EXTRA_SURAH, 1))
+      }
+      ACTION_TOGGLE -> {
+        if (!restoreLast()) { stopSelf(); return START_NOT_STICKY }
+        if (QuranMedia.playing) pause() else resume()
+      }
+      ACTION_NEXT -> { if (!restoreLast()) { stopSelf(); return START_NOT_STICKY }; next() }
+      ACTION_PREV -> { if (!restoreLast()) { stopSelf(); return START_NOT_STICKY }; prev() }
+      ACTION_STOP -> { stopAll(); return START_NOT_STICKY }
     }
-    return START_NOT_STICKY
+    return START_STICKY
   }
 
-  private fun open(i: Int, autoPlay: Boolean, seekMs: Int = 0) {
+  private fun open(i: Int, autoPlay: Boolean, seekMs: Int = 0, alt: Boolean = false) {
     if (QuranMedia.tracks.isEmpty()) return
     val idx = ((i % QuranMedia.tracks.size) + QuranMedia.tracks.size) % QuranMedia.tracks.size
     QuranMedia.index = idx
-    try { getSharedPreferences("baseera_quran_last", Context.MODE_PRIVATE).edit().putInt("index", idx).apply() } catch (e: Throwable) {}
+    prefs().edit().putInt("index", idx).apply()
     val t = QuranMedia.tracks[idx]
     try { QuranMedia.player?.release() } catch (e: Throwable) {}
     QuranMedia.prepared = false
@@ -167,8 +217,7 @@ class QuranMediaService : Service() {
       QuranMedia.prepared = true
       QuranMedia.durationMs = it.duration
       if (seekMs > 0) { try { it.seekTo(seekMs) } catch (e: Throwable) {} }
-      if (autoPlay) start()
-      publish()
+      if (autoPlay) start() else publish()
     }
     mp.setOnCompletionListener {
       QuranMedia.playing = false
@@ -176,6 +225,18 @@ class QuranMediaService : Service() {
     }
     mp.setOnErrorListener { _, _, _ ->
       QuranMedia.playing = false
+      // one retry on the backup host before giving up on the surah
+      val rec = prefs().getString("reciter", null)
+      if (!alt && rec != null && t.uri.startsWith("http")) {
+        try {
+          val altUrl = QuranCatalog.altUri(this, rec, idx + 1)
+          val list = QuranMedia.tracks.toMutableList()
+          list[idx] = QuranMedia.Track(altUrl, t.title, t.artist)
+          QuranMedia.tracks = list
+          open(idx, autoPlay, seekMs, true)
+          return@setOnErrorListener true
+        } catch (e: Throwable) {}
+      }
       publish()
       true
     }
@@ -188,6 +249,7 @@ class QuranMediaService : Service() {
       return
     }
     QuranMedia.player = mp
+    try { QuranMedia.session?.isActive = true } catch (e: Throwable) {}
     startForegroundCompat(build())
   }
 
@@ -215,6 +277,22 @@ class QuranMediaService : Service() {
     } catch (e: Throwable) { true }
   }
 
+  /** Keeps the CPU awake while a surah streams, so playback survives the screen going off and the app being closed. */
+  private fun holdWake() {
+    try {
+      if (wake == null) {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "baseera:quran")
+        wake?.setReferenceCounted(false)
+      }
+      if (wake?.isHeld == false) wake?.acquire(3 * 60 * 60 * 1000L)
+    } catch (e: Throwable) {}
+  }
+
+  private fun dropWake() {
+    try { if (wake?.isHeld == true) wake?.release() } catch (e: Throwable) {}
+  }
+
   private fun start() {
     try { requestFocus() } catch (e: Throwable) {}
     val mp = QuranMedia.player
@@ -227,6 +305,8 @@ class QuranMediaService : Service() {
       return
     }
     QuranMedia.playing = true
+    holdWake()
+    prefs().edit().putBoolean("playing", true).apply()
     pushState()
     publish()
     try { tickH.removeCallbacks(tick); tickH.postDelayed(tick, 1000) } catch (e: Throwable) {}
@@ -237,7 +317,11 @@ class QuranMediaService : Service() {
     override fun run() {
       if (!QuranMedia.playing) return
       try {
-        val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        // the lock screen scrubber reads the session, so the position has to be pushed every second
+        pushState()
+        val pos = try { QuranMedia.player?.currentPosition ?: 0 } catch (e: Throwable) { 0 }
+        prefs().edit().putInt("pos", pos).apply()
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         if (pm.isInteractive) ExtraWidgets.tickProgress(this@QuranMediaService)
       } catch (e: Throwable) {}
       tickH.postDelayed(this, 1000)
@@ -253,6 +337,8 @@ class QuranMediaService : Service() {
   private fun pause() {
     try { QuranMedia.player?.pause() } catch (e: Throwable) {}
     QuranMedia.playing = false
+    dropWake()
+    prefs().edit().putBoolean("playing", false).apply()
     pushState()
     publish()
   }
@@ -266,6 +352,8 @@ class QuranMediaService : Service() {
     QuranMedia.player = null
     QuranMedia.playing = false
     QuranMedia.prepared = false
+    dropWake()
+    prefs().edit().putBoolean("playing", false).putInt("pos", 0).apply()
     pushState()
     try { ExtraWidgets.quran(this) } catch (e: Throwable) {}
     try { QuranMedia.session?.isActive = false } catch (e: Throwable) {}
@@ -279,9 +367,10 @@ class QuranMediaService : Service() {
     val actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
       PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or
       PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_STOP
+    val pos = if (QuranMedia.prepared) (QuranMedia.player?.currentPosition ?: 0).toLong() else 0L
     val st = PlaybackState.Builder()
       .setActions(actions)
-      .setState(if (QuranMedia.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, if (QuranMedia.prepared) (QuranMedia.player?.currentPosition ?: 0).toLong() else 0L, if (QuranMedia.playing) 1f else 0f)
+      .setState(if (QuranMedia.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, pos, if (QuranMedia.playing) 1f else 0f)
       .build()
     s.setPlaybackState(st)
     val t = QuranMedia.tracks.getOrNull(QuranMedia.index) ?: return
@@ -304,6 +393,12 @@ class QuranMediaService : Service() {
     return PendingIntent.getService(this, action.hashCode(), i, flags)
   }
 
+  private fun picker(code: Int): PendingIntent {
+    val i = Intent(this, QuranPickerActivity::class.java)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    return PendingIntent.getActivity(this, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  }
+
   private fun build(): Notification {
     val t = QuranMedia.tracks.getOrNull(QuranMedia.index)
     val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
@@ -323,6 +418,7 @@ class QuranMediaService : Service() {
     b.addAction(Notification.Action.Builder(ic(R.drawable.baseera_mi_prev), "السابق", act(ACTION_PREV)).build())
     b.addAction(Notification.Action.Builder(ic(if (QuranMedia.playing) R.drawable.baseera_mi_pause else R.drawable.baseera_mi_play), if (QuranMedia.playing) "إيقاف مؤقت" else "تشغيل", act(ACTION_TOGGLE)).build())
     b.addAction(Notification.Action.Builder(ic(R.drawable.baseera_mi_next), "التالي", act(ACTION_NEXT)).build())
+    b.addAction(Notification.Action.Builder(ic(R.drawable.baseera_ic_moon), "السور", picker(7611)).build())
     b.addAction(Notification.Action.Builder(ic(R.drawable.baseera_mi_close), "إغلاق", act(ACTION_STOP)).build())
     val style = Notification.MediaStyle()
     QuranMedia.session?.let { style.setMediaSession(it.sessionToken) }
