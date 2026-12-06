@@ -327,6 +327,54 @@ object Core {
     if (e.iqama > 0 && e.title.startsWith("حان الآن موعد صلاة")) iqamaNotify(ctx, e.title.replace("حان الآن موعد صلاة", "").trim(), e.t + e.iqama * 60000L)
   }
 
+  /**
+   * The adhan has to be heard while the phone is on silent or in Do Not Disturb. With the DND access
+   * granted, the interruption filter is lifted for the length of the adhan and put back afterwards.
+   * Returns the filter that was in force, or -1 when nothing was changed.
+   */
+  fun dndLift(ctx: Context): Int {
+    return try {
+      if (Build.VERSION.SDK_INT < 23) return -1
+      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      if (!nm.isNotificationPolicyAccessGranted) return -1
+      val cur = nm.currentInterruptionFilter
+      if (cur == NotificationManager.INTERRUPTION_FILTER_ALL || cur == NotificationManager.INTERRUPTION_FILTER_UNKNOWN) return -1
+      nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+      cur
+    } catch (e: Throwable) { -1 }
+  }
+
+  fun dndRestore(ctx: Context, prev: Int) {
+    if (prev < 0) return
+    try {
+      if (Build.VERSION.SDK_INT < 23) return
+      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      if (!nm.isNotificationPolicyAccessGranted) return
+      nm.setInterruptionFilter(prev)
+    } catch (e: Throwable) {}
+  }
+
+  /** The alarm stream at zero would make the adhan silent: lift it to a sensible level and put it back. */
+  fun volumeLift(ctx: Context): Int {
+    return try {
+      val am = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+      val cur = am.getStreamVolume(android.media.AudioManager.STREAM_ALARM)
+      if (cur > 0) return -1
+      val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM)
+      val target = Math.max(1, (max * 0.7f).toInt())
+      am.setStreamVolume(android.media.AudioManager.STREAM_ALARM, target, 0)
+      cur
+    } catch (e: Throwable) { -1 }
+  }
+
+  fun volumeRestore(ctx: Context, prev: Int) {
+    if (prev < 0) return
+    try {
+      val am = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+      if (am.getStreamVolume(android.media.AudioManager.STREAM_ALARM) > prev) am.setStreamVolume(android.media.AudioManager.STREAM_ALARM, prev, 0)
+    } catch (e: Throwable) {}
+  }
+
   const val IQAMA_CHANNEL = "baseera_iqama"
   const val IQAMA_ID = 7060
 
@@ -339,6 +387,7 @@ object Core {
       if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(IQAMA_CHANNEL) == null) {
         val ch = NotificationChannel(IQAMA_CHANNEL, "الإقامة", NotificationManager.IMPORTANCE_HIGH)
         ch.setSound(null, null)
+        try { ch.setBypassDnd(true) } catch (e: Throwable) {}
         ch.enableVibration(true)
         ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         nm.createNotificationChannel(ch)

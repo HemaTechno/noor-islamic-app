@@ -39,6 +39,7 @@ object LockOverlay {
       if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("baseera_lock") == null) {
         val ch = android.app.NotificationChannel("baseera_lock", "سؤال الصلاة", android.app.NotificationManager.IMPORTANCE_HIGH)
         ch.setSound(null, null); ch.enableVibration(false); ch.lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        try { ch.setBypassDnd(true) } catch (e: Throwable) {}
         nm.createNotificationChannel(ch)
       }
       val fl = android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE

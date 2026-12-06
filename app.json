@@ -28,6 +28,7 @@
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
         "POST_NOTIFICATIONS",
+        "ACCESS_NOTIFICATION_POLICY",
         "USE_EXACT_ALARM",
         "USE_FULL_SCREEN_INTENT",
         "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
@@ -45,7 +46,6 @@
         "android.permission.REQUEST_INSTALL_PACKAGES",
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.SYSTEM_ALERT_WINDOW",
-        "android.permission.ACCESS_NOTIFICATION_POLICY",
         "android.permission.MANAGE_EXTERNAL_STORAGE",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"

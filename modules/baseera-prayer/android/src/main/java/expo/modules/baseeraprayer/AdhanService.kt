@@ -19,6 +19,8 @@ class AdhanService : Service() {
   private var iqamaAt = 0L
   private var prayerName = ""
   private var volumeRx: android.content.BroadcastReceiver? = null
+  private var dndPrev = -1
+  private var volPrev = -1
 
   fun mute() { try { mp?.setVolume(0f, 0f) } catch (e: Throwable) {} }
 
@@ -62,6 +64,7 @@ class AdhanService : Service() {
       if (nm.getNotificationChannel(CHANNEL) == null) {
         val ch = NotificationChannel(CHANNEL, "تشغيل الأذان", NotificationManager.IMPORTANCE_HIGH)
         ch.setSound(null, null)
+        try { ch.setBypassDnd(true) } catch (e: Throwable) {}
         ch.enableVibration(false)
         ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         nm.createNotificationChannel(ch)
@@ -102,6 +105,10 @@ class AdhanService : Service() {
     instance = null
     try { sendBroadcast(Intent(ACTION_DONE).setPackage(packageName)) } catch (e: Throwable) {}
     try { stopForeground(true) } catch (e: Throwable) {}
+    try { Core.dndRestore(this, dndPrev) } catch (e: Throwable) {}
+    try { Core.volumeRestore(this, volPrev) } catch (e: Throwable) {}
+    dndPrev = -1
+    volPrev = -1
     if (iqamaAt > 0L) { Core.iqamaNotify(this, prayerName, iqamaAt); iqamaAt = 0L }
     stopSelf()
   }
@@ -114,6 +121,9 @@ class AdhanService : Service() {
     iqamaAt = intent?.getLongExtra("iqamaAt", 0L) ?: 0L
     prayerName = title.replace("حان الآن موعد صلاة", "").trim()
     channel()
+    // silent mode and Do Not Disturb must not swallow the adhan
+    try { dndPrev = Core.dndLift(this) } catch (e: Throwable) {}
+    try { volPrev = Core.volumeLift(this) } catch (e: Throwable) {}
     running = true
     instance = this
     fg(build(title, body))

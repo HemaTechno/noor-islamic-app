@@ -5,15 +5,16 @@ import * as Notifications from 'expo-notifications';
 import * as Location from 'expo-location';
 import { Icon } from './Icon';
 import { colors, lazyStyles } from '../theme';
-import { canScheduleExact, isIgnoringBattery, openBatterySettings } from '../native';
+import { canScheduleExact, hasDndAccess, isIgnoringBattery, openBatterySettings, openDndSettings } from '../native';
 import { tryAutoRestore } from '../backup';
 
 import { showAutostartGuide } from '../autostartGuide';
 const KEY = 'perms-v1';
+const DND_DONE = 'perms-dnd-v1';
 const DND_KEY = 'onboard-dnd-v1';
 const MANUAL_KEY = 'perms-manual-v1';
 
-type Row = { id: string; title: string; sub: string; ok: boolean | null; optional?: boolean };
+type Row = { id: string; title: string; sub: string; ok: boolean | null; optional?: boolean; act?: () => void };
 
 /**
  * First run: every permission the adhan needs is asked here, once, from inside the app.
@@ -35,6 +36,7 @@ export function PermissionsGate() {
       { id: 'loc', title: 'الموقع', sub: 'لحساب المواقيت والقبلة بدقة', ok: loc },
       { id: 'alarm', title: 'المنبّهات الدقيقة', sub: 'مفعّلة مع التطبيق — عشان الأذان يوصل في ثانيته', ok: canScheduleExact() },
       { id: 'battery', title: 'تشغيل في الخلفية', sub: 'استثناء من توفير البطارية', ok: isIgnoringBattery() },
+      { id: 'dnd', title: 'وضع عدم الإزعاج', sub: 'عشان الأذان يرن والموبايل صامت أو في عدم الإزعاج', ok: hasDndAccess(), act: () => openDndSettings() },
       { id: 'auto', title: 'التشغيل التلقائي', sub: 'اختياري: بيفرق في بعض الأجهزة (شاومي وأوبو وفيفو)', ok: auto, optional: true },
     ]);
   }, []);
@@ -45,13 +47,15 @@ export function PermissionsGate() {
     try {
       const done = await AsyncStorage.getItem(KEY);
       const dnd = await AsyncStorage.getItem(DND_KEY);
-      if (done || !dnd) {
+      const dndDone = await AsyncStorage.getItem(DND_DONE);
+      // the Do Not Disturb row is new: show the screen one more time so it gets asked
+      if ((done && dndDone) || !dnd) {
         setShow(false);
         shown.current = false;
         if (timer.current) { clearInterval(timer.current); timer.current = null; }
         return;
       }
-      if (!shown.current) { shown.current = true; setShow(true); build(); }
+      if (!shown.current) { shown.current = true; setShow(true); build(); } else build();
     } catch {}
   }, [build]);
 
@@ -63,7 +67,7 @@ export function PermissionsGate() {
   }, [check]);
 
   if (!show) return null;
-  const finish = async () => { await AsyncStorage.setItem(KEY, '1'); setShow(false); tryAutoRestore(true); };
+  const finish = async () => { await AsyncStorage.setItem(KEY, '1'); await AsyncStorage.setItem(DND_DONE, '1'); setShow(false); tryAutoRestore(true); };
 
   // One button, the in-app dialogs, in the order Android wants them.
   const askAll = async () => {
@@ -93,6 +97,11 @@ export function PermissionsGate() {
                 <Text style={s.rt}>{r.title}</Text>
                 <Text style={s.rs}>{r.ok ? r.sub : r.optional ? r.sub : r.sub + ' — لو رفضتها التطبيق بيفضل شغال'}</Text>
               </View>
+              {r.act && !r.ok ? (
+                <TouchableOpacity activeOpacity={0.8} onPress={r.act} style={s.optBtn}>
+                  <Text style={s.optTxt}>افتح</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           ))}
           {!rows.find((r) => r.id === 'auto')?.ok && (
@@ -106,7 +115,7 @@ export function PermissionsGate() {
           <TouchableOpacity style={s.skip} activeOpacity={0.8} onPress={finish}>
             <Text style={s.skipTxt}>بعدين</Text>
           </TouchableOpacity>
-          <Text style={s.note}>الأذان بيشتغل حتى لو رفضت أي إذن، بس ممكن يتأخر دقايق على بعض الأجهزة.</Text>
+          <Text style={s.note}>وضع عدم الإزعاج هو الحاجة الوحيدة اللي بتفتح من الإعدادات، عشان الأذان يرن حتى لو الموبايل صامت. الأذان بيشتغل حتى لو رفضت أي إذن، بس ممكن يتأخر دقايق على بعض الأجهزة.</Text>
         </ScrollView>
       </View>
     </Modal>

@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, AppState, Modal, ScrollView }
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Icon } from './Icon';
 import { colors, lazyStyles } from '../theme';
-import { canScheduleExact, isIgnoringBattery, openBatterySettings, openExactAlarmSettings, openNotificationSettings, openAppDetails, openAutostartSettings } from '../native';
+import { canScheduleExact, hasDndAccess, isIgnoringBattery, openBatterySettings, openExactAlarmSettings, openNotificationSettings, openAppDetails, openAutostartSettings, openDndSettings } from '../native';
 
 const DONE_KEY = 'bgguide-v1';
 const subs = new Set<() => void>();
@@ -46,9 +46,10 @@ export function BackgroundGuide() {
   const steps: Step[] = [
     { id: 'battery', title: '١. السماح بالتشغيل في الخلفية', sub: 'هتظهر رسالة: اختار «سماح». ده بيمنع النظام إنه يوقف بصيرة وقت الأذان.', btn: 'افتح', act: () => openBatterySettings(), ok: isIgnoringBattery() },
     { id: 'auto', title: '٢. التشغيل التلقائي (هواوي وغيرها) · يدوي', sub: 'الجهاز مابيقولناش لو فعّلتها، فاضغط «عملتها» بعد ما تخلص. هتفتح صفحة التطبيقات. دوّر على بصيرة، وقف «إدارة تلقائية»، وفعّل: تشغيل تلقائي، تشغيل ثانوي، تشغيل في الخلفية.', btn: 'افتح', act: () => { if (!openAutostartSettings()) openAppDetails(); }, ok: marked.auto || null },
-    { id: 'notif', title: '٣. الإشعارات والصوت · يدوي', sub: 'تأكد إن الإشعارات شغالة، والبانر شغال، والصوت شغال لكل القنوات.', btn: 'افتح', act: () => openNotificationSettings(), ok: marked.notif || null },
-    { id: 'alarm', title: '٤. المنبّهات الدقيقة', sub: 'عشان الأذان يوصل في ثانيته. لو الصفحة مش بتفتح يبقى مفعّلة تلقائياً.', btn: 'افتح', act: () => openExactAlarmSettings(), ok: canScheduleExact() },
-    { id: 'lock', title: '٥. تثبيت التطبيق في الأخيرة · يدوي', sub: 'افتح شاشة التطبيقات الأخيرة، واسحب بطاقة بصيرة لتحت أو اضغط على القفل عشان ما يتقفلش.', ok: marked.lock || null },
+    { id: 'dnd', title: '٣. وضع عدم الإزعاج', sub: 'فعّل بصيرة في قائمة «الوصول لوضع عدم الإزعاج». من غيرها الأذان بيتكتم لو الموبايل صامت أو في عدم الإزعاج.', btn: 'افتح', act: () => openDndSettings(), ok: hasDndAccess() },
+    { id: 'notif', title: '٤. الإشعارات والصوت · يدوي', sub: 'تأكد إن الإشعارات شغالة، والبانر شغال، والصوت شغال لكل القنوات.', btn: 'افتح', act: () => openNotificationSettings(), ok: marked.notif || null },
+    { id: 'alarm', title: '٥. المنبّهات الدقيقة', sub: 'عشان الأذان يوصل في ثانيته. لو الصفحة مش بتفتح يبقى مفعّلة تلقائياً.', btn: 'افتح', act: () => openExactAlarmSettings(), ok: canScheduleExact() },
+    { id: 'lock', title: '٦. تثبيت التطبيق في الأخيرة · يدوي', sub: 'افتح شاشة التطبيقات الأخيرة، واسحب بطاقة بصيرة لتحت أو اضغط على القفل عشان ما يتقفلش.', ok: marked.lock || null },
   ];
   const finish = async () => { await AsyncStorage.setItem(DONE_KEY, '1'); setShow(false); };
   const later = () => setShow(false);
