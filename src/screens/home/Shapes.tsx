@@ -113,20 +113,19 @@ function PrayerRow(p: HomeShapeProps & { k: PrayerKey; rail?: boolean; first?: b
   const name = PRAYER_NAMES[k];
   return (
     <View style={[s.row, isNext && !rail && { backgroundColor: colors.primary + '26', borderRadius: 16 }]}>
-      <Bell on={alertOn(k)} onPress={() => onToggleAlert(k)} />
-      <Text style={[s.rowTime, small && { fontSize: 13 }]} maxFontSizeMultiplier={1.15}>{fmtTime(today[k])}</Text>
-      <View style={{ flex: 1 }} />
-      {k !== 'sunrise' && <Check on={done} locked={locked} onPress={() => onToggleDone(k)} />}
-      <Text style={[s.rowName, small && { fontSize: 13 }, isNext && { color: colors.primary, fontWeight: '700' }, locked && !isNext && { color: colors.muted }]} maxFontSizeMultiplier={1.15}>{name}</Text>
       {rail ? (
         <View style={s.railCol}>
           <View style={[s.railDot, isNext && { backgroundColor: colors.primary, borderColor: colors.primary }, done && { backgroundColor: colors.muted, borderColor: colors.muted }]} />
           {!first && <View style={[s.railLine, s.railUp]} />}
           {!last && <View style={[s.railLine, s.railDown]} />}
         </View>
-      ) : (
-        <View style={{ marginLeft: 8 }}><Icon name={ICONS[k]} size={20} color={isNext ? colors.primary : colors.muted} /></View>
-      )}
+      ) : null}
+      <Text style={[s.rowName, small && { fontSize: 13 }, isNext && { color: colors.primary, fontWeight: '700' }, locked && !isNext && { color: colors.muted }]} maxFontSizeMultiplier={1.15}>{name}</Text>
+      {k !== 'sunrise' && <Check on={done} locked={locked} onPress={() => onToggleDone(k)} />}
+      {!rail ? <View style={{ marginRight: 8 }}><Icon name={ICONS[k]} size={20} color={isNext ? colors.primary : colors.muted} /></View> : null}
+      <View style={{ flex: 1 }} />
+      <Text style={[s.rowTime, small && { fontSize: 13 }]} maxFontSizeMultiplier={1.15}>{fmtTime(today[k])}</Text>
+      <Bell on={alertOn(k)} onPress={() => onToggleAlert(k)} />
     </View>
   );
 }
@@ -268,11 +267,11 @@ export function HomeBoard(p: HomeShapeProps) {
         })}
       </View>
       <View style={[s.row, { marginTop: 6 }]}>
-        <Bell on={p.alertOn('sunrise')} onPress={() => p.onToggleAlert('sunrise')} />
-        <Text style={s.rowTime} maxFontSizeMultiplier={1.15}>{fmtTime(p.today.sunrise)}</Text>
-        <View style={{ flex: 1 }} />
         <Text style={[s.rowName, { color: colors.muted }]}>الشروق</Text>
-        <View style={{ marginLeft: 8 }}><Icon name="sun" size={18} color={colors.muted} /></View>
+        <View style={{ marginRight: 8 }}><Icon name="sun" size={18} color={colors.muted} /></View>
+        <View style={{ flex: 1 }} />
+        <Text style={s.rowTime} maxFontSizeMultiplier={1.15}>{fmtTime(p.today.sunrise)}</Text>
+        <Bell on={p.alertOn('sunrise')} onPress={() => p.onToggleAlert('sunrise')} />
       </View>
       <SourceNote text={p.sourceNote} />
     </View>
@@ -317,11 +316,11 @@ export function HomeSplit(p: HomeShapeProps) {
         })}
       </View>
       <View style={[s.row, { paddingHorizontal: 4, marginTop: 4 }]}>
-        <Bell on={p.alertOn('sunrise')} onPress={() => p.onToggleAlert('sunrise')} />
-        <Text style={s.rowTime} maxFontSizeMultiplier={1.15}>{fmtTime(p.today.sunrise)}</Text>
-        <View style={{ flex: 1 }} />
         <Text style={[s.rowName, { color: colors.muted }]}>الشروق</Text>
-        <View style={{ marginLeft: 8 }}><Icon name="sun" size={18} color={colors.muted} /></View>
+        <View style={{ marginRight: 8 }}><Icon name="sun" size={18} color={colors.muted} /></View>
+        <View style={{ flex: 1 }} />
+        <Text style={s.rowTime} maxFontSizeMultiplier={1.15}>{fmtTime(p.today.sunrise)}</Text>
+        <Bell on={p.alertOn('sunrise')} onPress={() => p.onToggleAlert('sunrise')} />
       </View>
       <SourceNote text={p.sourceNote} />
     </View>
@@ -358,10 +357,10 @@ const s = lazyStyles(() => StyleSheet.create({
   hair: { height: 1, backgroundColor: colors.glassBorder, opacity: 0.7 },
 
   row: { flexDirection: 'row-reverse', alignItems: 'center', paddingVertical: 9, paddingHorizontal: 8 },
-  rowName: { color: colors.text, fontSize: 15, fontWeight: '600', marginLeft: 6 },
-  rowTime: { color: colors.text, fontSize: 15, fontVariant: ['tabular-nums'], marginRight: 8, minWidth: 58, textAlign: 'left' },
+  rowName: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  rowTime: { color: colors.text, fontSize: 15, fontVariant: ['tabular-nums'], marginHorizontal: 6, minWidth: 54, textAlign: 'left' },
   bell: { padding: 4 },
-  check: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.4, borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center', marginLeft: 6 },
+  check: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.4, borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center', marginRight: 6 },
   sourceNote: { color: colors.muted, fontSize: 10.5, textAlign: 'center', marginTop: 8, opacity: 0.85 },
 
   railCol: { width: 16, alignItems: 'center', alignSelf: 'stretch', justifyContent: 'center' },
