@@ -21,6 +21,7 @@ import { showAutostartGuide } from '../autostartGuide';
 import { AppStats, cachedStats, fetchStats } from '../installPing';
 import { openBackgroundGuide } from '../components/BackgroundGuide';
 import { openPermissionsScreen } from '../components/PermissionsGate';
+import { HOME_SHAPES } from './home/Shapes';
 import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock, hasStorageAccess, openStorageSettings, pinWidget, alarmVolume, openSoundSettings, widgetLog, clearWidgetLog } from '../native';
 import type { WidgetLogData } from '../native';
 
@@ -233,6 +234,26 @@ export default function SettingsScreen() {
               </TouchableOpacity>
             ))}
           </View>
+        </Card>
+
+        <Section icon="grid">شكل الشاشة الرئيسية</Section>
+        <Card>
+          {HOME_SHAPES.map((sh) => {
+            const on = (st.homeShape || 'ring') === sh.id;
+            return (
+              <TouchableOpacity key={sh.id} activeOpacity={0.85} onPress={() => commit((x) => { x.homeShape = sh.id; })}
+                style={[s.shapeRow, on && { borderColor: colors.primary, backgroundColor: colors.primary + '1A' }]}>
+                <View style={[s.shapeDot, on && { backgroundColor: colors.primary, borderColor: colors.primary }]}>
+                  {on ? <Icon name="check" size={11} color="#0B1512" stroke={3} /> : null}
+                </View>
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                  <Text style={s.shapeName}>{sh.name}</Text>
+                  <Text style={s.shapeSub}>{sh.sub}</Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+          <Text style={s.hint}>الشكل بيتغيّر على طول، واللون اللي فوق بيفضل زي ما هو. الاختيار بيتحفظ مع باقي إعداداتك، ويفضل بعد التحديث.</Text>
         </Card>
 
         </>)}
@@ -527,6 +548,10 @@ const s = lazyStyles(() => StyleSheet.create({
   diagCard: { backgroundColor: colors.bgTop, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, paddingBottom: 26, borderWidth: 1, borderColor: colors.glassBorder },
   diagTitle: { color: colors.text, fontSize: 16, fontWeight: '700', textAlign: 'right', marginBottom: 10 },
   diagBody: { color: colors.muted, fontSize: 11.5, lineHeight: 17, textAlign: 'left' },
+  shapeRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 8 },
+  shapeDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.4, borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center' },
+  shapeName: { color: colors.text, fontSize: 14.5, fontWeight: '600' },
+  shapeSub: { color: colors.muted, fontSize: 11.5, marginTop: 2, textAlign: 'right' },
   theme: { alignItems: 'center', padding: 6, borderRadius: 14, borderWidth: 2, width: 74 },
   themeDot: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   preview: { position: 'absolute', top: 0, left: 0, right: 0, height: 120 },

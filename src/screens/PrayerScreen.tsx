@@ -16,6 +16,8 @@ import { Icon, IconName, hasIcon } from '../components/Icon';
 import { Flame } from '../components/Flame';
 
 import { AyahShare } from '../components/AyahShare';
+import { HOME_SHAPES } from './home/Shapes';
+import type { HomeShapeProps } from './home/Shapes';
 import { ayahOfDay } from '../dailyAyah';
 const ICONS: Record<PrayerKey, IconName> = { fajr: 'sunrise', sunrise: 'sun', dhuhr: 'sun', asr: 'cloudSun', maghrib: 'sunset', isha: 'moon' };
 const toAr = (n: number) => n.toLocaleString('ar-EG');
@@ -158,6 +160,23 @@ export default function PrayerScreen() {
 
   const doneCount = streakInfo.doneToday;
 
+  // One data set, five layouts. The shape is a display choice only: every shape gets the same
+  // prayers, the same confirm/mute actions and the same countdown, so switching it can never
+  // change what the screen does, only how it looks.
+  const Shape = (HOME_SHAPES.find((x) => x.id === (st.homeShape || 'ring')) || HOME_SHAPES[0]).Comp;
+  const shapeProps: HomeShapeProps = {
+    now, today, next, nextTime, prevTime, progress,
+    isDone: (k) => !!done[`${dayKey(now)}-${k}`],
+    alertOn: (k) => !!(st.alert[k] && st.alertsOn),
+    onToggleAlert: toggleAlert,
+    onToggleDone: toggleDone,
+    onInbox: () => { setInbox(true); clearUnseen(); },
+    unseen: unseen.length,
+    hijri: hijriText(now, true),
+    greg: now.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }),
+    sourceNote: source === 'gps' ? '' : source === 'saved' ? 'آخر موقع محفوظ' : 'الموقع غير متاح، تم استخدام القاهرة',
+  };
+
   const Row = ({ k }: { k: PrayerKey }) => {
     const isNext = next === k;
     const isDone = !!done[`${dayKey(now)}-${k}`];
@@ -184,30 +203,11 @@ export default function PrayerScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={[s.container, { paddingTop: topPad }]}>
-        <View style={s.headRow}>
-          <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            <Text style={s.headLbl}>الصلاة القادمة</Text>
-            <Text style={s.headName} maxFontSizeMultiplier={1.15}>{PRAYER_NAMES[next]}</Text>
-          </View>
-          <TouchableOpacity onPress={() => { setInbox(true); clearUnseen(); }} hitSlop={10} style={s.bellBtn}>
-            <Icon name="bell" size={22} />
-            {unseen.length > 0 && <View style={s.dot}><Text style={{ color: '#fff', fontSize: 10 }}>{unseen.length}</Text></View>}
-          </TouchableOpacity>
-        </View>
-        <Countdown target={nextTime} />
-        <Text style={s.cdAt}>الأذان {fmtTime(nextTime)}</Text>
-        <View style={s.bar}><View style={[s.barFill, { width: `${Math.round(progress * 100)}%` }]} /></View>
-        <Text style={s.date}>{hijriText(now, true)}  •  {now.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
-        {source !== 'gps' && <Text style={s.muted}>{source === 'saved' ? 'آخر موقع محفوظ' : 'الموقع غير متاح، تم استخدام القاهرة'}</Text>}
+        <Shape {...shapeProps} />
 
         <View style={{ height: 14 }} />
         <BannerBoard banners={cfg.banners || []} />
         <Glass style={{ marginBottom: 12, paddingVertical: 8 }}>
-          {(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as PrayerKey[]).map((k, i) => (<React.Fragment key={k}>{i > 0 && <View style={s.sep} />}<Row k={k} /></React.Fragment>))}
-        </Glass>
-        <Glass style={{ marginBottom: 12, paddingVertical: 8 }}>
-          <Row k="sunrise" />
-          <View style={s.sep} />
           <View style={s.night}>
             <View style={s.nightItem}><Text style={s.muted2}>الثلث الأخير</Text><Text style={s.nightTime}>{fmtTime(today.lastThird)}</Text></View>
             <View style={s.nightItem}><Text style={s.muted2}>منتصف الليل</Text><Text style={s.nightTime}>{fmtTime(today.midnight)}</Text></View>
