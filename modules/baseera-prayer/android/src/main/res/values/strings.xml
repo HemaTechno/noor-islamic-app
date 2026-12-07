@@ -10,4 +10,5 @@
     <string name="baseera_widget_ramadan_desc">رمضان: عدّاد الإمساك والإفطار مع مواقيت اليوم</string>
     <string name="baseera_widget_daywm_desc">اسم اليوم فوق عدّاد كبير شفاف</string>
     <string name="baseera_widget_count_desc">عدّاد تنازلي للصلاة القادمة مع مواقيت اليوم</string>
+    <string name="baseera_widget_pray_desc">بطاقة المواقيت: الصلاة القادمة والتاريخ والصلوات الخمس</string>
 </resources>

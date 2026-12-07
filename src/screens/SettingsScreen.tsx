@@ -27,7 +27,11 @@ const BG = ['#10152E', '#0F1D3A', '#0B2B3A', '#1A1245', '#2A1250', '#3A1022', '#
 const TXT = ['#FFFFFF', '#F7F5EC', '#FFD479', '#4FE3BF', '#14231F', '#FFB3C7'];
 const ACC = ['#4FE3BF', '#8B7BFF', '#FFD479', '#FF7A9C', '#5AB0FF', '#B8F36B'];
 const RADII = [{ v: 0, l: 'مربّع' }, { v: 16, l: 'خفيف' }, { v: 28, l: 'متوسط' }, { v: 44, l: 'دائري' }];
+const PRAYER_ROWS: { k: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'; l: string }[] = [
+  { k: 'fajr', l: 'الفجر' }, { k: 'dhuhr', l: 'الظهر' }, { k: 'asr', l: 'العصر' }, { k: 'maghrib', l: 'المغرب' }, { k: 'isha', l: 'العشاء' },
+];
 const WIDGETS: { id: string; name: string; desc: string }[] = [
+  { id: 'PrayerCardWidgetProvider', name: 'بطاقة المواقيت', desc: 'الشكل الجديد: الصلاة القادمة كبيرة، التاريخ على اليمين، والصلوات تحت' },
   { id: 'PrayerWidgetProvider', name: 'المواقيت', desc: 'الصلاة القادمة والعدّاد ومواقيت اليوم' },
   { id: 'DayWidgetProvider', name: 'اسم اليوم', desc: 'اسم اليوم بالخط الكبير والتاريخ الهجري والمواقيت' },
   { id: 'CountdownWidgetProvider', name: 'العد التنازلي', desc: 'عدّاد حي للصلاة القادمة مع المواقيت' },
@@ -288,6 +292,25 @@ export default function SettingsScreen() {
         </Card>
 
         </>)}
+
+        <Section icon="grid">بطاقة المواقيت — كل حاجة تتحكم فيها</Section>
+        <Card>
+          <Text style={s.lbl}>اللي يظهر جوه البطاقة</Text>
+          <ToggleRow label="التاريخ الهجري" value={w.showHijri !== false} onChange={(v) => editW((x) => { x.showHijri = v; })} />
+          <ToggleRow label="التاريخ الميلادي" value={w.showGreg !== false} onChange={(v) => editW((x) => { x.showGreg = v; })} />
+          <ToggleRow label="الأيقونات" value={w.showIcons !== false} onChange={(v) => editW((x) => { x.showIcons = v; })} />
+          <ToggleRow label="عدّاد تنازلي بدل الساعة" value={w.countdown !== false} onChange={(v) => editW((x) => { x.countdown = v; })} />
+          <ToggleRow label="تمييز الصلاة القادمة باللون" value={w.highlight !== false} onChange={(v) => editW((x) => { x.highlight = v; })} />
+          <Text style={s.lbl}>الصلوات اللي تظهر في الشريط السفلي</Text>
+          <View style={s.wrap}>
+            {PRAYER_ROWS.map((p) => (
+              <Chip key={p.k} label={p.l} on={(w.rowOn || {})[p.k] !== false} onPress={() => editW((x) => { const cur: any = { ...(x.rowOn || {}) }; cur[p.k] = cur[p.k] === false; x.rowOn = cur; })} />
+            ))}
+          </View>
+          <Text style={s.lbl}>لون الأيقونات</Text>
+          <ColorPicker value={w.iconTint || w.accent} presets={ACC} onChange={(c) => editW((x) => { x.iconTint = c; })} />
+          <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 4 }}>لون الخلفية والخط والتمييز واستدارة الزوايا والشفافية من فوق بتنطبق على البطاقة دي كمان.</Text>
+        </Card>
 
         {tab === 'alerts' && (<>
         <Section icon="volume">التنبيهات والأذان</Section>
