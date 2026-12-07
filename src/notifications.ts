@@ -1,4 +1,3 @@
-import * as Notifications from 'expo-notifications';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Coords } from './location';
@@ -167,17 +166,9 @@ export async function schedulePrayerAlerts(coords: Coords): Promise<boolean> {
   try {
     lastCoords = coords;
     const s = await loadSettings();
-    if (s.alertsOn) {
-      let perm = await Notifications.getPermissionsAsync();
-      if (!perm.granted) {
-        let asked = false;
-        try { asked = (await AsyncStorage.getItem('perm-asked-notif')) === '1'; } catch {}
-        if (!asked) {
-          try { await Notifications.requestPermissionsAsync(); } catch {}
-          try { await AsyncStorage.setItem('perm-asked-notif', '1'); } catch {}
-        }
-      }
-    }
+    // Asking for notifications belongs to the permission gate and nowhere else: this used to fire a
+    // request from the scheduling path, on first launch, before the gate had even drawn, and then
+    // record a flag that stopped it ever asking again. The gate reads the real state instead.
     const lang = (s.cityLang === 'en' ? 'en' : 'ar') as 'ar' | 'en';
     const city = await Promise.race([resolveCity(coords, lang), new Promise<string>((r) => setTimeout(async () => r((await AsyncStorage.getItem(`${CITY_KEY}-${lang}`)) || ''), 5000))]);
     let doneMap: Record<string, boolean> = {};
