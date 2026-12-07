@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image, AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image, AppState, Linking, PermissionsAndroid, Platform, Modal, Share } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import { showDialog } from '../components/Dialog';
@@ -21,7 +21,8 @@ import { showAutostartGuide } from '../autostartGuide';
 import { AppStats, cachedStats, fetchStats } from '../installPing';
 import { openBackgroundGuide } from '../components/BackgroundGuide';
 import { openPermissionsScreen } from '../components/PermissionsGate';
-import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock, hasStorageAccess, openStorageSettings, pinWidget, alarmVolume, openSoundSettings } from '../native';
+import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock, hasStorageAccess, openStorageSettings, pinWidget, alarmVolume, openSoundSettings, widgetLog, clearWidgetLog } from '../native';
+import type { WidgetLogData } from '../native';
 
 const BG = ['#10152E', '#0F1D3A', '#0B2B3A', '#1A1245', '#2A1250', '#3A1022', '#1B1405', '#000000', '#FFFFFF', '#0E4D3A', '#1F2937'];
 const TXT = ['#FFFFFF', '#F7F5EC', '#FFD479', '#4FE3BF', '#14231F', '#FFB3C7'];
@@ -80,6 +81,27 @@ export default function SettingsScreen() {
     fetchStats().then(setStats);
   }, [tab]);
   const fmt = (n?: number) => (typeof n === 'number' && n > 0 ? n.toLocaleString('en-US') : '—');
+  const [wMore, setWMore] = useState(false);
+  const [diag, setDiag] = useState<WidgetLogData | null>(null);
+  const [diagOpen, setDiagOpen] = useState(false);
+  const openDiag = () => { setDiag(widgetLog()); setDiagOpen(true); };
+  const diagText = () => {
+    const d: WidgetLogData = diag || { fails: [], oks: {} };
+    const f = (t: number) => { try { return new Date(t).toLocaleString('en-GB'); } catch { return String(t); } };
+    const okKeys = Object.keys(d.oks || {});
+    const lines: string[] = [
+      'بصيرة - تشخيص الويدجت',
+      'الإصدار ' + (Application.nativeApplicationVersion || '—') + ' (' + (Application.nativeBuildVersion || '—') + ')',
+      'الوقت ' + f(Date.now()),
+      '',
+      'آخر رسم ناجح لكل ويدجت:',
+      ...okKeys.map((k) => '  ' + k + ' · ' + f(d.oks[k].t) + ' · ' + d.oks[k].w + 'x' + d.oks[k].h + 'dp'),
+      '',
+      'أخطاء (' + d.fails.length + '):',
+      ...d.fails.map((e) => '  ' + f(e.t) + ' · ' + e.tag + (e.w ? ' · ' + e.w + 'x' + e.h + 'dp' : '') + '\n    ' + e.err),
+    ];
+    return lines.join('\n');
+  };
   const [prev, setPrev] = useState<string | null>(null);
   const customList = st.customSounds || [];
   const srcFor = (id: string | null) => (id ? (PREVIEW[id] || (customList.find((c) => c.id === id) ? { uri: customList.find((c) => c.id === id)!.uri } : null)) : null);
@@ -216,20 +238,7 @@ export default function SettingsScreen() {
         </>)}
 
         {tab === 'widget' && (<>
-        <Section icon="grid">الويدجت (شاشة الجهاز الرئيسية)</Section>
-        <Card>
-          <Text style={s.lbl}>أشكال الويدجت — دوس «ضيف للشاشة» وهو يطلب منك تأكيد الحط</Text>
-          {WIDGETS.map((it) => (
-            <View key={it.id} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, gap: 10 }}>
-              <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '600' }}>{it.name}</Text>
-                <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2, textAlign: 'right' }}>{it.desc}</Text>
-              </View>
-              <Chip label="ضيف للشاشة" onPress={() => { pinWidget(it.id); }} />
-            </View>
-          ))}
-          <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 6 }}>لو الجهاز مش بيدعم الإضافة من جوه التطبيق، ضيفه من قائمة الويدجت في الشاشة الرئيسية.</Text>
-        </Card>
+        <Section icon="grid">الويدجت</Section>
         <Card>
           <View style={{ height: 128 }}>
             {w.photo
@@ -237,105 +246,114 @@ export default function SettingsScreen() {
               : <View style={[s.preview, { backgroundColor: w.bg, opacity: Math.max(0.25, w.alpha / 255), borderRadius: w.radius }]} />}
             <View style={[s.preview, { borderRadius: w.radius, backgroundColor: 'rgba(0,0,0,0.38)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }]} pointerEvents="none" />
             <View style={[s.previewTxt, { position: 'absolute', top: 16, left: 16, right: 16 }]} pointerEvents="none">
-              <Text style={{ color: w.text, opacity: 0.75, fontSize: 10.5 }}>{['٢٥ فبراير', w.showHijri ? '٧ رمضان' : ''].filter(Boolean).join('  •  ')}</Text>
-              <Text style={{ color: w.text, fontSize: 24, fontFamily: w.font === 'ruqaa' ? 'Ruqaa' : w.font === 'amiri' ? 'Amiri' : 'UIBold' }}>الأربعاء</Text>
+              <Text style={{ color: w.text, opacity: 0.75, fontSize: 10.5 }}>{['٢٥ فبراير', w.showHijri !== false ? '٧ رمضان' : ''].filter(Boolean).join('  •  ')}</Text>
+              <Text style={{ color: w.text, fontSize: 24, fontFamily: w.font === 'ruqaa' ? 'Ruqaa' : w.font === 'amiri' ? 'Amiri' : 'UIBold' }}>الظهر</Text>
               <Text style={{ color: w.accent, fontSize: 12, fontWeight: '700' }}>العشاء خلال 1:23:45</Text>
-              <Text style={{ color: w.text, opacity: 0.7, fontSize: 11 }}>{w.showCity ? (dCity === 'en' ? 'Cairo' : 'القاهرة') : ''}</Text>
+              <Text style={{ color: w.text, opacity: 0.7, fontSize: 11 }}>{w.showCity !== false ? (dCity === 'en' ? 'Cairo' : 'القاهرة') : ''}</Text>
             </View>
           </View>
-          <View style={{ height: 8 }} />
-          <Text style={s.lbl}>صورة خلفية للويدجت</Text>
-          <View style={s.wrap}>
-            <Chip label={photoBusy ? 'جاري التجهيز...' : w.photo ? 'تغيير الصورة' : 'اختيار صورة من الجوال'} on onPress={pickWidgetPhoto} />
-            {!!w.photo && <Chip label="إزالة الصورة" onPress={clearWidgetPhoto} />}
-          </View>
-          {!!w.photo && (
-            <View style={{ marginTop: 10, marginBottom: 6 }}>
-              <Text style={s.lbl}>قصّ الصورة</Text>
-              <PhotoCrop uri={w.photo} radius={w.radius} zoom={w.photoZoom || 1} cx={w.photoX ?? 0.5} cy={w.photoY ?? 0.5}
-                onChange={(z, x, y) => editW((d) => { d.photoZoom = z; d.photoX = x; d.photoY = y; })} />
-            </View>
-          )}
-          <Text style={s.lbl}>لون الخلفية</Text>
-          <ColorPicker value={w.bg} presets={BG} onChange={(c) => editW((x) => { x.bg = c; })} />
-          <Text style={s.lbl}>لون الخط</Text>
-          <ColorPicker value={w.text} presets={TXT} onChange={(c) => editW((x) => { x.text = c; })} />
-          <ToggleRow label="ألوان تتأقلم مع الخلفية (أسود أو أبيض حسب الصورة)" value={w.auto !== false} onChange={(v) => editW((x) => { x.auto = v; })} />
-          <Text style={s.lbl}>لون التمييز (الصلاة القادمة)</Text>
-          <ColorPicker value={w.accent} presets={ACC} onChange={(c) => editW((x) => { x.accent = c; })} />
-          <Text style={s.lbl}>استدارة الزوايا: {w.radius}</Text>
-          <Slider value={w.radius / 48} onChange={(v) => editW((x) => { x.radius = Math.round(v * 48); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
-          <Text style={s.lbl}>الشفافية: {Math.round((w.alpha / 255) * 100)}%</Text>
-          <Slider value={w.alpha / 255} onChange={(v) => editW((x) => { x.alpha = Math.max(25, Math.round(v * 255)); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
-          <Text style={s.lbl}>شكل الأيقونات</Text>
-          <View style={s.wrap}>
-            <Chip label="بلون التمييز" on={(w.iconStyle || 'accent') === 'accent'} onPress={() => editW((x) => { x.iconStyle = 'accent'; })} />
-            <Chip label="بلون النص" on={w.iconStyle === 'text'} onPress={() => editW((x) => { x.iconStyle = 'text'; })} />
-            <Chip label="بدون أيقونات" on={w.iconStyle === 'none'} onPress={() => editW((x) => { x.iconStyle = 'none'; })} />
-          </View>
-          <Text style={s.lbl}>خط اسم اليوم</Text>
-          <View style={s.wrap}>
-            <Chip label="المرعي" on={(w.font || 'almarai') === 'almarai'} onPress={() => editW((x) => { x.font = 'almarai'; })} />
-            <Chip label="رقعة" on={w.font === 'ruqaa'} onPress={() => editW((x) => { x.font = 'ruqaa'; })} />
-            <Chip label="أميري" on={w.font === 'amiri'} onPress={() => editW((x) => { x.font = 'amiri'; })} />
-          </View>
-          <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 4 }}>التلات خطوط مجانية برخصة OFL ومرفقة مع التطبيق.</Text>
-          <Text style={s.lbl}>لغة اسم المدينة</Text>
-          <View style={s.wrap}>
-            <Chip label="عربي" on={dCity === 'ar'} onPress={() => { setDCity('ar'); setDirty(true); }} />
-            <Chip label="English" on={dCity === 'en'} onPress={() => { setDCity('en'); setDirty(true); }} />
-          </View>
-          <ToggleRow label="إظهار المدينة" value={w.showCity} onChange={(v) => editW((x) => { x.showCity = v; })} />
-          <ToggleRow label="إظهار التاريخ الهجري" value={w.showHijri} onChange={(v) => editW((x) => { x.showHijri = v; })} />
-          <Chip label={dirty ? 'حفظ التعديلات' : 'محفوظ'} on={dirty} onPress={() => { if (dirty) saveW(); }} style={{ alignSelf: 'flex-end', marginTop: 10, opacity: dirty ? 1 : 0.55 }} />
-          {dirty && <Text style={{ color: colors.muted, fontSize: 11.5, textAlign: 'right', marginTop: 6 }}>التعديلات مش هتظهر على الويدجت غير بعد ما تدوس حفظ.</Text>}
         </Card>
 
-        </>)}
-
-        <Section icon="grid">بطاقة المواقيت — كل حاجة تتحكم فيها</Section>
         <Card>
-          <Text style={s.lbl}>اللي يظهر جوه البطاقة</Text>
-          <ToggleRow label="التاريخ الهجري" value={w.showHijri !== false} onChange={(v) => editW((x) => { x.showHijri = v; })} />
-          <ToggleRow label="التاريخ الميلادي" value={w.showGreg !== false} onChange={(v) => editW((x) => { x.showGreg = v; })} />
-          <ToggleRow label="الأيقونات" value={w.showIcons !== false} onChange={(v) => editW((x) => { x.showIcons = v; })} />
-          <ToggleRow label="عدّاد تنازلي بدل الساعة" value={w.countdown !== false} onChange={(v) => editW((x) => { x.countdown = v; })} />
-          <ToggleRow label="تمييز الصلاة القادمة باللون" value={w.highlight !== false} onChange={(v) => editW((x) => { x.highlight = v; })} />
-          <Text style={s.lbl}>الصلوات اللي تظهر في الشريط السفلي</Text>
+          <Text style={s.lbl}>الكارت — دوس على الاسم وهو يطلب منك تأكيد الحط</Text>
           <View style={s.wrap}>
-            {PRAYER_ROWS.map((p) => (
-              <Chip key={p.k} label={p.l} on={(w.rowOn || {})[p.k] !== false} onPress={() => editW((x) => { const cur: any = { ...(x.rowOn || {}) }; cur[p.k] = cur[p.k] === false; x.rowOn = cur; })} />
-            ))}
+            {WIDGETS.map((it) => <Chip key={it.id} label={it.name} onPress={() => { pinWidget(it.id); }} />)}
           </View>
-          <Text style={s.lbl}>لون الأيقونات</Text>
-          <ColorPicker value={w.iconTint || w.accent} presets={ACC} onChange={(c) => editW((x) => { x.iconTint = c; })} />
-          <Text style={s.lbl}>لون كارت المواقيت</Text>
-          <ColorPicker value={w.prayBg || '#0B0B0E'} presets={BG} onChange={(c) => editW((x) => { x.prayBg = c; })} />
-          <Text style={s.lbl}>استدارة كارت المواقيت: {w.prayRadius ?? 36}</Text>
-          <Slider value={(w.prayRadius ?? 36) / 48} onChange={(v) => editW((x) => { x.prayRadius = Math.round(v * 48); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
-          <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 4 }}>لون الخلفية والخط والتمييز واستدارة الزوايا والشفافية من فوق بتنطبق على البطاقة دي كمان.</Text>
-        </Card>
+          <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 4 }}>لو الجهاز مش بيدعم الإضافة من جوه التطبيق، ضيفه من قائمة الويدجت في الشاشة الرئيسية.</Text>
 
-        <Section icon="grid">كارت العدّاد الكبير</Section>
-        <Card>
-          <ToggleRow label="اسم اليوم بخط الرقعة فوق العدّاد" value={w.showDay !== false} onChange={(v) => editW((x) => { x.showDay = v; })} />
-          <ToggleRow label="عدّاد تنازلي بدل الساعة" value={w.countdown !== false} onChange={(v) => editW((x) => { x.countdown = v; })} />
-          <ToggleRow label="التاريخ الهجري" value={w.showHijri !== false} onChange={(v) => editW((x) => { x.showHijri = v; })} />
-          <ToggleRow label="التاريخ الميلادي" value={w.showGreg !== false} onChange={(v) => editW((x) => { x.showGreg = v; })} />
-          <ToggleRow label="المدينة" value={w.showCity !== false} onChange={(v) => editW((x) => { x.showCity = v; })} />
-          <ToggleRow label="الطقس (درجة الحرارة والأيقونة)" value={w.showWeather !== false} onChange={(v) => editW((x) => { x.showWeather = v; })} />
-          <ToggleRow label="الأيقونات (المنبه والدبوس)" value={w.showIcons !== false} onChange={(v) => editW((x) => { x.showIcons = v; })} />
           <Text style={s.lbl}>لون الكارت</Text>
-          <ColorPicker value={w.markBg || '#1B3560'} presets={BG} onChange={(c) => editW((x) => { x.markBg = c; })} />
-          <Text style={s.lbl}>استدارة الزوايا: {w.markRadius ?? 34}</Text>
-          <Slider value={(w.markRadius ?? 34) / 48} onChange={(v) => editW((x) => { x.markRadius = Math.round(v * 48); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
-          <Text style={s.lbl}>خلفية شفافة</Text>
+          <ColorPicker value={w.bg} presets={BG} onChange={(c) => editW((x) => { x.bg = c; })} />
+
+          <Text style={s.lbl}>الشفافية: {Math.round((w.alpha / 255) * 100)}%</Text>
+          <Slider value={w.alpha / 255} onChange={(v) => editW((x) => { x.alpha = Math.max(0, Math.round(v * 255)); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
           <View style={s.wrap}>
             <Chip label="شفاف تمامًا" on={w.alpha < 12} onPress={() => editW((x) => { x.alpha = 0; })} />
             <Chip label="معتم" on={w.alpha >= 12} onPress={() => editW((x) => { x.alpha = 235; })} />
           </View>
-          <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 4 }}>لو الشفافية صفر، الكارت مش بيرسم أي خلفية والكلام بيبقى أبيض بظل عشان يبان على أي ورق حيطة. التطبيق مش بيقدر يقرأ ألوان الورق اللي وراه.</Text>
+
+          <Text style={s.lbl}>اللي يظهر في السطر</Text>
+          <ToggleRow label="المدينة" value={w.showCity !== false} onChange={(v) => editW((x) => { x.showCity = v; })} />
+          <ToggleRow label="التاريخ الهجري" value={w.showHijri !== false} onChange={(v) => editW((x) => { x.showHijri = v; })} />
+          <ToggleRow label="التاريخ الميلادي" value={w.showGreg !== false} onChange={(v) => editW((x) => { x.showGreg = v; })} />
+          <ToggleRow label="درجة الحرارة والأيقونة" value={w.showWeather !== false} onChange={(v) => editW((x) => { x.showWeather = v; })} />
+
+          <Chip label={dirty ? 'حفظ التعديلات' : 'محفوظ'} on={dirty} onPress={() => { if (dirty) saveW(); }} style={{ alignSelf: 'flex-end', marginTop: 12, opacity: dirty ? 1 : 0.55 }} />
+          {dirty && <Text style={{ color: colors.muted, fontSize: 11.5, textAlign: 'right', marginTop: 6 }}>التعديلات مش هتظهر على الويدجت غير بعد ما تدوس حفظ.</Text>}
         </Card>
+
+        <Card>
+          <TouchableOpacity activeOpacity={0.85} onPress={() => setWMore(!wMore)} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>المزيد</Text>
+            <Text style={{ color: colors.muted, fontSize: 13 }}>{wMore ? 'إخفاء ▴' : 'لون الخط، الصورة، الزوايا، الأيقونات، الخط ▾'}</Text>
+          </TouchableOpacity>
+          {wMore && (<>
+            <Text style={s.lbl}>صورة خلفية للويدجت</Text>
+            <View style={s.wrap}>
+              <Chip label={photoBusy ? 'جاري التجهيز...' : w.photo ? 'تغيير الصورة' : 'اختيار صورة من الجوال'} on onPress={pickWidgetPhoto} />
+              {!!w.photo && <Chip label="إزالة الصورة" onPress={clearWidgetPhoto} />}
+            </View>
+            {!!w.photo && (
+              <View style={{ marginTop: 10, marginBottom: 6 }}>
+                <Text style={s.lbl}>قصّ الصورة</Text>
+                <PhotoCrop uri={w.photo} radius={w.radius} zoom={w.photoZoom || 1} cx={w.photoX ?? 0.5} cy={w.photoY ?? 0.5}
+                  onChange={(z, x, y) => editW((d) => { d.photoZoom = z; d.photoX = x; d.photoY = y; })} />
+              </View>
+            )}
+            <Text style={s.lbl}>لون الخط</Text>
+            <ColorPicker value={w.text} presets={TXT} onChange={(c) => editW((x) => { x.text = c; })} />
+            <ToggleRow label="ألوان تتأقلم مع الخلفية (أسود أو أبيض حسب الصورة)" value={w.auto !== false} onChange={(v) => editW((x) => { x.auto = v; })} />
+            <Text style={s.lbl}>لون التمييز (الصلاة القادمة)</Text>
+            <ColorPicker value={w.accent} presets={ACC} onChange={(c) => editW((x) => { x.accent = c; })} />
+            <Text style={s.lbl}>استدارة الزوايا: {w.radius}</Text>
+            <Slider value={w.radius / 48} onChange={(v) => editW((x) => { x.radius = Math.round(v * 48); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
+            <Text style={s.lbl}>شكل الأيقونات</Text>
+            <View style={s.wrap}>
+              <Chip label="بلون التمييز" on={(w.iconStyle || 'accent') === 'accent'} onPress={() => editW((x) => { x.iconStyle = 'accent'; })} />
+              <Chip label="بلون النص" on={w.iconStyle === 'text'} onPress={() => editW((x) => { x.iconStyle = 'text'; })} />
+              <Chip label="بدون أيقونات" on={w.iconStyle === 'none'} onPress={() => editW((x) => { x.iconStyle = 'none'; })} />
+            </View>
+            <Text style={s.lbl}>خط اسم الصلاة</Text>
+            <View style={s.wrap}>
+              <Chip label="المرعي" on={(w.font || 'almarai') === 'almarai'} onPress={() => editW((x) => { x.font = 'almarai'; })} />
+              <Chip label="رقعة" on={w.font === 'ruqaa'} onPress={() => editW((x) => { x.font = 'ruqaa'; })} />
+              <Chip label="أميري" on={w.font === 'amiri'} onPress={() => editW((x) => { x.font = 'amiri'; })} />
+            </View>
+            <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 4 }}>التلات خطوط مجانية برخصة OFL ومرفقة مع التطبيق.</Text>
+            <Text style={s.lbl}>لغة اسم المدينة</Text>
+            <View style={s.wrap}>
+              <Chip label="عربي" on={dCity === 'ar'} onPress={() => { setDCity('ar'); setDirty(true); }} />
+              <Chip label="English" on={dCity === 'en'} onPress={() => { setDCity('en'); setDirty(true); }} />
+            </View>
+
+            <Text style={s.lbl}>بطاقة المواقيت</Text>
+            <ToggleRow label="الأيقونات" value={w.showIcons !== false} onChange={(v) => editW((x) => { x.showIcons = v; })} />
+            <ToggleRow label="عدّاد تنازلي بدل الساعة" value={w.countdown !== false} onChange={(v) => editW((x) => { x.countdown = v; })} />
+            <ToggleRow label="تمييز الصلاة القادمة باللون" value={w.highlight !== false} onChange={(v) => editW((x) => { x.highlight = v; })} />
+            <Text style={s.lbl}>الصلوات اللي تظهر في الشريط السفلي</Text>
+            <View style={s.wrap}>
+              {PRAYER_ROWS.map((p) => (
+                <Chip key={p.k} label={p.l} on={(w.rowOn || {})[p.k] !== false} onPress={() => editW((x) => { const cur: any = { ...(x.rowOn || {}) }; cur[p.k] = cur[p.k] === false; x.rowOn = cur; })} />
+              ))}
+            </View>
+            <Text style={s.lbl}>لون أيقونات بطاقة المواقيت</Text>
+            <ColorPicker value={w.iconTint || w.accent} presets={ACC} onChange={(c) => editW((x) => { x.iconTint = c; })} />
+            <Text style={s.lbl}>لون خلفية بطاقة المواقيت</Text>
+            <ColorPicker value={w.prayBg || '#0B0B0E'} presets={BG} onChange={(c) => editW((x) => { x.prayBg = c; })} />
+            <Text style={s.lbl}>استدارة بطاقة المواقيت: {w.prayRadius ?? 36}</Text>
+            <Slider value={(w.prayRadius ?? 36) / 48} onChange={(v) => editW((x) => { x.prayRadius = Math.round(v * 48); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
+
+            <Text style={s.lbl}>كارت العدّاد الكبير</Text>
+            <ToggleRow label="اسم الصلاة بخط الرقعة فوق العدّاد" value={w.showDay !== false} onChange={(v) => editW((x) => { x.showDay = v; })} />
+            <ToggleRow label="الأيقونات (المنبه والدبوس)" value={w.showIcons !== false} onChange={(v) => editW((x) => { x.showIcons = v; })} />
+            <Text style={s.lbl}>لون كارت العدّاد</Text>
+            <ColorPicker value={w.markBg || '#1B3560'} presets={BG} onChange={(c) => editW((x) => { x.markBg = c; })} />
+            <Text style={s.lbl}>استدارة كارت العدّاد: {w.markRadius ?? 34}</Text>
+            <Slider value={(w.markRadius ?? 34) / 48} onChange={(v) => editW((x) => { x.markRadius = Math.round(v * 48); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
+            <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 6 }}>لون الخلفية والخط والتمييز والشفافية من فوق بتنطبق على كل الكروت. لو الشفافية صفر، الكارت مش بيرسم أي خلفية والكلام بيبقى أبيض بظل.</Text>
+          </>)}
+        </Card>
+
+        </>)}
 
         {tab === 'alerts' && (<>
         <Section icon="volume">التنبيهات والأذان</Section>
@@ -450,6 +468,14 @@ export default function SettingsScreen() {
             <Chip label={hasStorageAccess() ? 'الوصول للملفات: مفعّل' : 'اسمح بالوصول للملفات'} on={hasStorageAccess()} onPress={async () => { if (Number(Platform.Version) >= 30) openStorageSettings(); else { try { await PermissionsAndroid.requestMultiple([PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE, PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE]); } catch {} } }} />
           </View>
         </Card>
+        <Section icon="grid">تشخيص الويدجت</Section>
+        <Card>
+          <Text style={s.hint}>لو ويدجت قال «Problem loading widget» أو وقف عن التحديث، السجل هنا بيقول آخر مرة اتحدّث فيها فعلاً وإيه الخطأ اللي حصل. فيه زرار مشاركة يبعت السجل على الطول.</Text>
+          <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+            <Chip label="افتح السجل" on onPress={openDiag} />
+            <Chip label="امسح السجل" onPress={() => { clearWidgetLog(); setDiag(null); }} />
+          </View>
+        </Card>
         <TouchableOpacity activeOpacity={0.85} onPress={() => Linking.openURL('https://www.facebook.com/ibrahim.sobhy.5099?mibextid=ZbWKwL').catch(() => {})} style={s.devBtn}>
           <Icon name="heart" size={18} color={colors.bgTop} />
           <Text style={s.devTxt}>تواصل مع المطور</Text>
@@ -463,6 +489,20 @@ export default function SettingsScreen() {
         </TouchableOpacity>
         </>)}
       </ScrollView>
+      <Modal visible={diagOpen} transparent animationType="slide" onRequestClose={() => setDiagOpen(false)}>
+        <View style={s.diagWrap}>
+          <View style={s.diagCard}>
+            <Text style={s.diagTitle}>تشخيص الويدجت</Text>
+            <ScrollView style={{ maxHeight: 360 }}>
+              <Text style={s.diagBody}>{diagText()}</Text>
+            </ScrollView>
+            <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 12 }}>
+              <Chip label="شارك السجل" on onPress={() => { Share.share({ message: diagText() }).catch(() => {}); }} />
+              <Chip label="إغلاق" onPress={() => setDiagOpen(false)} />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -483,6 +523,10 @@ const s = lazyStyles(() => StyleSheet.create({
   licRow: { alignItems: 'center', paddingVertical: 14, marginTop: 6 },
   licTxt: { color: colors.muted, fontSize: 12.5 },
   ver: { color: colors.text, textAlign: 'center', fontSize: 15, fontWeight: '600' },
+  diagWrap: { flex: 1, backgroundColor: 'rgba(0,0,0,0.62)', justifyContent: 'flex-end' },
+  diagCard: { backgroundColor: colors.bgTop, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, paddingBottom: 26, borderWidth: 1, borderColor: colors.glassBorder },
+  diagTitle: { color: colors.text, fontSize: 16, fontWeight: '700', textAlign: 'right', marginBottom: 10 },
+  diagBody: { color: colors.muted, fontSize: 11.5, lineHeight: 17, textAlign: 'left' },
   theme: { alignItems: 'center', padding: 6, borderRadius: 14, borderWidth: 2, width: 74 },
   themeDot: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   preview: { position: 'absolute', top: 0, left: 0, right: 0, height: 120 },

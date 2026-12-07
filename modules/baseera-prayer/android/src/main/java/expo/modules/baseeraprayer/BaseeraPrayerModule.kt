@@ -44,6 +44,10 @@ class BaseeraPrayerModule : Module() {
       Core.importSound(ctx, src, title)
     }
 
+    Function("widgetLog") { WidgetLog.read(ctx) }
+
+    Function("clearWidgetLog") { WidgetLog.clear(ctx) }
+
     Function("canScheduleExact") {
       Core.canExact(ctx)
     }

@@ -30,10 +30,14 @@
             <View android:id="@+id/m_fade" android:layout_width="match_parent" android:layout_height="104dp"
                 android:layout_gravity="bottom" android:background="@drawable/baseera_fade_mark" />
             <TextView android:id="@+id/m_day" android:layout_width="match_parent" android:layout_height="match_parent"
-                android:gravity="bottom|center_horizontal" android:layout_marginBottom="26dp" android:includeFontPadding="false" android:singleLine="true" android:maxLines="1"
+                android:gravity="bottom|center_horizontal" android:layout_marginBottom="8dp" android:includeFontPadding="false" android:singleLine="true" android:maxLines="1"
                 android:textColor="#FFFFFFFF" android:textSize="52sp" android:fontFamily="@font/aref_ruqaa_bold"
                 android:autoSizeTextType="uniform" android:autoSizeMinTextSize="24sp" android:autoSizeMaxTextSize="68sp"
                 android:autoSizeStepGranularity="2sp" android:shadowColor="#99000000" android:shadowRadius="10" android:shadowDy="3" />
+            <ImageView android:id="@+id/m_dayimg" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="8dp"
+                android:layout_marginLeft="28dp" android:layout_marginRight="28dp"
+                android:adjustViewBounds="true" android:scaleType="fitCenter" android:visibility="gone" />
         </FrameLayout>
         <LinearLayout android:id="@+id/m_metaRow" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center" android:layoutDirection="rtl">

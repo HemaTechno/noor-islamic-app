@@ -5,6 +5,8 @@ type Native = {
   schedule(json: string): void;
   canScheduleExact(): boolean;
   refreshWidgets(): void;
+  widgetLog(): string;
+  clearWidgetLog(): void;
   importSound(src: string, title: string): string;
   openExactAlarmSettings(): void;
   isIgnoringBattery(): boolean;
@@ -51,6 +53,10 @@ const mod: Native | null = Platform.OS === 'android' ? requireOptionalNativeModu
 
 export const nativeSchedule = (json: string) => { try { mod?.schedule(json); } catch {} };
 export const refreshWidgets = () => { try { mod?.refreshWidgets(); } catch {} };
+export type WidgetLogData = { fails: { t: number; tag: string; w: number; h: number; err: string }[]; oks: Record<string, { t: number; w: number; h: number }> };
+/** Every widget draw that threw, newest first, plus the last time each widget drew fine. */
+export const widgetLog = (): WidgetLogData => { try { const r = mod ? mod.widgetLog() : ''; const o = JSON.parse(r || '{}'); return { fails: Array.isArray(o && o.fails) ? o.fails : [], oks: o && typeof o.oks === 'object' && o.oks ? o.oks : {} }; } catch { return { fails: [], oks: {} }; } };
+export const clearWidgetLog = () => { try { mod?.clearWidgetLog(); } catch {} };
 export const canScheduleExact = (): boolean => { try { return mod ? mod.canScheduleExact() : true; } catch { return true; } };
 export const openExactAlarmSettings = () => { try { mod?.openExactAlarmSettings(); } catch {} };
 export const nativeImportSound = (src: string, title: string): string | null => { try { return mod ? mod.importSound(src, title) : null; } catch { return null; } };

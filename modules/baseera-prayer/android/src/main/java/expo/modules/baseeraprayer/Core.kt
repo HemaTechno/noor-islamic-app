@@ -792,6 +792,26 @@ object Core {
     }
   }
 
+  /**
+   * The place the cards show: the name saved with the schedule, else the last name we ever resolved,
+   * else the coordinates the schedule carries. Before this, a card with no saved name lost the whole
+   * city segment and the pin, which read as a broken card.
+   */
+  fun cityLabel(ctx: Context, data: JSONObject?): String {
+    val saved = (data?.optString("city", "") ?: "").trim()
+    val sp = try { ctx.getSharedPreferences("baseera_city", Context.MODE_PRIVATE) } catch (e: Throwable) { null }
+    if (saved.isNotEmpty()) {
+      try { if (sp != null && sp.getString("name", "") != saved) sp.edit().putString("name", saved).apply() } catch (e: Throwable) {}
+      return saved
+    }
+    val last = try { sp?.getString("name", "").orEmpty() } catch (e: Throwable) { "" }
+    if (last.isNotEmpty()) return last
+    val lat = data?.optDouble("lat", Double.NaN) ?: Double.NaN
+    val lon = data?.optDouble("lon", Double.NaN) ?: Double.NaN
+    if (lat.isNaN() || lon.isNaN()) return ""
+    return String.format(java.util.Locale.US, "%.2f, %.2f", lat, lon)
+  }
+
   fun styleBg(ctx: Context, rv: RemoteViews, w: JSONObject?, kind: Int) {
     // alpha 0 means a truly transparent card: draw no fill at all, leave the wallpaper visible
     if ((w?.optInt("alpha", 215) ?: 215) < 12) {
@@ -859,7 +879,7 @@ object Core {
       rv.setInt(R.id.btn_alarm, "setAlpha", if (enabled) 255 else 90)
       rv.setInt(R.id.btn_alarm, "setColorFilter", accent)
       rv.setInt(R.id.btn_refresh, "setColorFilter", soft)
-      rv.setTextViewText(R.id.city, if (showCity) (data?.optString("city", "") ?: "") else "")
+      rv.setTextViewText(R.id.city, if (showCity) cityLabel(ctx, data) else "")
       rv.setTextColor(R.id.city, textC)
       rv.setTextColor(R.id.hijri, soft)
     } else if (kind == 2) {
@@ -900,7 +920,7 @@ object Core {
       when (page) {
         1 -> { title = "مواقيت اليوم"; if (kind == 1) { l1 = tt("fajr") + sep + tt("sunrise"); l2 = tt("dhuhr") + sep + tt("asr") } else { l1 = tt("fajr") + "\n" + tt("sunrise") + "\n" + tt("dhuhr") } }
         2 -> { title = "مواقيت اليوم"; if (kind == 1) { l1 = tt("maghrib") + sep + tt("isha"); l2 = "" } else { l1 = tt("asr") + "\n" + tt("maghrib") + "\n" + tt("isha") } }
-        3 -> { title = (realNext ?: next).hijri; l1 = try { java.text.SimpleDateFormat("EEEE d MMMM", Locale("ar")).format(Date(now)) } catch (e: Throwable) { "" }; l2 = if (showCity) (data?.optString("city", "") ?: "") else "" }
+        3 -> { title = (realNext ?: next).hijri; l1 = try { java.text.SimpleDateFormat("EEEE d MMMM", Locale("ar")).format(Date(now)) } catch (e: Throwable) { "" }; l2 = if (showCity) cityLabel(ctx, data) else "" }
         else -> { title = "سلسلة الصلاة"; l1 = if (curStreak > 0) "" + curStreak + " يوم متتالي" else "ابدأ سلسلتك"; l2 = "" }
       }
       rv.setTextViewText(R.id.next_label, title)

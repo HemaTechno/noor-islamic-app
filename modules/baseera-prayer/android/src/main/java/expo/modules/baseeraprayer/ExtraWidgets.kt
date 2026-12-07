@@ -42,8 +42,15 @@ object ExtraWidgets {
 
   /** A widget that fails to draw used to keep its old picture with no trace. Now it is logged and a plain card is drawn. */
   fun safeDraw(ctx: Context, tag: String, provider: Class<*>, layout: Int, dayId: Int, draw: () -> Unit) {
-    try { draw(); return } catch (e: Throwable) {
+    try {
+      draw()
+      val (ow, oh) = sizeOf(ctx, provider)
+      WidgetLog.ok(ctx, tag, ow, oh)
+      return
+    } catch (e: Throwable) {
       android.util.Log.e(TAG, "draw failed: $tag", e)
+      val (fw, fh) = sizeOf(ctx, provider)
+      WidgetLog.fail(ctx, tag, e, fw, fh)
     }
     try {
       val all = ids(ctx, provider)
@@ -57,11 +64,11 @@ object ExtraWidgets {
   }
 
   fun updateAll(ctx: Context) {
-    try { quran(ctx) } catch (e: Throwable) { android.util.Log.e(TAG, "quran widget", e) }
-    try { ayah(ctx) } catch (e: Throwable) { android.util.Log.e(TAG, "ayah widget", e) }
-    try { dhikr(ctx) } catch (e: Throwable) { android.util.Log.e(TAG, "dhikr widget", e) }
-    try { streak(ctx) } catch (e: Throwable) { android.util.Log.e(TAG, "streak widget", e) }
-    try { count(ctx) } catch (e: Throwable) { android.util.Log.e(TAG, "count widget", e) }
+    try { quran(ctx) } catch (e: Throwable) { android.util.Log.e(TAG, "quran widget", e); WidgetLog.fail(ctx, "updateAll:quran", e) }
+    try { ayah(ctx) } catch (e: Throwable) { android.util.Log.e(TAG, "ayah widget", e); WidgetLog.fail(ctx, "updateAll:ayah", e) }
+    try { dhikr(ctx) } catch (e: Throwable) { android.util.Log.e(TAG, "dhikr widget", e); WidgetLog.fail(ctx, "updateAll:dhikr", e) }
+    try { streak(ctx) } catch (e: Throwable) { android.util.Log.e(TAG, "streak widget", e); WidgetLog.fail(ctx, "updateAll:streak", e) }
+    try { count(ctx) } catch (e: Throwable) { android.util.Log.e(TAG, "count widget", e); WidgetLog.fail(ctx, "updateAll:count", e) }
     try { safeDraw(ctx, "day", DayWidgetProvider::class.java, R.layout.baseera_w_day2, R.id.d_day) { day(ctx) } } catch (e: Throwable) {}
     try { safeDraw(ctx, "dayBig", DayBigWidgetProvider::class.java, R.layout.baseera_w_dayb2, R.id.b_day) { dayBig(ctx) } } catch (e: Throwable) {}
     try { safeDraw(ctx, "dayMark", DayMarkWidgetProvider::class.java, R.layout.baseera_w_daym3, R.id.m_day) { dayMark(ctx) } } catch (e: Throwable) {}
@@ -79,6 +86,15 @@ object ExtraWidgets {
   }
 
   private fun dayName(): String = try { java.text.SimpleDateFormat("EEEE", java.util.Locale("ar")).format(java.util.Date()) } catch (e: Throwable) { "" }
+
+  /** "Sun 07:00 AM": the weekday and the time the next prayer lands, the way the countdown card's top line reads. */
+  private fun topLine(e: Entry): String {
+    return try {
+      val day = java.text.SimpleDateFormat("EEE", java.util.Locale.US).format(java.util.Date(e.t))
+      val time = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.US).format(java.util.Date(e.t))
+      day + " " + time
+    } catch (t: Throwable) { e.n + "  " + hm(e.t) }
+  }
 
   /** The reference cards use Latin digits: 25 فبراير | 6 رمضان 1447, 07:10. */
   private fun lat(v: String): String {
@@ -335,10 +351,18 @@ object ExtraWidgets {
       return
     }
     rv.setTextColor(R.id.m_top, if (transparent) 0xFFFFFFFF.toInt() else text)
-    rv.setTextViewText(R.id.m_top, if (next != null) next.n + "  " + hm(next.t) else "")
+    rv.setTextViewText(R.id.m_top, if (next != null) topLine(next) else "")
+    // The big word is the next prayer's name. الظهر ships as the traced wordmark (vector, with the PNG as
+    // the fallback below API 24); the other four stay on Aref Ruqaa until their own traces arrive.
+    val traced = next != null && next.k == "dhuhr"
+    if (traced) {
+      rv.setImageViewResource(R.id.m_dayimg, if (Build.VERSION.SDK_INT >= 24) R.drawable.baseera_name_dhuhr else R.drawable.baseera_name_dhuhr_png)
+      try { rv.setInt(R.id.m_dayimg, "setColorFilter", if (transparent) 0xFFFFFFFF.toInt() else text) } catch (e: Throwable) {}
+    }
+    rv.setViewVisibility(R.id.m_dayimg, if (showDay && traced) android.view.View.VISIBLE else android.view.View.GONE)
     rv.setTextColor(R.id.m_day, if (transparent) 0xFFFFFFFF.toInt() else text)
-    rv.setTextViewText(R.id.m_day, dayName())
-    rv.setViewVisibility(R.id.m_day, if (showDay) android.view.View.VISIBLE else android.view.View.GONE)
+    rv.setTextViewText(R.id.m_day, if (next != null) next.n else "")
+    rv.setViewVisibility(R.id.m_day, if (showDay && !traced) android.view.View.VISIBLE else android.view.View.GONE)
     rv.setTextColor(R.id.m_big, if (transparent) 0xFFFFFFFF.toInt() else text)
     rv.setTextColor(R.id.m_clock, if (transparent) 0xFFFFFFFF.toInt() else text)
     if (next != null && useCountdown) {
@@ -355,26 +379,33 @@ object ExtraWidgets {
     }
     val greg = try { java.text.SimpleDateFormat("d MMMM", java.util.Locale("ar")).format(java.util.Date()) } catch (e: Throwable) { "" }
     val hij = next?.hijri ?: ""
-    val city = data.optString("city", "")
+    val city = Core.cityLabel(ctx, data)
+    // last weather reading for the saved city, straight from the cache so the draw never waits on the network
+    val wx = if (w?.optBoolean("showWeather", true) ?: true) Weather.cached(ctx) else null
+    // A narrow card used to lose the whole meta row. Now it loses the least important segment first, the
+    // Hijri date and then the pin glyph, and the temperature stays: "—" until a reading lands.
+    val showHij = showHijri && hij.isNotEmpty() && !narrow
+    val showPin = showIcons && showCity && city.isNotEmpty() && !narrow
+    val metaSp = if (narrow) 9.5f else 11.5f
     val parts = ArrayList<String>()
     if (showGreg && greg.isNotEmpty()) parts.add(greg)
-    if (showHijri && hij.isNotEmpty()) parts.add(hij)
+    if (showHij) parts.add(hij)
     if (showCity && city.isNotEmpty()) parts.add(city)
     val metaColor = if (transparent) 0xFFFFFFFF.toInt() else soft
     rv.setTextViewText(R.id.m_meta, parts.joinToString("  ·  "))
     rv.setTextColor(R.id.m_meta, metaColor)
-    // last weather reading for the saved city, straight from the cache so the draw never waits on the network
-    val wx = if (w?.optBoolean("showWeather", true) ?: true) Weather.cached(ctx) else null
+    try { rv.setTextViewTextSize(R.id.m_meta, android.util.TypedValue.COMPLEX_UNIT_SP, metaSp) } catch (e: Throwable) {}
+    rv.setTextViewText(R.id.m_wtemp, if (wx != null) lat("" + wx.temp) + "\u00B0" else "\u2014")
+    rv.setTextColor(R.id.m_wtemp, metaColor)
+    try { rv.setTextViewTextSize(R.id.m_wtemp, android.util.TypedValue.COMPLEX_UNIT_SP, metaSp) } catch (e: Throwable) {}
     if (wx != null) {
-      rv.setTextViewText(R.id.m_wtemp, lat("" + wx.temp) + "\u00B0")
-      rv.setTextColor(R.id.m_wtemp, metaColor)
       rv.setImageViewResource(R.id.m_wicon, Weather.icon(wx.code))
       try { rv.setInt(R.id.m_wicon, "setColorFilter", if (transparent) 0xFFFFFFFF.toInt() else iconTint) } catch (e: Throwable) {}
     }
-    rv.setViewVisibility(R.id.m_wtemp, if (wx != null) android.view.View.VISIBLE else android.view.View.GONE)
+    rv.setViewVisibility(R.id.m_wtemp, android.view.View.VISIBLE)
     rv.setViewVisibility(R.id.m_wicon, if (wx != null) android.view.View.VISIBLE else android.view.View.GONE)
-    rv.setViewVisibility(R.id.m_metaRow, if ((parts.isEmpty() && wx == null) || narrow) android.view.View.GONE else android.view.View.VISIBLE)
-    rv.setViewVisibility(R.id.m_pin, if (showIcons && showCity && city.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
+    rv.setViewVisibility(R.id.m_metaRow, if (parts.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE)
+    rv.setViewVisibility(R.id.m_pin, if (showPin) android.view.View.VISIBLE else android.view.View.GONE)
     rv.setViewVisibility(R.id.m_alarm, if (showIcons) android.view.View.VISIBLE else android.view.View.GONE)
     if (showIcons) { try { rv.setInt(R.id.m_pin, "setColorFilter", iconTint) } catch (e: Throwable) {}; try { rv.setInt(R.id.m_alarm, "setColorFilter", iconTint) } catch (e: Throwable) {} }
     rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
@@ -408,7 +439,7 @@ object ExtraWidgets {
     rv.setTextColor(R.id.r_lbl, accent)
     rv.setTextColor(R.id.r_time, accent)
     try { rv.setInt(R.id.r_div, "setBackgroundColor", (text and 0x00FFFFFF) or 0x33000000) } catch (e: Throwable) {}
-    rv.setTextViewText(R.id.r_city, data.optString("city", ""))
+    rv.setTextViewText(R.id.r_city, Core.cityLabel(ctx, data))
     rv.setTextColor(R.id.r_city, soft)
     try {
       rv.setChronometer(R.id.r_time, android.os.SystemClock.elapsedRealtime() + Math.max(0L, target - now), null, true)
