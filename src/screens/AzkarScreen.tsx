@@ -2,13 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
-import { azkar, Category } from '../data/azkar';
+import { azkar, azkarSource, Category } from '../data/azkar';
 import { Screen, Glass } from '../components/Glass';
 import { Title, useTopPad } from '../components/ui';
 import { colors, lazyStyles } from '../theme';
 import { Icon, IconName } from '../components/Icon';
 
-const ICON: Record<string, IconName> = { morning: 'sunrise', evening: 'sunset', 'after-prayer': 'mosque', sleep: 'moon', wake: 'clock', salawat: 'sparkles', istighfar: 'heart', food: 'utensils', home: 'star', mosque: 'cube', travel: 'location', distress: 'leaf' };
+const ICON: Record<string, IconName> = { morning: 'sunrise', evening: 'sunset', 'after-prayer': 'mosque', sleep: 'moon', wake: 'clock', salawat: 'sparkles', istighfar: 'heart', food: 'utensils', home: 'star', mosque: 'cube', travel: 'location', distress: 'leaf', tasbih: 'tasbih', karb: 'flame', istikharah: 'compass', debt: 'hand' };
 
 const today = () => {
   const d = new Date();
@@ -89,6 +89,7 @@ export default function AzkarScreen() {
               );
             })}
           </View>
+          <Text style={s.source}>المصدر: {azkarSource}</Text>
         </ScrollView>
       </Screen>
     );
@@ -130,6 +131,7 @@ export default function AzkarScreen() {
           return (
             <Glass key={i} style={[s.card, isDone && s.cardDone]} onPress={() => bump(cat, i)}>
               <Text style={[s.text, isDone && { color: colors.muted }]}>{d.text}</Text>
+              {!!d.note && <Text style={s.note}>{d.note}</Text>}
               <View style={s.cardFoot}>
                 {isDone ? (
                   <View style={s.donePill}>
@@ -182,6 +184,8 @@ const s = lazyStyles(() => StyleSheet.create({
   cardDone: { opacity: 0.55 },
   text: { color: colors.text, fontSize: 20, lineHeight: 36, textAlign: 'right' },
   cardFoot: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
+  note: { color: colors.muted, fontSize: 13, lineHeight: 22, textAlign: 'right', marginTop: 8 },
+  source: { color: colors.muted, fontSize: 11, textAlign: 'center', marginTop: 6, opacity: 0.7 },
   leftPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder },
   leftTxt: { color: colors.gold, fontSize: 12 },
   dots: { flexDirection: 'row-reverse', gap: 3 },

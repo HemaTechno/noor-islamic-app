@@ -1,0 +1,242 @@
+import React, { useEffect, useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { Screen, Glass } from '../components/Glass';
+import { Title, useTopPad } from '../components/ui';
+import { colors, lazyStyles } from '../theme';
+import { Icon } from '../components/Icon';
+import { Wird, Group, loadWird, saveWird, addPages, todayKey, createGroup, joinGroup, fetchGroup, markRead, leaveGroup } from '../wird';
+
+export default function WirdScreen() {
+  const topPad = useTopPad();
+  const [w, setW] = useState<Wird | null>(null);
+  const [group, setGroup] = useState<Group | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [gName, setGName] = useState('ورد العيلة');
+  const [me, setMe] = useState('أنا');
+  const [code, setCode] = useState('');
+
+  useEffect(() => {
+    loadWird().then(setW);
+  }, []);
+
+  useEffect(() => {
+    if (!w?.group) return;
+    sync(w.group.code);
+  }, [w?.group?.code]);
+
+  const sync = async (c: string) => {
+    try {
+      const g = await fetchGroup(c);
+      setGroup(g);
+      setErr('');
+      if (w?.group) {
+        const next = await saveWird({ ...w, group: { ...w.group, lastSync: Date.now() } });
+        setW(next);
+      }
+    } catch {
+      setErr('مفيش نت دلوقتي، هيتزامن أول ما يرجع');
+    }
+  };
+
+  if (!w) {
+    return (
+      <Screen>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={colors.gold} />
+        </View>
+      </Screen>
+    );
+  }
+
+  const done = w.days[todayKey()] || 0;
+  const pct = Math.min(100, Math.round((done / Math.max(1, w.target)) * 100));
+  const finished = done >= w.target;
+  const myTurn = group?.turn?.id && w.group?.memberId === group.turn.id;
+
+  const bump = async (n: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const next = await addPages(w, n);
+    setW(next);
+    if (next.days[todayKey()] >= next.target && w.group) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      try {
+        const g = await markRead(w.group.code, w.group.memberId);
+        setGroup(g);
+      } catch {}
+    }
+  };
+
+  const doCreate = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      const r = await createGroup(gName.trim() || 'ورد', me.trim() || 'أنا');
+      const next = await saveWird({ ...w, group: { code: r.code, memberId: r.memberId, name: gName.trim(), lastSync: Date.now() } });
+      setW(next);
+      setGroup(r.group);
+    } catch {
+      setErr('مش عارف أعمل المجموعة، اتأكد من النت');
+    }
+    setBusy(false);
+  };
+
+  const doJoin = async () => {
+    if (code.trim().length < 4) return;
+    setBusy(true);
+    setErr('');
+    try {
+      const r = await joinGroup(code.trim().toUpperCase(), me.trim() || 'أنا');
+      const next = await saveWird({ ...w, group: { code: r.code, memberId: r.memberId, name: r.group.name, lastSync: Date.now() } });
+      setW(next);
+      setGroup(r.group);
+      setCode('');
+    } catch (e: any) {
+      setErr(e?.message === 'not_found' ? 'الكود غلط' : 'مش عارف أدخل المجموعة');
+    }
+    setBusy(false);
+  };
+
+  const doLeave = async () => {
+    if (!w.group) return;
+    try {
+      await leaveGroup(w.group.code, w.group.memberId);
+    } catch {}
+    const next = await saveWird({ ...w, group: null });
+    setW(next);
+    setGroup(null);
+  };
+
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={[s.container, { paddingTop: topPad, paddingBottom: 140 }]}>
+        <Title icon="flame">الورد اليومي</Title>
+
+        {/* today */}
+        <Glass style={s.today}>
+          <View style={s.row}>
+            <Text style={s.todayNum}>{done} / {w.target}</Text>
+            <Text style={s.todayLbl}>صفحات النهاردة</Text>
+          </View>
+          <View style={s.track}>
+            <View style={[s.fill, { width: `${pct}%`, backgroundColor: finished ? colors.primary : colors.gold }]} />
+          </View>
+          <View style={s.btns}>
+            <TouchableOpacity style={s.chip} onPress={() => bump(1)}><Text style={s.chipTxt}>+١</Text></TouchableOpacity>
+            <TouchableOpacity style={s.chip} onPress={() => bump(2)}><Text style={s.chipTxt}>+٢</Text></TouchableOpacity>
+            <TouchableOpacity style={s.chip} onPress={() => bump(5)}><Text style={s.chipTxt}>+٥</Text></TouchableOpacity>
+            <TouchableOpacity style={[s.chip, s.chipGhost]} onPress={() => bump(-1)}><Text style={s.chipTxt}>تراجع</Text></TouchableOpacity>
+          </View>
+          {finished && (
+            <View style={s.doneRow}>
+              <Icon name="checkCircle" size={16} color={colors.primary} />
+              <Text style={s.doneTxt}>ورد النهاردة خلص</Text>
+            </View>
+          )}
+        </Glass>
+
+        {/* streak */}
+        <Glass style={s.streak}>
+          <View style={s.row}>
+            <View style={s.streakItem}>
+              <Text style={s.streakNum}>{w.streak}</Text>
+              <Text style={s.streakLbl}>يوم متواصل</Text>
+            </View>
+            <View style={s.streakDiv} />
+            <View style={s.streakItem}>
+              <Text style={s.streakNum}>{w.best}</Text>
+              <Text style={s.streakLbl}>أطول مدة</Text>
+            </View>
+          </View>
+        </Glass>
+
+        {/* group */}
+        <Text style={s.section}>الورد مع الأصحاب</Text>
+        {err ? <Text style={s.err}>{err}</Text> : null}
+
+        {!w.group && (
+          <>
+            <Glass style={s.card}>
+              <Text style={s.cardTitle}>اعمل مجموعة</Text>
+              <TextInput value={gName} onChangeText={setGName} placeholder="اسم المجموعة" placeholderTextColor={colors.muted} style={s.input} textAlign="right" />
+              <TextInput value={me} onChangeText={setMe} placeholder="اسمك" placeholderTextColor={colors.muted} style={s.input} textAlign="right" />
+              <TouchableOpacity style={s.primaryBtn} onPress={doCreate} disabled={busy}>
+                <Text style={s.primaryTxt}>{busy ? '...' : 'اعمل المجموعة'}</Text>
+              </TouchableOpacity>
+            </Glass>
+            <Glass style={s.card}>
+              <Text style={s.cardTitle}>ادخل بكود</Text>
+              <TextInput value={code} onChangeText={setCode} placeholder="كود المجموعة" placeholderTextColor={colors.muted} style={s.input} textAlign="right" autoCapitalize="characters" />
+              <TouchableOpacity style={[s.primaryBtn, s.ghostBtn]} onPress={doJoin} disabled={busy}>
+                <Text style={s.primaryTxt}>ادخل</Text>
+              </TouchableOpacity>
+            </Glass>
+          </>
+        )}
+
+        {w.group && (
+          <Glass style={s.card}>
+            <View style={s.row}>
+              <Text style={s.code}>{w.group.code}</Text>
+              <Text style={s.cardTitle}>كود المجموعة</Text>
+            </View>
+            <Text style={s.hint}>ابعت الكود ده لأصحابك يدخلوا بيه</Text>
+            {myTurn && <Text style={s.turnMe}>الدور النهاردة عليك</Text>}
+            {group?.turn && !myTurn && <Text style={s.hint}>الدور النهاردة على {group.turn.name}</Text>}
+            {!group && <ActivityIndicator color={colors.gold} style={{ marginTop: 10 }} />}
+            {group?.members.map((m) => (
+              <View key={m.id} style={s.member}>
+                <View style={s.memberLeft}>
+                  {m.readToday ? <Icon name="checkCircle" size={16} color={colors.primary} /> : <Icon name="clock" size={16} color={colors.muted} />}
+                  <Text style={s.memberStreak}>{m.streak}</Text>
+                </View>
+                <Text style={s.memberName}>{m.name}{m.id === w.group?.memberId ? ' (أنت)' : ''}</Text>
+              </View>
+            ))}
+            <View style={s.btns}>
+              <TouchableOpacity style={s.chip} onPress={() => sync(w.group!.code)}><Text style={s.chipTxt}>تحديث</Text></TouchableOpacity>
+              <TouchableOpacity style={[s.chip, s.chipGhost]} onPress={doLeave}><Text style={s.chipTxt}>اخرج</Text></TouchableOpacity>
+            </View>
+          </Glass>
+        )}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const s = lazyStyles(() => StyleSheet.create({
+  container: { padding: 16, paddingBottom: 140 },
+  today: { padding: 16, marginBottom: 12 },
+  row: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
+  todayNum: { color: colors.text, fontSize: 26, fontWeight: '700' },
+  todayLbl: { color: colors.muted, fontSize: 13 },
+  track: { height: 8, borderRadius: 4, backgroundColor: colors.glassBorder, marginTop: 12, overflow: 'hidden' },
+  fill: { height: 8, borderRadius: 4 },
+  btns: { flexDirection: 'row-reverse', gap: 8, marginTop: 14, flexWrap: 'wrap' },
+  chip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.gold + '22', borderWidth: 1, borderColor: colors.gold + '66' },
+  chipGhost: { backgroundColor: 'transparent', borderColor: colors.glassBorder },
+  chipTxt: { color: colors.text, fontSize: 14 },
+  doneRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, marginTop: 12 },
+  doneTxt: { color: colors.primary, fontSize: 13 },
+  streak: { padding: 14, marginBottom: 18 },
+  streakItem: { flex: 1, alignItems: 'center' },
+  streakNum: { color: colors.gold, fontSize: 24, fontWeight: '700' },
+  streakLbl: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  streakDiv: { width: 1, height: 34, backgroundColor: colors.glassBorder },
+  section: { color: colors.text, fontSize: 17, textAlign: 'right', marginBottom: 10, fontWeight: '600' },
+  card: { padding: 14, marginBottom: 12 },
+  cardTitle: { color: colors.text, fontSize: 15, textAlign: 'right' },
+  input: { backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 12, paddingHorizontal: 12, height: 44, color: colors.text, fontSize: 14, marginTop: 10 },
+  primaryBtn: { marginTop: 12, backgroundColor: colors.primary + '33', borderWidth: 1, borderColor: colors.primary + '88', borderRadius: 12, height: 44, alignItems: 'center', justifyContent: 'center' },
+  ghostBtn: { backgroundColor: colors.gold + '22', borderColor: colors.gold + '66' },
+  primaryTxt: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  code: { color: colors.gold, fontSize: 22, fontWeight: '700', letterSpacing: 4 },
+  hint: { color: colors.muted, fontSize: 12, textAlign: 'right', marginTop: 6 },
+  turnMe: { color: colors.primary, fontSize: 14, textAlign: 'right', marginTop: 8, fontWeight: '600' },
+  member: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.glassBorder, marginTop: 10 },
+  memberLeft: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8 },
+  memberName: { color: colors.text, fontSize: 15 },
+  memberStreak: { color: colors.gold, fontSize: 13 },
+  err: { color: '#FF8A80', fontSize: 12, textAlign: 'right', marginBottom: 8 },
+}));

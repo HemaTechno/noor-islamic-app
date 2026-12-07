@@ -1,0 +1,106 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// الورد اليومي: the personal ward lives entirely on the phone. A group is an
+// invite code plus a member token; the server only holds who read on which day,
+// so the app works with no network and syncs when it can.
+
+export const API = 'https://baseera-ward.hematechno-baseera.workers.dev';
+
+export type Group = {
+  code: string;
+  name: string;
+  today: string;
+  turn: { id: string; name: string } | null;
+  members: { id: string; name: string; streak: number; readToday: boolean; last: string | null }[];
+};
+
+export type Wird = {
+  target: number; // pages a day
+  time: string; // 'HH:MM' reminder
+  days: Record<string, number>; // date -> pages read
+  streak: number;
+  best: number;
+  group: { code: string; memberId: string; name: string; lastSync: number } | null;
+};
+
+const KEY = 'wird-v1';
+
+export const emptyWird: Wird = { target: 4, time: '21:00', days: {}, streak: 0, best: 0, group: null };
+
+const iso = (d = new Date()) => {
+  const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return x.toISOString().slice(0, 10);
+};
+export const todayKey = () => iso();
+const shift = (day: string, n: number) => {
+  const d = new Date(day + 'T12:00:00');
+  d.setDate(d.getDate() + n);
+  return iso(d);
+};
+
+export function streakOf(days: Record<string, number>, target: number) {
+  const t = todayKey();
+  let cursor = (days[t] || 0) >= target ? t : shift(t, -1);
+  let n = 0;
+  while ((days[cursor] || 0) >= target) {
+    n++;
+    cursor = shift(cursor, -1);
+  }
+  return n;
+}
+
+export async function loadWird(): Promise<Wird> {
+  try {
+    const raw = await AsyncStorage.getItem(KEY);
+    if (!raw) return { ...emptyWird };
+    const w = JSON.parse(raw) as Wird;
+    return { ...emptyWird, ...w };
+  } catch {
+    return { ...emptyWird };
+  }
+}
+
+export async function saveWird(w: Wird): Promise<Wird> {
+  const streak = streakOf(w.days, w.target);
+  const next = { ...w, streak, best: Math.max(w.best || 0, streak) };
+  await AsyncStorage.setItem(KEY, JSON.stringify(next));
+  return next;
+}
+
+export async function addPages(w: Wird, pages: number): Promise<Wird> {
+  const t = todayKey();
+  const next = { ...w, days: { ...w.days, [t]: Math.max(0, (w.days[t] || 0) + pages) } };
+  return saveWird(next);
+}
+
+async function call(path: string, init?: RequestInit) {
+  const res = await fetch(API + path, {
+    ...init,
+    headers: { 'content-type': 'application/json', ...(init?.headers || {}) },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as any)?.error || 'network');
+  return data;
+}
+
+export const createGroup = (groupName: string, memberName: string) =>
+  call('/g', { method: 'POST', body: JSON.stringify({ name: groupName, member: memberName }) }) as Promise<{
+    code: string;
+    memberId: string;
+    group: Group;
+  }>;
+
+export const joinGroup = (code: string, memberName: string) =>
+  call(`/g/${code}/join`, { method: 'POST', body: JSON.stringify({ name: memberName }) }) as Promise<{
+    code: string;
+    memberId: string;
+    group: Group;
+  }>;
+
+export const fetchGroup = (code: string) => call(`/g/${code}`) as Promise<Group>;
+
+export const markRead = (code: string, memberId: string, date = todayKey()) =>
+  call(`/g/${code}/read`, { method: 'POST', body: JSON.stringify({ memberId, date }) }) as Promise<Group>;
+
+export const leaveGroup = (code: string, memberId: string) =>
+  call(`/g/${code}/leave`, { method: 'POST', body: JSON.stringify({ memberId }) }) as Promise<Group>;
