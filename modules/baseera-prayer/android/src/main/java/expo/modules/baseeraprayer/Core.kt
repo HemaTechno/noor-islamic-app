@@ -157,8 +157,12 @@ object Core {
     }
   }
 
-  /** Average brightness of the widget background: the user's photo when there is one, otherwise the chosen colour. */
-  fun bgBrightness(ctx: Context, w: JSONObject?): Double {
+  /**
+   * Luminance of the band the widget text sits on: average, darkest and brightest sample (0..1).
+   * Sampling only the top 65% matters: a bright sky over a dark ground would otherwise average out
+   * to a mid tone that matches neither.
+   */
+  fun bgRange(ctx: Context, w: JSONObject?): DoubleArray {
     try {
       val photo = (w?.optString("photo", "") ?: "").removePrefix("file://")
       if (photo.isNotEmpty()) {
@@ -170,37 +174,112 @@ object Core {
           if (bmp != null) {
             var sum = 0.0
             var n = 0
+            var mn = 1.0
+            var mx = 0.0
             val stepX = Math.max(1, bmp.width / 12)
             val stepY = Math.max(1, bmp.height / 12)
+            val bandH = Math.max(1, (bmp.height * 0.65).toInt())
             var y = 0
-            while (y < bmp.height) {
+            while (y < bandH) {
               var x = 0
               while (x < bmp.width) {
                 val c = bmp.getPixel(x, y)
-                sum += (0.2126 * android.graphics.Color.red(c) + 0.7152 * android.graphics.Color.green(c) + 0.0722 * android.graphics.Color.blue(c)) / 255.0
+                // drawBg lays a 125/255 black scrim over the photo: the text sits on the darkened result
+                val l = (0.2126 * android.graphics.Color.red(c) + 0.7152 * android.graphics.Color.green(c) + 0.0722 * android.graphics.Color.blue(c)) / 255.0 * (1.0 - 125.0 / 255.0)
+                sum += l
+                if (l < mn) mn = l
+                if (l > mx) mx = l
                 n++
                 x += stepX
               }
               y += stepY
             }
             try { bmp.recycle() } catch (e: Throwable) {}
-            if (n > 0) return sum / n
+            if (n > 0) return doubleArrayOf(sum / n, mn, mx)
           }
         }
       }
     } catch (e: Throwable) {}
     val c = parseColor(w?.optString("bg", "#0F1D3A"), 0xFF0F1D3A.toInt())
-    return (0.2126 * android.graphics.Color.red(c) + 0.7152 * android.graphics.Color.green(c) + 0.0722 * android.graphics.Color.blue(c)) / 255.0
+    val l = (0.2126 * android.graphics.Color.red(c) + 0.7152 * android.graphics.Color.green(c) + 0.0722 * android.graphics.Color.blue(c)) / 255.0
+    return doubleArrayOf(l, l, l)
+  }
+
+  fun bgBrightness(ctx: Context, w: JSONObject?): Double = bgRange(ctx, w)[0]
+
+  fun grey(l: Double): Int {
+    val v = (l * 255.0).toInt().coerceIn(0, 255)
+    return android.graphics.Color.rgb(v, v, v)
+  }
+
+  /** WCAG contrast ratio between two colours, 1..21. */
+  fun contrastRatio(a: Int, b: Int): Double {
+    fun ch(v: Int): Double { val s = v / 255.0; return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4) }
+    fun lum(c: Int): Double = 0.2126 * ch(android.graphics.Color.red(c)) + 0.7152 * ch(android.graphics.Color.green(c)) + 0.0722 * ch(android.graphics.Color.blue(c))
+    val l1 = lum(a)
+    val l2 = lum(b)
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+  }
+
+  /** A grey standing for the background behind the text, so contrast can be computed from the sampled brightness. */
+  fun bgGrey(ctx: Context, w: JSONObject?): Int {
+    val v = (bgBrightness(ctx, w) * 255.0).toInt().coerceIn(0, 255)
+    return android.graphics.Color.rgb(v, v, v)
   }
 
   /**
-   * Text colour for the widgets. With "auto" on (the default) it is picked from the background brightness,
-   * so the widget stays readable over any wallpaper or photo the user chooses.
+   * Auto: whichever text colour reads better across the whole band behind it. The worst sample
+   * decides, so a bright window in one corner cannot make white text vanish; when no single colour
+   * can clear 3:1 everywhere (a photo with both a bright sky and a dark ground), the average decides.
    */
   fun widgetText(ctx: Context, w: JSONObject?): Int {
     val manual = parseColor(w?.optString("text", "#FFFFFF"), 0xFFFFFFFF.toInt())
     if (w == null || !w.optBoolean("auto", true)) return manual
-    return if (bgBrightness(ctx, w) > 0.58) 0xFF0B1014.toInt() else 0xFFFFFFFF.toInt()
+    val r = bgRange(ctx, w)
+    val dark = 0xFF0B1014.toInt()
+    val light = 0xFFFFFFFF.toInt()
+    val worstDark = Math.min(contrastRatio(dark, grey(r[1])), contrastRatio(dark, grey(r[2])))
+    val worstLight = Math.min(contrastRatio(light, grey(r[1])), contrastRatio(light, grey(r[2])))
+    val pick = if (worstDark >= worstLight) dark else light
+    val best = Math.max(worstDark, worstLight)
+    if (best >= 3.0) return pick
+    val bg = grey(r[0])
+    return if (contrastRatio(dark, bg) >= contrastRatio(light, bg)) dark else light
+  }
+
+  /**
+   * Secondary text keeps the main colour but at reduced weight, unless that would drop it under
+   * 4.5:1 on the background behind it, in which case it stays at full strength.
+   */
+  fun softText(ctx: Context, w: JSONObject?, text: Int, alpha: Int = 0xB3): Int {
+    if (w == null || !w.optBoolean("auto", true)) return (text and 0x00FFFFFF) or (alpha shl 24)
+    val bg = grey(bgRange(ctx, w)[0])
+    val af = alpha / 255.0
+    fun mix(c: Int): Int {
+      val r = (android.graphics.Color.red(c) * af + android.graphics.Color.red(bg) * (1 - af)).toInt()
+      val g = (android.graphics.Color.green(c) * af + android.graphics.Color.green(bg) * (1 - af)).toInt()
+      val b = (android.graphics.Color.blue(c) * af + android.graphics.Color.blue(bg) * (1 - af)).toInt()
+      return android.graphics.Color.rgb(r, g, b)
+    }
+    return if (contrastRatio(mix(text), bg) >= 4.5) (text and 0x00FFFFFF) or (alpha shl 24) else text
+  }
+
+  /** The accent keeps its hue but moves in lightness until it reads on the background (3:1, the large-text floor). */
+  fun readableAccent(ctx: Context, w: JSONObject?, accent: Int): Int {
+    if (w == null || !w.optBoolean("auto", true)) return accent
+    val bg = bgGrey(ctx, w)
+    if (contrastRatio(accent, bg) >= 3.0) return accent
+    val hsl = FloatArray(3)
+    android.graphics.Color.colorToHSL(accent, hsl)
+    var best = accent
+    var bestC = contrastRatio(accent, bg)
+    for (dl in floatArrayOf(-0.12f, 0.12f, -0.24f, 0.24f, -0.36f, 0.36f)) {
+      val c = android.graphics.Color.HSLToColor(floatArrayOf(hsl[0], hsl[1], (hsl[2] + dl).coerceIn(0.06f, 0.96f)))
+      val r = contrastRatio(c, bg)
+      if (r > bestC) { best = c; bestC = r }
+      if (bestC >= 3.0) break
+    }
+    return best
   }
 
   fun parseColor(s: String?, def: Int): Int = try { android.graphics.Color.parseColor(s) } catch (e: Exception) { def }
@@ -734,8 +813,8 @@ object Core {
     val rv = RemoteViews(ctx.packageName, layout)
     val w = data?.optJSONObject("widget")
     val textC = widgetText(ctx, w)
-    val accent = parseColor(w?.optString("accent", "#4FE3BF"), 0xFF4FE3BF.toInt())
-    val soft = (textC and 0x00FFFFFF) or 0xB3000000.toInt()
+    val accent = readableAccent(ctx, w, parseColor(w?.optString("accent", "#4FE3BF"), 0xFF4FE3BF.toInt()))
+    val soft = softText(ctx, w, textC)
     val showCity = w?.optBoolean("showCity", true) ?: true
     val showHijri = w?.optBoolean("showHijri", true) ?: true
     val now = System.currentTimeMillis()
