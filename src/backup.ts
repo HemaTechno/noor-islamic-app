@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
+import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
 import { AppState } from 'react-native';
 import { saveBackupFile, readBackupFile, restartApp, hasStorageAccess } from './native';
@@ -17,6 +18,21 @@ export async function collectBackup(): Promise<string> {
   const data: Record<string, string> = {};
   for (const [k, v] of pairs) if (v != null && v.length < 400000) data[k] = v;
   return JSON.stringify({ app: 'baseera', v: 1, ts: Date.now(), data });
+}
+
+// Writes the same backup to a file the user owns and hands it to the share sheet,
+// so it can live in Drive, WhatsApp or the phone's files instead of only inside the app.
+export async function exportToFile(): Promise<boolean> {
+  try {
+    const json = await collectBackup();
+    const uri = FileSystem.cacheDirectory + 'baseera-backup.json';
+    await FileSystem.writeAsStringAsync(uri, json);
+    if (!(await Sharing.isAvailableAsync())) return false;
+    await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'نسخة من بصيرة' });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function saveNow(): Promise<boolean> {

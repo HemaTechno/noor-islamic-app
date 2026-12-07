@@ -16,7 +16,7 @@ import { SOUNDS, reschedule, DEFAULT_ADHAN } from '../notifications';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Application from 'expo-application';
 import { PREVIEW } from '../sounds';
-import { saveNow, restoreFromPicker } from '../backup';
+import { saveNow, restoreFromPicker, exportToFile } from '../backup';
 import { showAutostartGuide } from '../autostartGuide';
 import { AppStats, cachedStats, fetchStats } from '../installPing';
 import { openBackgroundGuide } from '../components/BackgroundGuide';
@@ -486,6 +486,7 @@ export default function SettingsScreen() {
           <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
             <Chip label="احفظ نسخة الآن" on onPress={async () => { const ok = await saveNow(); showDialog({ title: ok ? 'اتحفظت' : 'ماتحفظتش', body: ok ? 'الملف: Documents/Baseera/baseera-backup.json' : 'جرّب تاني.' }); }} />
             <Chip label="استرجاع من ملف" on onPress={() => { restoreFromPicker(); }} />
+            <Chip label="شارك النسخة" on onPress={async () => { const ok = await exportToFile(); if (!ok) showDialog({ title: 'مش عارف', body: 'جرّب «احفظ نسخة الآن» الأول.' }); }} />
             <Chip label={hasStorageAccess() ? 'الوصول للملفات: مفعّل' : 'اسمح بالوصول للملفات'} on={hasStorageAccess()} onPress={async () => { if (Number(Platform.Version) >= 30) openStorageSettings(); else { try { await PermissionsAndroid.requestMultiple([PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE, PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE]); } catch {} } }} />
           </View>
         </Card>
