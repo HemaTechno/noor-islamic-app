@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { colors, lazyStyles } from '../../theme';
-import { Icon, IconName } from '../Icon';
+import { Icon, IconName } from '../../components/Icon';
 import { fmtTime, PRAYER_NAMES } from '../../prayer';
 import type { Day } from '../../prayer';
 import type { PrayerKey } from '../../settings';
