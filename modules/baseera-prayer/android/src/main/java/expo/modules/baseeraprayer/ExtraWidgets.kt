@@ -88,7 +88,7 @@ object ExtraWidgets {
   private fun dayName(): String = try { java.text.SimpleDateFormat("EEEE", java.util.Locale("ar")).format(java.util.Date()) } catch (e: Throwable) { "" }
 
   /** "Sun 07:00 AM": the weekday and the time the next prayer lands, the way the countdown card's top line reads. */
-  private fun topLine(e: Entry): String {
+  private fun topLine(e: Core.Entry): String {
     return try {
       val day = java.text.SimpleDateFormat("EEE", java.util.Locale.US).format(java.util.Date(e.t))
       val time = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.US).format(java.util.Date(e.t))
