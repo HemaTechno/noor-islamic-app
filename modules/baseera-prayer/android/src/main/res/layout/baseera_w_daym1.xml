@@ -9,18 +9,15 @@
         android:paddingLeft="16dp" android:paddingRight="16dp">
         <ImageView android:id="@+id/s_alarm" android:layout_width="13dp" android:layout_height="13dp" android:src="@drawable/ic_alarm" />
         <TextView android:id="@+id/s_top" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginStart="5dp" android:layout_marginLeft="5dp" android:textSize="12sp"
-            android:fontFamily="@font/almarai_bold" android:singleLine="true" />
+            android:layout_marginStart="5dp" android:layout_marginLeft="5dp" android:textSize="12sp" android:singleLine="true" />
         <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
         <Chronometer android:id="@+id/s_big" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textSize="34sp" android:fontFamily="@font/poppins_semibold" android:includeFontPadding="false"
-            android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="16sp"
-            android:autoSizeMaxTextSize="36sp" android:autoSizeStepGranularity="1sp" />
+            android:textSize="34sp" android:includeFontPadding="false"
+            android:singleLine="true" />
         <TextView android:id="@+id/s_clock" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textSize="34sp" android:fontFamily="@font/poppins_semibold" android:includeFontPadding="false"
+            android:textSize="34sp" android:includeFontPadding="false"
             android:visibility="gone" android:singleLine="true" />
         <TextView android:id="@+id/s_day" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginStart="12dp" android:layout_marginLeft="12dp" android:textSize="26sp"
-            android:fontFamily="@font/aref_ruqaa_bold" android:singleLine="true" />
+            android:layout_marginStart="12dp" android:layout_marginLeft="12dp" android:textSize="26sp" android:singleLine="true" />
     </LinearLayout>
 </FrameLayout>

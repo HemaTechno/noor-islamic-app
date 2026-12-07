@@ -6,9 +6,7 @@
     <Chronometer android:id="@+id/w_big" android:layout_width="match_parent" android:layout_height="match_parent"
         android:gravity="bottom|right" android:paddingRight="14dp" android:paddingLeft="14dp" android:paddingBottom="4dp"
         android:includeFontPadding="false" android:singleLine="true" android:maxLines="1" android:alpha="0.13"
-        android:textColor="#FFFFFFFF" android:textSize="68sp" android:fontFamily="@font/almarai_bold"
-        android:autoSizeTextType="uniform" android:autoSizeMinTextSize="40sp" android:autoSizeMaxTextSize="76sp"
-        android:autoSizeStepGranularity="4sp" />
+        android:textColor="#FFFFFFFF" android:textSize="68sp" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
         android:orientation="vertical" android:paddingLeft="14dp" android:paddingRight="14dp"
         android:paddingTop="12dp" android:paddingBottom="10dp" android:layoutDirection="rtl" android:gravity="center">
@@ -16,9 +14,7 @@
             android:textColor="#CCFFFFFF" android:textSize="11.5sp" android:gravity="center" android:singleLine="true" />
         <TextView android:id="@+id/w_day" android:layout_width="match_parent" android:layout_height="0dp"
             android:layout_weight="1" android:textColor="#FFFFFFFF" android:textSize="52sp" android:gravity="top|center_horizontal"
-            android:singleLine="true" android:maxLines="1" android:fontFamily="@font/amiri_bold"
-            android:autoSizeTextType="uniform" android:autoSizeMinTextSize="24sp" android:autoSizeMaxTextSize="76sp"
-            android:autoSizeStepGranularity="2sp" android:includeFontPadding="false" android:layout_marginTop="2dp" android:paddingTop="6dp" android:shadowColor="#B3000000" android:shadowRadius="6" android:shadowDy="2" />
+            android:singleLine="true" android:maxLines="1" android:includeFontPadding="false" android:layout_marginTop="2dp" android:paddingTop="6dp" android:shadowColor="#B3000000" android:shadowRadius="6" android:shadowDy="2" />
         <TextView android:id="@+id/w_next" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textColor="#B3FFFFFF" android:textSize="12sp" android:gravity="center" android:singleLine="true" />
     </LinearLayout>

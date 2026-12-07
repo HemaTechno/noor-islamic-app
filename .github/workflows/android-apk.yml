@@ -29,6 +29,7 @@ jobs:
       - name: Generate icons, Quran text (offline) and adhan sounds
         run: |
           node scripts/make-icons.mjs
+          node scripts/make-widget-icons.mjs
           node scripts/make-previews.mjs
           node scripts/fetch-quran.mjs
           node scripts/fetch-sounds.mjs

@@ -9,17 +9,15 @@
         <ImageView android:id="@+id/s_icon" android:layout_width="26dp" android:layout_height="26dp"
             android:layout_marginEnd="10dp" android:layout_marginRight="10dp" android:src="@drawable/ic_pray_dhuhr" />
         <Chronometer android:id="@+id/s_big" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textSize="27sp" android:fontFamily="@font/poppins_semibold" android:includeFontPadding="false"
-            android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="15sp"
-            android:autoSizeMaxTextSize="29sp" android:autoSizeStepGranularity="1sp" />
+            android:textSize="27sp" android:includeFontPadding="false"
+            android:singleLine="true" />
         <TextView android:id="@+id/s_clock" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textSize="27sp" android:fontFamily="@font/poppins_semibold" android:includeFontPadding="false"
+            android:textSize="27sp" android:includeFontPadding="false"
             android:visibility="gone" android:singleLine="true" />
         <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
         <TextView android:id="@+id/s_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textSize="14sp" android:fontFamily="@font/almarai_bold" android:singleLine="true" />
+            android:textSize="14sp" android:singleLine="true" />
         <TextView android:id="@+id/s_meta" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginStart="8dp" android:layout_marginLeft="8dp" android:textSize="11.5sp"
-            android:fontFamily="@font/poppins_regular" android:singleLine="true" />
+            android:layout_marginStart="8dp" android:layout_marginLeft="8dp" android:textSize="11.5sp" android:singleLine="true" />
     </LinearLayout>
 </FrameLayout>
