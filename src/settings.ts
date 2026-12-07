@@ -24,9 +24,13 @@ export const DHIKR_CLIPS: { id: string; text: string; clip: string }[] = [
   { id: 'zikr3', text: 'إن الله وملائكته يصلون على النبي', clip: 'dhikr_3' },
 ];
 
+/** How the home screen is laid out. The colour palette is separate (`theme`), so any shape works with any theme. */
+export type HomeShape = 'ring' | 'list' | 'rail' | 'board' | 'split';
+
 export type Settings = {
   theme: string;
   themeV5?: boolean;
+  homeShape: HomeShape;
   customSounds: { id: string; label: string; uri: string }[];
   method: string;
   madhab: 'shafi' | 'hanafi';
@@ -54,6 +58,7 @@ export type Settings = {
 export const DEFAULTS: Settings = {
   theme: 'nest',
   themeV5: true,
+  homeShape: 'ring',
   customSounds: [],
   method: 'Egyptian',
   madhab: 'shafi',
