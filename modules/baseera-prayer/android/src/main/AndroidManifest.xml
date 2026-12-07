@@ -95,7 +95,7 @@
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
       </intent-filter>
-      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_daywm_info" />
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_daymark_info" />
     </receiver>
     <receiver android:name="expo.modules.baseeraprayer.RamadanWidgetProvider" android:exported="false" android:label="رمضان">
       <intent-filter>
