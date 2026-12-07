@@ -1,0 +1,444 @@
+import React, { useEffect, useState } from 'react';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image, AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
+import { useAudioPlayer } from 'expo-audio';
+import * as DocumentPicker from 'expo-document-picker';
+import { showDialog } from '../components/Dialog';
+import { ColorPicker, Slider } from '../components/ColorPicker';
+import { Icon, IconName } from '../components/Icon';
+import { Screen } from '../components/Glass';
+import { PhotoCrop } from '../components/PhotoCrop';
+import { Card, Chip, Segmented, Section, Sidebar, useRail, Stepper, Swatch, Title, ToggleRow } from '../components/ui';
+import { useSettings } from '../useSettings';
+import { PRAYER_KEYS, PrayerKey } from '../settings';
+import { THEMES, colors, lazyStyles } from '../theme';
+import { METHODS, PRAYER_NAMES } from '../prayer';
+import { SOUNDS, reschedule, DEFAULT_ADHAN } from '../notifications';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Application from 'expo-application';
+import { PREVIEW } from '../sounds';
+import { saveNow, restoreFromPicker } from '../backup';
+import { showAutostartGuide } from '../autostartGuide';
+import { AppStats, cachedStats, fetchStats } from '../installPing';
+import { openBackgroundGuide } from '../components/BackgroundGuide';
+import { openPermissionsScreen } from '../components/PermissionsGate';
+import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock, hasStorageAccess, openStorageSettings, pinWidget, alarmVolume, openSoundSettings } from '../native';
+
+const BG = ['#10152E', '#0F1D3A', '#0B2B3A', '#1A1245', '#2A1250', '#3A1022', '#1B1405', '#000000', '#FFFFFF', '#0E4D3A', '#1F2937'];
+const TXT = ['#FFFFFF', '#F7F5EC', '#FFD479', '#4FE3BF', '#14231F', '#FFB3C7'];
+const ACC = ['#4FE3BF', '#8B7BFF', '#FFD479', '#FF7A9C', '#5AB0FF', '#B8F36B'];
+const RADII = [{ v: 0, l: 'مربّع' }, { v: 16, l: 'خفيف' }, { v: 28, l: 'متوسط' }, { v: 44, l: 'دائري' }];
+const WIDGETS: { id: string; name: string; desc: string }[] = [
+  { id: 'PrayerWidgetProvider', name: 'المواقيت', desc: 'الصلاة القادمة والعدّاد ومواقيت اليوم' },
+  { id: 'DayWidgetProvider', name: 'اسم اليوم', desc: 'اسم اليوم بالخط الكبير والتاريخ الهجري والمواقيت' },
+  { id: 'CountdownWidgetProvider', name: 'العد التنازلي', desc: 'عدّاد حي للصلاة القادمة مع المواقيت' },
+  { id: 'DayBigWidgetProvider', name: 'اسم اليوم كبير', desc: 'اسم اليوم لوحده بخط كبير يملأ الويدجت' },
+  { id: 'DayMarkWidgetProvider', name: 'اليوم والعدّاد', desc: 'اسم اليوم فوق عدّاد كبير شفاف' },
+  { id: 'RamadanWidgetProvider', name: 'رمضان', desc: 'عدّاد الإمساك والإفطار مع مواقيت اليوم' },
+  { id: 'CompactWidgetProvider', name: 'شريط مصغّر', desc: 'سطر واحد: الصلاة القادمة ووقتها' },
+  { id: 'MiniWidgetProvider', name: 'مربّع صغير', desc: 'الصلاة القادمة فقط' },
+  { id: 'AllWidgetProvider', name: 'بصيرة الشاملة', desc: 'المواقيت والسلسلة ومشغّل القرآن' },
+  { id: 'QuranWidgetProvider', name: 'القرآن', desc: 'مشغّل القرآن: السورة والقارئ والتالي' },
+  { id: 'AyahWidgetProvider', name: 'آية اليوم', desc: 'آية تتغير كل يوم' },
+  { id: 'DhikrWidgetProvider', name: 'ذكر اليوم', desc: 'ذكر قصير يتغير بضغطة' },
+  { id: 'StreakWidgetProvider', name: 'السلسلة', desc: 'أيام الصلاة المتتالية' },
+];
+
+type Tab = 'look' | 'widget' | 'alerts' | 'times' | 'more';
+const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: 'look', label: 'المظهر', icon: 'palette' },
+  { id: 'widget', label: 'الويدجت', icon: 'grid' },
+  { id: 'alerts', label: 'الأذان', icon: 'volume' },
+  { id: 'times', label: 'المواقيت', icon: 'clock' },
+  { id: 'more', label: 'معلومات', icon: 'info' },
+];
+
+/** The adhan plays on the alarm stream: if that stream is at zero the app says so instead of changing the volume. */
+function AlarmVolumeNote() {
+  const [v, setV] = useState(-1);
+  useEffect(() => { setV(alarmVolume()); }, []);
+  if (v < 0 || v > 0.001) return null;
+  return (
+    <View style={{ marginTop: 10 }}>
+      <Text style={{ color: '#F5A623', fontSize: 12.5, textAlign: 'right' }}>صوت المنبّه على صفر، فالأذان مش هيتسمع. التطبيق مش بيغيّر صوت الموبايل بنفسه.</Text>
+      <Chip label="افتح إعدادات الصوت" onPress={() => openSoundSettings()} style={{ alignSelf: 'flex-end', marginTop: 8 }} />
+    </View>
+  );
+}
+
+export default function SettingsScreen() {
+  const rail = useRail();
+  const [st, commit] = useSettings();
+  const [tab, setTab] = useState<Tab>('look');
+  const [stats, setStats] = useState<AppStats>({});
+  useEffect(() => {
+    if (tab !== 'more') return;
+    cachedStats().then(setStats);
+    fetchStats().then(setStats);
+  }, [tab]);
+  const fmt = (n?: number) => (typeof n === 'number' && n > 0 ? n.toLocaleString('en-US') : '—');
+  const [prev, setPrev] = useState<string | null>(null);
+  const customList = st.customSounds || [];
+  const srcFor = (id: string | null) => (id ? (PREVIEW[id] || (customList.find((c) => c.id === id) ? { uri: customList.find((c) => c.id === id)!.uri } : null)) : null);
+  const player = useAudioPlayer(srcFor(prev));
+  useEffect(() => { if (prev) { player.seekTo(0); player.play(); } }, [prev]);
+  const [exact, setExact] = useState(true);
+  const [overlayOk, setOverlayOk] = useState(true);
+  const [dndOk, setDndOk] = useState(true);
+  useEffect(() => {
+    const check = () => { setOverlayOk(hasOverlayPermission()); setDndOk(hasDndAccess()); };
+    check();
+    setExact(canScheduleExact());
+    const sub = AppState.addEventListener('change', (v) => { if (v === 'active') check(); });
+    return () => sub.remove();
+  }, []);
+
+  const [wd, setWd] = useState(() => ({ ...st.widget }));
+  const [dCity, setDCity] = useState<string>(st.cityLang || 'ar');
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => { if (!dirty) { setWd({ ...st.widget }); setDCity(st.cityLang || 'ar'); } }, [st.widget, st.cityLang]);
+  const editW = (fn: (x: typeof wd) => void) => { setWd((p) => { const n = { ...p }; fn(n); return n; }); setDirty(true); };
+  const saveW = () => {
+    commit((x) => { x.widget = { ...wd }; x.cityLang = dCity as any; });
+    setDirty(false);
+    showDialog({ title: 'تم الحفظ', body: 'الويدجت اتحدّث على الشاشة الرئيسية.', icon: 'check' as any });
+  };
+  const w = wd;
+  const pickSound = (keys: PrayerKey[], id: string) => {
+    commit((x) => { keys.forEach((k) => { x.sound[k] = id; }); });
+    if (srcFor(id)) { setPrev(null); setTimeout(() => setPrev(id), 60); } else { try { player.pause(); } catch {} }
+  };
+  const addSound = async () => {
+    try {
+      const r = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true });
+      if (r.canceled || !r.assets?.[0]) return;
+      const a = r.assets[0];
+      const label = (a.name || 'أذان').replace(/\.[^.]+$/, '').slice(0, 28);
+      const uri = nativeImportSound(a.uri, label);
+      if (!uri) { showDialog({ title: 'تعذّر إضافة الملف', body: 'جرّب ملف صوت تاني (mp3 أو m4a).', icon: 'info' }); return; }
+      const id = 'custom_' + Date.now();
+      commit((x) => { x.customSounds = [...(x.customSounds || []), { id, label, uri }]; });
+    } catch { showDialog({ title: 'تعذّر إضافة الملف', icon: 'info' }); }
+  };
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const pickWidgetPhoto = async () => {
+    if (photoBusy) return;
+    setPhotoBusy(true);
+    try {
+      const r = await DocumentPicker.getDocumentAsync({ type: 'image/*', copyToCacheDirectory: true });
+      if (r.canceled || !r.assets?.[0]) return;
+      const src = r.assets[0].uri;
+      const dir = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
+      if (!dir) { showDialog({ title: 'تعذّر حفظ الصورة', body: 'مفيش مساحة تخزين متاحة للتطبيق.', icon: 'info' }); return; }
+      // a new file name every time: the old file may still be held by the preview, and a reused name shows a stale picture
+      const dest = dir + 'widget-bg-' + Date.now() + '.jpg';
+      let saved = false;
+      try { await FileSystem.copyAsync({ from: src, to: dest }); saved = true; } catch {}
+      if (!saved) {
+        try {
+          const b64 = await FileSystem.readAsStringAsync(src, { encoding: FileSystem.EncodingType.Base64 });
+          await FileSystem.writeAsStringAsync(dest, b64, { encoding: FileSystem.EncodingType.Base64 });
+          saved = true;
+        } catch {}
+      }
+      if (!saved) { showDialog({ title: 'تعذّر حفظ الصورة', body: 'جرّب صورة تانية من معرض الصور.', icon: 'info' }); return; }
+      const old = w.photo;
+      editW((x) => { x.photo = dest; x.photoZoom = 1; x.photoX = 0.5; x.photoY = 0.5; });
+      if (old && old !== dest) setTimeout(() => { FileSystem.deleteAsync(old, { idempotent: true }).catch(() => {}); }, 1500);
+      try { FileSystem.deleteAsync(src, { idempotent: true }).catch(() => {}); } catch {}
+    } catch { showDialog({ title: 'تعذّر اختيار الصورة', body: 'جرّب صورة تانية من المعرض.', icon: 'info' }); }
+    finally { setPhotoBusy(false); }
+  };
+  const clearWidgetPhoto = () => {
+    const old = w.photo;
+    editW((x) => { x.photo = null; });
+    if (old) setTimeout(() => { FileSystem.deleteAsync(old, { idempotent: true }).catch(() => {}); }, 1500);
+  };
+  const removeSound = (id: string) => commit((x) => {
+    x.customSounds = (x.customSounds || []).filter((c) => c.id !== id);
+    PRAYER_KEYS.forEach((k) => { if (x.sound[k] === id) x.sound[k] = DEFAULT_ADHAN; });
+  });
+  const playing = !!prev;
+  const togglePreview = (id: string) => {
+    if (prev === id) { setPrev(null); try { player.pause(); } catch {} return; }
+    if (srcFor(id)) { setPrev(null); setTimeout(() => setPrev(id), 60); }
+  };
+  const known = (id: string) => id === 'default' || id === 'none' || SOUNDS.some((o) => o.id === id) || customList.some((c) => c.id === id);
+  const SoundChips = ({ keys, current }: { keys: PrayerKey[]; current: string }) => {
+    const cur = known(current) ? current : DEFAULT_ADHAN;
+    const rows = [...SOUNDS.filter((o) => o.file), ...customList.map((c) => ({ id: c.id, label: c.label, file: 'x' }))];
+    const chips = SOUNDS.filter((o) => !o.file);
+    return (
+      <View>
+        {rows.map((o) => {
+          const on = cur === o.id; const pl = prev === o.id;
+          return (
+            <View key={o.id} style={[s.sndRow, on && { borderColor: colors.primary, backgroundColor: colors.primary + '1F' }]}>
+              <TouchableOpacity onPress={() => pickSound(keys, o.id)} activeOpacity={0.85} style={[s.sndBtn, on ? { backgroundColor: colors.primary } : { borderWidth: 1, borderColor: colors.glassBorder }]}>
+                <Icon name="check" size={14} color={on ? '#0B1512' : colors.muted} />
+                <Text style={{ color: on ? '#0B1512' : colors.text, fontSize: 12.5, fontWeight: '700' }}>{on ? 'مختار' : 'اختيار'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => togglePreview(o.id)} activeOpacity={0.85} style={[s.sndPlay, pl && { backgroundColor: colors.gold + '33', borderColor: colors.gold }]}>
+                <Icon name={pl ? 'close' : 'volume'} size={17} color={pl ? colors.gold : colors.text} />
+              </TouchableOpacity>
+              <Text style={s.sndName}>{o.label}</Text>
+            </View>
+          );
+        })}
+        <View style={[s.wrap, { marginTop: 8 }]}>
+          {chips.map((o) => <Chip key={o.id} label={o.label} on={cur === o.id} onPress={() => pickSound(keys, o.id)} />)}
+        </View>
+      </View>
+    );
+  };
+
+  return (
+    <Screen>
+      <Sidebar top={50} items={TABS as any} value={tab} onChange={(id) => setTab(id as any)} />
+      <ScrollView style={{ marginTop: rail.top - 12 }} contentContainerStyle={[s.container, { paddingTop: 12 }]}>
+        <Title icon="settings">الإعدادات</Title>
+        {tab === 'look' && (<>
+        <Section icon="palette">المظهر</Section>
+        <Card>
+          <View style={[s.wrap, { justifyContent: 'center' }]}>
+            {THEMES.map((t) => (
+              <TouchableOpacity key={t.id} onPress={() => commit((x) => { x.theme = t.id; })} style={[s.theme, { borderColor: st.theme === t.id ? colors.text : 'transparent' }]}>
+                <View style={[s.themeDot, { backgroundColor: t.bgMid, borderColor: t.primary }]}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: t.primary }} /></View>
+                <Text style={{ color: colors.text, fontSize: 12, marginTop: 4 }}>{t.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </Card>
+
+        </>)}
+
+        {tab === 'widget' && (<>
+        <Section icon="grid">الويدجت (شاشة الجهاز الرئيسية)</Section>
+        <Card>
+          <Text style={s.lbl}>أشكال الويدجت — دوس «ضيف للشاشة» وهو يطلب منك تأكيد الحط</Text>
+          {WIDGETS.map((it) => (
+            <View key={it.id} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, gap: 10 }}>
+              <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '600' }}>{it.name}</Text>
+                <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2, textAlign: 'right' }}>{it.desc}</Text>
+              </View>
+              <Chip label="ضيف للشاشة" onPress={() => { pinWidget(it.id); }} />
+            </View>
+          ))}
+          <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 6 }}>لو الجهاز مش بيدعم الإضافة من جوه التطبيق، ضيفه من قائمة الويدجت في الشاشة الرئيسية.</Text>
+        </Card>
+        <Card>
+          <View style={{ height: 128 }}>
+            {w.photo
+              ? <Image source={{ uri: w.photo }} resizeMethod="resize" fadeDuration={0} style={[s.preview, { borderRadius: w.radius }]} />
+              : <View style={[s.preview, { backgroundColor: w.bg, opacity: Math.max(0.25, w.alpha / 255), borderRadius: w.radius }]} />}
+            <View style={[s.preview, { borderRadius: w.radius, backgroundColor: 'rgba(0,0,0,0.38)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }]} pointerEvents="none" />
+            <View style={[s.previewTxt, { position: 'absolute', top: 16, left: 16, right: 16 }]} pointerEvents="none">
+              <Text style={{ color: w.text, opacity: 0.75, fontSize: 10.5 }}>{['٢٥ فبراير', w.showHijri ? '٧ رمضان' : ''].filter(Boolean).join('  •  ')}</Text>
+              <Text style={{ color: w.text, fontSize: 24, fontFamily: w.font === 'ruqaa' ? 'Ruqaa' : w.font === 'amiri' ? 'Amiri' : 'UIBold' }}>الأربعاء</Text>
+              <Text style={{ color: w.accent, fontSize: 12, fontWeight: '700' }}>العشاء خلال 1:23:45</Text>
+              <Text style={{ color: w.text, opacity: 0.7, fontSize: 11 }}>{w.showCity ? (dCity === 'en' ? 'Cairo' : 'القاهرة') : ''}</Text>
+            </View>
+          </View>
+          <View style={{ height: 8 }} />
+          <Text style={s.lbl}>صورة خلفية للويدجت</Text>
+          <View style={s.wrap}>
+            <Chip label={photoBusy ? 'جاري التجهيز...' : w.photo ? 'تغيير الصورة' : 'اختيار صورة من الجوال'} on onPress={pickWidgetPhoto} />
+            {!!w.photo && <Chip label="إزالة الصورة" onPress={clearWidgetPhoto} />}
+          </View>
+          {!!w.photo && (
+            <View style={{ marginTop: 10, marginBottom: 6 }}>
+              <Text style={s.lbl}>قصّ الصورة</Text>
+              <PhotoCrop uri={w.photo} radius={w.radius} zoom={w.photoZoom || 1} cx={w.photoX ?? 0.5} cy={w.photoY ?? 0.5}
+                onChange={(z, x, y) => editW((d) => { d.photoZoom = z; d.photoX = x; d.photoY = y; })} />
+            </View>
+          )}
+          <Text style={s.lbl}>لون الخلفية</Text>
+          <ColorPicker value={w.bg} presets={BG} onChange={(c) => editW((x) => { x.bg = c; })} />
+          <Text style={s.lbl}>لون الخط</Text>
+          <ColorPicker value={w.text} presets={TXT} onChange={(c) => editW((x) => { x.text = c; })} />
+          <ToggleRow label="ألوان تتأقلم مع الخلفية (أسود أو أبيض حسب الصورة)" value={w.auto !== false} onChange={(v) => editW((x) => { x.auto = v; })} />
+          <Text style={s.lbl}>لون التمييز (الصلاة القادمة)</Text>
+          <ColorPicker value={w.accent} presets={ACC} onChange={(c) => editW((x) => { x.accent = c; })} />
+          <Text style={s.lbl}>استدارة الزوايا: {w.radius}</Text>
+          <Slider value={w.radius / 48} onChange={(v) => editW((x) => { x.radius = Math.round(v * 48); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
+          <Text style={s.lbl}>الشفافية: {Math.round((w.alpha / 255) * 100)}%</Text>
+          <Slider value={w.alpha / 255} onChange={(v) => editW((x) => { x.alpha = Math.max(25, Math.round(v * 255)); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
+          <Text style={s.lbl}>شكل الأيقونات</Text>
+          <View style={s.wrap}>
+            <Chip label="بلون التمييز" on={(w.iconStyle || 'accent') === 'accent'} onPress={() => editW((x) => { x.iconStyle = 'accent'; })} />
+            <Chip label="بلون النص" on={w.iconStyle === 'text'} onPress={() => editW((x) => { x.iconStyle = 'text'; })} />
+            <Chip label="بدون أيقونات" on={w.iconStyle === 'none'} onPress={() => editW((x) => { x.iconStyle = 'none'; })} />
+          </View>
+          <Text style={s.lbl}>خط اسم اليوم</Text>
+          <View style={s.wrap}>
+            <Chip label="المرعي" on={(w.font || 'almarai') === 'almarai'} onPress={() => editW((x) => { x.font = 'almarai'; })} />
+            <Chip label="رقعة" on={w.font === 'ruqaa'} onPress={() => editW((x) => { x.font = 'ruqaa'; })} />
+            <Chip label="أميري" on={w.font === 'amiri'} onPress={() => editW((x) => { x.font = 'amiri'; })} />
+          </View>
+          <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 4 }}>التلات خطوط مجانية برخصة OFL ومرفقة مع التطبيق.</Text>
+          <Text style={s.lbl}>لغة اسم المدينة</Text>
+          <View style={s.wrap}>
+            <Chip label="عربي" on={dCity === 'ar'} onPress={() => { setDCity('ar'); setDirty(true); }} />
+            <Chip label="English" on={dCity === 'en'} onPress={() => { setDCity('en'); setDirty(true); }} />
+          </View>
+          <ToggleRow label="إظهار المدينة" value={w.showCity} onChange={(v) => editW((x) => { x.showCity = v; })} />
+          <ToggleRow label="إظهار التاريخ الهجري" value={w.showHijri} onChange={(v) => editW((x) => { x.showHijri = v; })} />
+          <Chip label={dirty ? 'حفظ التعديلات' : 'محفوظ'} on={dirty} onPress={() => { if (dirty) saveW(); }} style={{ alignSelf: 'flex-end', marginTop: 10, opacity: dirty ? 1 : 0.55 }} />
+          {dirty && <Text style={{ color: colors.muted, fontSize: 11.5, textAlign: 'right', marginTop: 6 }}>التعديلات مش هتظهر على الويدجت غير بعد ما تدوس حفظ.</Text>}
+        </Card>
+
+        </>)}
+
+        {tab === 'alerts' && (<>
+        <Section icon="volume">التنبيهات والأذان</Section>
+        <Card>
+          <ToggleRow label="تنبيهات الأذان" value={st.alertsOn} onChange={(v) => commit((x) => { x.alertsOn = v; })} />
+          <ToggleRow label="عدّاد الصلاة القادمة في الإشعارات" value={st.statusNotif} onChange={(v) => commit((x) => { x.statusNotif = v; })} />
+          <ToggleRow label="تذكير كل ٥ دقائق لحد ما تسجّل الصلاة" value={st.nudge !== false} onChange={(v) => commit((x) => { x.nudge = v; })} />
+          <ToggleRow label="الأذان يعدّي وضع عدم الإزعاج" value={st.dndBypass !== false} onChange={(v) => { commit((x) => { x.dndBypass = v; }); setTimeout(() => { reschedule(); }, 400); }} />
+          <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 2 }}>ده بيسمح لإشعار الأذان بس إنه يعدّي. التطبيق مش بيغيّر وضع عدم الإزعاج ولا صوت الموبايل، ولو الوضع «صامت تام» مفيش حاجة بتعدّي.</Text>
+          <AlarmVolumeNote />
+          <ToggleRow label="قفل الشاشة عند دخول الوقت" value={!!st.lock} onChange={(v) => commit((x) => { x.lock = v; })} />
+          {!!st.lock && <Stepper label="يقفل لوحده بعد (دقيقة)" value={st.lockMin ?? 10} min={1} max={60} step={1} onChange={(v) => commit((x) => { x.lockMin = v; })} />}
+          {!!st.lock && <Stepper label="عدد مرات التأجيل" value={st.lockSnooze ?? 2} min={0} max={5} step={1} onChange={(v) => commit((x) => { x.lockSnooze = v; })} />}
+          {!!st.lock && !overlayOk && (
+            <View style={{ marginTop: 4 }}>
+              <Text style={s.hint}>من غير إذن «العرض فوق التطبيقات» هيظهر كإشعار فقط، وفوق باقي البرامج محتاج الإذن.</Text>
+              <Chip label="السماح بالعرض فوق التطبيقات" on onPress={openOverlaySettings} style={{ alignSelf: 'flex-end', marginTop: 6 }} />
+            </View>
+          )}
+          {!!st.lock && <Chip label="تجربة القفل" onPress={testLock} style={{ alignSelf: 'flex-end', marginTop: 6 }} />}
+          {!dndOk && (
+            <View style={{ marginTop: 10 }}>
+              <Text style={s.hint}>عشان الأذان يسمع في الوضع الصامت، اسمح للتطبيق بتجاوز «عدم الإزعاج».</Text>
+              <Chip label="السماح بتجاوز الصامت" on onPress={openDndSettings} style={{ alignSelf: 'flex-end', marginTop: 6 }} />
+            </View>
+          )}
+          {!exact && (
+            <View style={{ marginTop: 6 }}>
+              <Text style={s.hint}>لضبط الأذان على الدقيقة، اسمح للتطبيق بـ «المنبهات والتذكيرات».</Text>
+              <Chip label="فتح الإعدادات" on onPress={openExactAlarmSettings} style={{ alignSelf: 'flex-end', marginTop: 6 }} />
+            </View>
+          )}
+          <View style={{ marginTop: 6 }}>
+            <Text style={s.hint}>عشان الأذان والأذكار يشتغلوا والتطبيق مقفول، اسمح للتطبيق يشتغل في الخلفية وفعّل «التشغيل التلقائي / إطلاق التطبيق» (على هواوي: إدارة التطبيقات ثم تشغيل يدوي واختر الكل).</Text>
+            <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+              {!isIgnoringBattery() && <Chip label="السماح في الخلفية" on onPress={openBatterySettings} />}
+              <Chip label="التشغيل التلقائي" on onPress={showAutostartGuide} />
+              <Chip label="شغّل الأذان في الخلفية" on onPress={openBackgroundGuide} />
+              <Chip label="كل الصلاحيات" on onPress={openPermissionsScreen} />
+            </View>
+          </View>
+          <Text style={s.lbl}>صوت أذان الفجر</Text>
+          <SoundChips keys={['fajr']} current={st.sound.fajr} />
+          <Text style={s.lbl}>صوت أذان باقي الصلوات</Text>
+          <SoundChips keys={['dhuhr', 'asr', 'maghrib', 'isha']} current={st.sound.dhuhr} />
+          <TouchableOpacity onPress={addSound} style={s.addSound}>
+            <Icon name="plus" size={18} color={colors.text} />
+            <Text style={{ color: colors.text, fontSize: 14 }}>إضافة أذان من الجوال (ملف صوت)</Text>
+          </TouchableOpacity>
+          {customList.map((c) => (
+            <TouchableOpacity key={c.id} onPress={() => removeSound(c.id)} style={s.customRow}>
+              <Icon name="close" size={16} color={colors.muted} />
+              <Text style={{ color: colors.muted, fontSize: 13 }}>حذف: {c.label}</Text>
+            </TouchableOpacity>
+          ))}
+          <Text style={s.lbl}>تنبيه كل صلاة</Text>
+          {PRAYER_KEYS.map((k) => <ToggleRow key={k} label={PRAYER_NAMES[k]} value={st.alert[k]} onChange={(v) => commit((x) => { x.alert[k] = v; })} />)}
+          <Stepper label="تذكير قبل الصلاة (دقيقة، 0 = إيقاف)" value={st.preMin} min={0} max={60} step={5} onChange={(v) => commit((x) => { x.preMin = v; })} />
+          <ToggleRow label="الإقامة بعد الأذان (رسالة وعدّاد، والقفل يبدأ بعدها)" value={st.iqamaOn !== false} onChange={(v) => commit((x) => { x.iqamaOn = v; })} />
+          {st.iqamaOn !== false && (
+            <View style={{ marginTop: 10 }}>
+              <Text style={s.sndName}>صوت الإقامة بصوت مشاري راشد</Text>
+              <View style={{ marginTop: 8 }}>
+                <Segmented items={[{ id: 'on', label: 'تفعيل' }, { id: 'off', label: 'إيقاف' }]} value={st.iqamaSound ? 'on' : 'off'} onChange={(v) => commit((x) => { x.iqamaSound = v === 'on'; })} />
+              </View>
+              <View style={[s.sndRow, { marginTop: 8 }]}>
+                <TouchableOpacity onPress={() => togglePreview('iqama_1')} activeOpacity={0.85} style={[s.sndBtn, { borderWidth: 1, borderColor: colors.glassBorder }]}>
+                  <Icon name={prev === 'iqama_1' ? 'close' : 'volume'} size={14} color={colors.text} />
+                  <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700' }}>{prev === 'iqama_1' ? 'إيقاف' : 'تجربة الصوت'}</Text>
+                </TouchableOpacity>
+                <Text style={s.sndName}>يشتغل وقت الإقامة بعد الأذان</Text>
+              </View>
+            </View>
+          )}
+          {st.iqamaOn !== false && (['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((k) => (
+            <Stepper key={k} label={`إقامة ${PRAYER_NAMES[k]} بعد الأذان (دقيقة)`} value={st.iqamaMins?.[k] ?? 15} min={1} max={60} step={1} onChange={(v) => commit((x) => { x.iqamaMins = { ...(x.iqamaMins || {}), [k]: v } as any; })} />
+          ))}
+        </Card>
+
+        </>)}
+
+        {tab === 'times' && (<>
+        <Section icon="clock">حساب المواقيت</Section>
+        <Card>
+          <Text style={s.lbl}>طريقة الحساب</Text>
+          <View style={s.wrap}>{METHODS.map((m) => <Chip key={m.id} label={m.label} on={st.method === m.id} onPress={() => commit((x) => { x.method = m.id; })} />)}</View>
+          <Text style={s.lbl}>المذهب (للعصر)</Text>
+          <View style={s.wrap}>
+            <Chip label="الجمهور (شافعي/مالكي/حنبلي)" on={st.madhab === 'shafi'} onPress={() => commit((x) => { x.madhab = 'shafi'; })} />
+            <Chip label="حنفي" on={st.madhab === 'hanafi'} onPress={() => commit((x) => { x.madhab = 'hanafi'; })} />
+          </View>
+          <Text style={s.lbl}>ضبط الدقائق لكل صلاة</Text>
+          {PRAYER_KEYS.map((k) => (
+            <Stepper key={k} label={PRAYER_NAMES[k]} value={st.adjust[k]} min={-30} max={30} fmt={(v) => (v > 0 ? `+${v}` : String(v)) + ' د'} onChange={(v) => commit((x) => { x.adjust[k] = v; })} />
+          ))}
+        </Card>
+
+        </>)}
+
+        {tab === 'more' && (<>
+        <Section icon="info">معلومات</Section>
+        <Card>
+          <Text style={s.ver}>الإصدار {Application.nativeApplicationVersion || '—'} (كود {Application.nativeBuildVersion || '—'})</Text>
+          {(stats.downloads || stats.installs) ? (
+            <Text style={s.ver}>التحميلات {fmt(stats.downloads)} · التثبيتات {fmt(stats.installs)}</Text>
+          ) : null}
+        </Card>
+        <Card>
+          <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+            <Chip label="احفظ نسخة الآن" on onPress={async () => { const ok = await saveNow(); showDialog({ title: ok ? 'اتحفظت' : 'ماتحفظتش', body: ok ? 'الملف: Documents/Baseera/baseera-backup.json' : 'جرّب تاني.' }); }} />
+            <Chip label="استرجاع من ملف" on onPress={() => { restoreFromPicker(); }} />
+            <Chip label={hasStorageAccess() ? 'الوصول للملفات: مفعّل' : 'اسمح بالوصول للملفات'} on={hasStorageAccess()} onPress={async () => { if (Number(Platform.Version) >= 30) openStorageSettings(); else { try { await PermissionsAndroid.requestMultiple([PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE, PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE]); } catch {} } }} />
+          </View>
+        </Card>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => Linking.openURL('https://www.facebook.com/ibrahim.sobhy.5099?mibextid=ZbWKwL').catch(() => {})} style={s.devBtn}>
+          <Icon name="heart" size={18} color={colors.bgTop} />
+          <Text style={s.devTxt}>تواصل مع المطور</Text>
+        </TouchableOpacity>
+        <TouchableOpacity activeOpacity={0.7} onPress={() => showDialog({
+          title: 'التراخيص',
+          body: 'نص القرآن: Tanzil.net (رسم عثماني). خط المصحف: Amiri Quran (SIL OFL).\n\nالأذان ١ و٢: CC0 (Aishatu98, Adam-synagda). الأذان ٣ و٤: CC BY-SA 4.0 (Andrewler, Aaqib Azeez/Atcovi) عبر Wikimedia Commons.\n\nأصوات الأذكار: CC0 (ibrahim_baig, Freesound).\n\nتلاوات القرآن: islamic.network و mp3quran.net.',
+          icon: 'info',
+        })} style={s.licRow}>
+          <Text style={s.licTxt}>التراخيص</Text>
+        </TouchableOpacity>
+        </>)}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const s = lazyStyles(() => StyleSheet.create({
+  container: { padding: 20, paddingTop: 56, paddingBottom: 150 },
+  tabs: { flexDirection: 'row-reverse', gap: 8, paddingVertical: 4 },
+  tab: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
+  sndRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 8 },
+  sndName: { flex: 1, color: colors.text, fontSize: 15, textAlign: 'right' },
+  sndBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14 },
+  sndPlay: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder },
+  wrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
+  lbl: { color: colors.muted, textAlign: 'right', marginTop: 12, marginBottom: 8, fontSize: 14 },
+  hint: { color: colors.muted, textAlign: 'right', fontSize: 12, marginTop: 8, lineHeight: 19 },
+  devBtn: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.gold, paddingVertical: 14, borderRadius: 18, marginTop: 4 },
+  devTxt: { color: colors.bgTop, fontSize: 16, fontWeight: '700' },
+  licRow: { alignItems: 'center', paddingVertical: 14, marginTop: 6 },
+  licTxt: { color: colors.muted, fontSize: 12.5 },
+  ver: { color: colors.text, textAlign: 'center', fontSize: 15, fontWeight: '600' },
+  theme: { alignItems: 'center', padding: 6, borderRadius: 14, borderWidth: 2, width: 74 },
+  themeDot: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  preview: { position: 'absolute', top: 0, left: 0, right: 0, height: 120 },
+  addSound: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, alignSelf: 'flex-end', marginTop: 12, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
+  customRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, alignSelf: 'flex-end', marginTop: 6 },
+  previewTxt: { height: 120, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+}));

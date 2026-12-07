@@ -1,0 +1,107 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+  <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+
+  <application>
+    <receiver android:name="expo.modules.baseeraprayer.PrayerReceiver" android:exported="false" />
+
+    <receiver android:name="expo.modules.baseeraprayer.BootReceiver" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+        <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+    </receiver>
+
+    <receiver android:name="expo.modules.baseeraprayer.PrayerWidgetProvider" android:exported="false" android:label="المواقيت">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_info" />
+    </receiver>
+
+    <receiver android:name="expo.modules.baseeraprayer.CompactWidgetProvider" android:exported="false" android:label="شريط مصغّر">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_compact_info" />
+    </receiver>
+
+    <receiver android:name="expo.modules.baseeraprayer.MiniWidgetProvider" android:exported="false" android:label="مربّع">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_mini_info" />
+    </receiver>
+
+    <receiver android:name="expo.modules.baseeraprayer.QuranWidgetProvider" android:exported="false" android:label="القرآن">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_quran_info" />
+    </receiver>
+
+    <receiver android:name="expo.modules.baseeraprayer.AyahWidgetProvider" android:exported="false" android:label="آية اليوم">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_ayah_info" />
+    </receiver>
+
+    <receiver android:name="expo.modules.baseeraprayer.DhikrWidgetProvider" android:exported="false" android:label="ذكر اليوم">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_dhikr_info" />
+    </receiver>
+
+    <receiver android:name="expo.modules.baseeraprayer.StreakWidgetProvider" android:exported="false" android:label="السلسلة">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_streak_info" />
+    </receiver>
+    <receiver android:name="expo.modules.baseeraprayer.AllWidgetProvider" android:exported="false" android:label="بصيرة الشاملة">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_all_info" />
+    </receiver>
+    <receiver android:name="expo.modules.baseeraprayer.DayWidgetProvider" android:exported="false" android:label="اليوم">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_day_info" />
+    </receiver>
+    <receiver android:name="expo.modules.baseeraprayer.CountdownWidgetProvider" android:exported="false" android:label="العد التنازلي">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_count_info" />
+    </receiver>
+    <receiver android:name="expo.modules.baseeraprayer.DayBigWidgetProvider" android:exported="false" android:label="اسم اليوم (كبير)">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_daybig_info" />
+    </receiver>
+    <receiver android:name="expo.modules.baseeraprayer.DayMarkWidgetProvider" android:exported="false" android:label="اليوم والعدّاد">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_daywm_info" />
+    </receiver>
+    <receiver android:name="expo.modules.baseeraprayer.RamadanWidgetProvider" android:exported="false" android:label="رمضان">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/baseera_widget_ramadan_info" />
+    </receiver>
+  </application>
+</manifest>

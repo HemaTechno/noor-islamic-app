@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:layoutDirection="rtl"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp"
+    android:gravity="center_vertical">
+    <ImageView
+        android:id="@+id/st_logo"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginEnd="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/baseera_ic_notif"
+        android:tint="#FF4FE3BF" />
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:layoutDirection="rtl">
+        <TextView
+            android:id="@+id/st_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            android:gravity="start"
+            android:maxLines="1" />
+        <TextView
+            android:id="@+id/st_sub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="@android:style/TextAppearance.Material.Notification.Line2"
+            android:textSize="13sp"
+            android:gravity="start"
+            android:maxLines="1" />
+    </LinearLayout>
+    <Chronometer
+        android:id="@+id/st_timer"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        android:fontFamily="sans-serif-medium"
+        android:layoutDirection="ltr"
+        android:paddingStart="8dp"
+        android:paddingEnd="4dp" />
+</LinearLayout>
