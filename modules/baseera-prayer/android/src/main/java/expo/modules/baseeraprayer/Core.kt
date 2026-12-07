@@ -269,12 +269,12 @@ object Core {
     if (w == null || !w.optBoolean("auto", true)) return accent
     val bg = bgGrey(ctx, w)
     if (contrastRatio(accent, bg) >= 3.0) return accent
-    val hsl = FloatArray(3)
-    android.graphics.Color.colorToHSL(accent, hsl)
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(accent, hsv)
     var best = accent
     var bestC = contrastRatio(accent, bg)
     for (dl in floatArrayOf(-0.12f, 0.12f, -0.24f, 0.24f, -0.36f, 0.36f)) {
-      val c = android.graphics.Color.HSLToColor(floatArrayOf(hsl[0], hsl[1], (hsl[2] + dl).coerceIn(0.06f, 0.96f)))
+      val c = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], hsv[1], (hsv[2] + dl).coerceIn(0.10f, 1.0f)))
       val r = contrastRatio(c, bg)
       if (r > bestC) { best = c; bestC = r }
       if (bestC >= 3.0) break
