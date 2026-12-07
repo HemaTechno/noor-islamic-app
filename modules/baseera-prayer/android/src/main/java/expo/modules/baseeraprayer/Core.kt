@@ -793,6 +793,12 @@ object Core {
   }
 
   fun styleBg(ctx: Context, rv: RemoteViews, w: JSONObject?, kind: Int) {
+    // alpha 0 means a truly transparent card: draw no fill at all, leave the wallpaper visible
+    if ((w?.optInt("alpha", 215) ?: 215) < 12) {
+      try { rv.setViewVisibility(R.id.bg, android.view.View.GONE) } catch (e: Throwable) {}
+      try { rv.setViewVisibility(R.id.sheen, android.view.View.GONE) } catch (e: Throwable) {}
+      return
+    }
     if (drawBg(ctx, rv, w, kind)) return
     val bg = parseColor(w?.optString("bg", "#0F1D3A"), 0xFF0F1D3A.toInt())
     val alpha = (w?.optInt("alpha", 215) ?: 215).coerceIn(0, 255)

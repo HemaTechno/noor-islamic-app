@@ -28,6 +28,16 @@ object ExtraWidgets {
   private fun ids(ctx: Context, cls: Class<*>): IntArray = try { AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, cls)) } catch (e: Throwable) { IntArray(0) }
   private fun flags() = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
+  /** The size the launcher actually gave this widget, in dp. 0 when it is not placed yet. */
+  fun sizeOf(ctx: Context, cls: Class<*>): Pair<Int, Int> {
+    return try {
+      val am = AppWidgetManager.getInstance(ctx)
+      val id = ids(ctx, cls).firstOrNull() ?: return 0 to 0
+      val o = am.getAppWidgetOptions(id)
+      o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) to o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+    } catch (e: Throwable) { 0 to 0 }
+  }
+
   private const val TAG = "BaseeraWidget"
 
   /** A widget that fails to draw used to keep its old picture with no trace. Now it is logged and a plain card is drawn. */
@@ -272,17 +282,20 @@ object ExtraWidgets {
     val w = data.optJSONObject("widget")
     val now = System.currentTimeMillis()
     val next = try { Core.entries(data).firstOrNull { it.t > now } } catch (e: Throwable) { null }
-    val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_daym3)
+    val (mww, mhh) = sizeOf(ctx, DayMarkWidgetProvider::class.java)
+    val strip = mhh in 1..104
+    val narrow = mww in 1..239
+    val rv = RemoteViews(ctx.packageName, if (strip) R.layout.baseera_w_daym1 else R.layout.baseera_w_daym3)
     val wc = org.json.JSONObject(w?.toString() ?: "{}")
     val cardBg = w?.optString("markBg", "#1B3560") ?: "#1B3560"
     if (cardBg.isNotEmpty()) wc.put("bg", cardBg)
     wc.put("radius", w?.optInt("markRadius", 34) ?: 34)
     val transparent = (w?.optInt("alpha", 215) ?: 215) < 12
     if (transparent) {
-      rv.setViewVisibility(R.id.bg, android.view.View.GONE)
-      rv.setViewVisibility(R.id.sheen, android.view.View.GONE)
-      rv.setViewVisibility(R.id.m_tex, android.view.View.GONE)
-      rv.setViewVisibility(R.id.m_fade, android.view.View.GONE)
+      try { rv.setViewVisibility(R.id.bg, android.view.View.GONE) } catch (e: Throwable) {}
+      try { rv.setViewVisibility(R.id.sheen, android.view.View.GONE) } catch (e: Throwable) {}
+      try { rv.setViewVisibility(R.id.m_tex, android.view.View.GONE) } catch (e: Throwable) {}
+      try { rv.setViewVisibility(R.id.m_fade, android.view.View.GONE) } catch (e: Throwable) {}
     } else {
       try { Core.styleBg(ctx, rv, wc, 0) } catch (e: Throwable) {}
     }
@@ -296,6 +309,31 @@ object ExtraWidgets {
     val showCity = w?.optBoolean("showCity", true) ?: true
     val showDay = w?.optBoolean("showDay", true) ?: true
     val useCountdown = w?.optBoolean("countdown", true) ?: true
+    if (strip) {
+      rv.setTextColor(R.id.s_top, text)
+      rv.setTextColor(R.id.s_big, text)
+      rv.setTextColor(R.id.s_clock, text)
+      rv.setTextColor(R.id.s_day, text)
+      rv.setTextViewText(R.id.s_top, if (next != null) next.n + "  " + hm(next.t) else "")
+      rv.setTextViewText(R.id.s_day, dayName())
+      rv.setViewVisibility(R.id.s_day, if (showDay) android.view.View.VISIBLE else android.view.View.GONE)
+      rv.setViewVisibility(R.id.s_alarm, if (showIcons) android.view.View.VISIBLE else android.view.View.GONE)
+      if (next != null && useCountdown) {
+        rv.setViewVisibility(R.id.s_big, android.view.View.VISIBLE)
+        rv.setViewVisibility(R.id.s_clock, android.view.View.GONE)
+        try {
+          rv.setChronometer(R.id.s_big, android.os.SystemClock.elapsedRealtime() + Math.max(0L, next.t - now), null, true)
+          rv.setChronometerCountDown(R.id.s_big, true)
+        } catch (e: Throwable) {}
+      } else if (next != null) {
+        rv.setViewVisibility(R.id.s_big, android.view.View.GONE)
+        rv.setViewVisibility(R.id.s_clock, android.view.View.VISIBLE)
+        rv.setTextViewText(R.id.s_clock, hm(next.t))
+      }
+      rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
+      try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
+      return
+    }
     rv.setTextColor(R.id.m_top, if (transparent) 0xFFFFFFFF.toInt() else text)
     rv.setTextViewText(R.id.m_top, if (next != null) next.n + "  " + hm(next.t) else "")
     rv.setTextColor(R.id.m_day, if (transparent) 0xFFFFFFFF.toInt() else text)
@@ -324,7 +362,7 @@ object ExtraWidgets {
     if (showCity && city.isNotEmpty()) parts.add(city)
     rv.setTextViewText(R.id.m_meta, parts.joinToString("  ·  "))
     rv.setTextColor(R.id.m_meta, if (transparent) 0xFFFFFFFF.toInt() else soft)
-    rv.setViewVisibility(R.id.m_metaRow, if (parts.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE)
+    rv.setViewVisibility(R.id.m_metaRow, if (parts.isEmpty() || narrow) android.view.View.GONE else android.view.View.VISIBLE)
     rv.setViewVisibility(R.id.m_pin, if (showIcons && showCity && city.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
     rv.setViewVisibility(R.id.m_alarm, if (showIcons) android.view.View.VISIBLE else android.view.View.GONE)
     if (showIcons) { try { rv.setInt(R.id.m_pin, "setColorFilter", iconTint) } catch (e: Throwable) {}; try { rv.setInt(R.id.m_alarm, "setColorFilter", iconTint) } catch (e: Throwable) {} }
@@ -382,7 +420,10 @@ object ExtraWidgets {
     val data = Core.load(ctx) ?: return
     val list = Core.entries(data)
     val w = data.optJSONObject("widget")
-    val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_pray2)
+    val (ww, hh) = sizeOf(ctx, PrayerCardWidgetProvider::class.java)
+    val strip = hh in 1..104
+    val narrow = ww in 1..239
+    val rv = RemoteViews(ctx.packageName, if (strip) R.layout.baseera_w_pray1 else R.layout.baseera_w_pray2)
     val wc = org.json.JSONObject(w?.toString() ?: "{}")
     val cardBg = w?.optString("prayBg", "#0B0B0E") ?: "#0B0B0E"
     if (cardBg.isNotEmpty()) wc.put("bg", cardBg)
@@ -405,6 +446,41 @@ object ExtraWidgets {
     val showHijri = w?.optBoolean("showHijri", true) ?: true
     val now = System.currentTimeMillis()
     val next = list.firstOrNull { it.t > now }
+    if (strip) {
+      rv.setTextColor(R.id.s_big, text)
+      rv.setTextColor(R.id.s_clock, text)
+      rv.setTextColor(R.id.s_name, accent)
+      rv.setTextColor(R.id.s_meta, soft)
+      if (next != null) {
+        rv.setTextViewText(R.id.s_name, next.n)
+        rv.setTextViewText(R.id.s_meta, hm(next.t))
+        if (useCountdown) {
+          rv.setViewVisibility(R.id.s_big, android.view.View.VISIBLE)
+          rv.setViewVisibility(R.id.s_clock, android.view.View.GONE)
+          try {
+            rv.setChronometer(R.id.s_big, android.os.SystemClock.elapsedRealtime() + Math.max(0L, next.t - now), null, true)
+            rv.setChronometerCountDown(R.id.s_big, true)
+          } catch (e: Throwable) {}
+        } else {
+          rv.setViewVisibility(R.id.s_big, android.view.View.GONE)
+          rv.setViewVisibility(R.id.s_clock, android.view.View.VISIBLE)
+          rv.setTextViewText(R.id.s_clock, hm(next.t))
+        }
+        val ic = when (next.k) {
+          "fajr", "sunrise" -> R.drawable.ic_pray_fajr
+          "dhuhr" -> R.drawable.ic_pray_dhuhr
+          "asr" -> R.drawable.ic_pray_asr
+          "maghrib" -> R.drawable.ic_pray_maghrib
+          else -> R.drawable.ic_pray_isha
+        }
+        rv.setImageViewResource(R.id.s_icon, ic)
+        try { rv.setInt(R.id.s_icon, "setColorFilter", iconTint) } catch (e: Throwable) {}
+      }
+      rv.setViewVisibility(R.id.s_icon, if (showIcons) android.view.View.VISIBLE else android.view.View.GONE)
+      rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
+      try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
+      return
+    }
     val icons = mapOf(
       "fajr" to R.drawable.ic_pray_fajr, "sunrise" to R.drawable.ic_pray_fajr,
       "dhuhr" to R.drawable.ic_pray_dhuhr, "asr" to R.drawable.ic_pray_asr,
@@ -419,9 +495,9 @@ object ExtraWidgets {
     val greg = try { java.text.SimpleDateFormat("d MMMM", java.util.Locale("ar")).format(java.util.Date()) } catch (e: Throwable) { "" }
     rv.setTextViewText(R.id.p_l3, if (showGreg) greg else "")
     rv.setTextColor(R.id.p_l3, soft)
-    rv.setViewVisibility(R.id.p_l1, if (next != null) android.view.View.VISIBLE else android.view.View.GONE)
-    rv.setViewVisibility(R.id.p_l2, if (showHijri) android.view.View.VISIBLE else android.view.View.GONE)
-    rv.setViewVisibility(R.id.p_l3, if (showGreg) android.view.View.VISIBLE else android.view.View.GONE)
+    rv.setViewVisibility(R.id.p_l1, if (next != null && !narrow) android.view.View.VISIBLE else android.view.View.GONE)
+    rv.setViewVisibility(R.id.p_l2, if (showHijri && !narrow) android.view.View.VISIBLE else android.view.View.GONE)
+    rv.setViewVisibility(R.id.p_l3, if (showGreg && !narrow) android.view.View.VISIBLE else android.view.View.GONE)
     rv.setViewVisibility(R.id.p_icon, if (showIcons) android.view.View.VISIBLE else android.view.View.GONE)
     if (next != null) {
       rv.setImageViewResource(R.id.p_icon, icons[next.k] ?: R.drawable.ic_pray_dhuhr)
@@ -605,6 +681,9 @@ class DayBigWidgetProvider : AppWidgetProvider() {
   }
 }
 class DayMarkWidgetProvider : AppWidgetProvider() {
+  override fun onAppWidgetOptionsChanged(context: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle) {
+    ExtraWidgets.safeDraw(context, "dayMark.resize", DayMarkWidgetProvider::class.java, R.layout.baseera_w_daym3, R.id.m_day) { ExtraWidgets.dayMark(context) }
+  }
   override fun onUpdate(context: Context, m: AppWidgetManager, ids: IntArray) {
     ExtraWidgets.safeDraw(context, "dayMark.onUpdate", DayMarkWidgetProvider::class.java, R.layout.baseera_w_daym3, R.id.m_day) { ExtraWidgets.dayMark(context) }
   }
@@ -622,6 +701,9 @@ class RamadanWidgetProvider : AppWidgetProvider() {
 }
 
 class PrayerCardWidgetProvider : AppWidgetProvider() {
+  override fun onAppWidgetOptionsChanged(context: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle) {
+    ExtraWidgets.safeDraw(context, "prayerCard.resize", PrayerCardWidgetProvider::class.java, R.layout.baseera_w_pray2, R.id.p_big) { ExtraWidgets.prayerCard(context) }
+  }
   override fun onUpdate(context: Context, m: AppWidgetManager, ids: IntArray) {
     ExtraWidgets.safeDraw(context, "prayerCard.onUpdate", PrayerCardWidgetProvider::class.java, R.layout.baseera_w_pray2, R.id.p_big) { ExtraWidgets.prayerCard(context) }
   }

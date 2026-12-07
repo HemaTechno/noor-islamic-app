@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/baseera_bg_r28" />
+    <ImageView android:id="@+id/sheen" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/baseera_sheen_r28" />
+    <View android:id="@+id/m_tex" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/baseera_tex_mark" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="horizontal" android:gravity="center_vertical" android:layoutDirection="rtl"
+        android:paddingLeft="16dp" android:paddingRight="16dp">
+        <ImageView android:id="@+id/s_alarm" android:layout_width="13dp" android:layout_height="13dp" android:src="@drawable/ic_alarm" />
+        <TextView android:id="@+id/s_top" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="5dp" android:layout_marginLeft="5dp" android:textSize="12sp"
+            android:fontFamily="@font/almarai_bold" android:singleLine="true" />
+        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <Chronometer android:id="@+id/s_big" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="34sp" android:fontFamily="@font/poppins_semibold" android:includeFontPadding="false"
+            android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="16sp"
+            android:autoSizeMaxTextSize="36sp" android:autoSizeStepGranularity="1sp" />
+        <TextView android:id="@+id/s_clock" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="34sp" android:fontFamily="@font/poppins_semibold" android:includeFontPadding="false"
+            android:visibility="gone" android:singleLine="true" />
+        <TextView android:id="@+id/s_day" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="12dp" android:layout_marginLeft="12dp" android:textSize="26sp"
+            android:fontFamily="@font/aref_ruqaa_bold" android:singleLine="true" />
+    </LinearLayout>
+</FrameLayout>
