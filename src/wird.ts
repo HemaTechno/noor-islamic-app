@@ -21,11 +21,12 @@ export type Wird = {
   streak: number;
   best: number;
   group: { code: string; memberId: string; name: string; lastSync: number } | null;
+  pending?: string[]; // days read while offline, pushed on the next sync
 };
 
 const KEY = 'wird-v1';
 
-export const emptyWird: Wird = { target: 4, time: '21:00', days: {}, streak: 0, best: 0, group: null };
+export const emptyWird: Wird = { target: 4, time: '21:00', days: {}, streak: 0, best: 0, group: null, pending: [] };
 
 const iso = (d = new Date()) => {
   const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
@@ -97,10 +98,25 @@ export const joinGroup = (code: string, memberName: string) =>
     group: Group;
   }>;
 
-export const fetchGroup = (code: string) => call(`/g/${code}`) as Promise<Group>;
+export const fetchGroup = (code: string, memberId: string) =>
+  call(`/g/${code}?m=${encodeURIComponent(memberId)}`) as Promise<Group>;
 
 export const markRead = (code: string, memberId: string, date = todayKey()) =>
   call(`/g/${code}/read`, { method: 'POST', body: JSON.stringify({ memberId, date }) }) as Promise<Group>;
 
 export const leaveGroup = (code: string, memberId: string) =>
   call(`/g/${code}/leave`, { method: 'POST', body: JSON.stringify({ memberId }) }) as Promise<Group>;
+
+// Replays reads that happened while the phone had no network.
+export async function flushPending(w: Wird): Promise<Wird> {
+  if (!w.group || !(w.pending || []).length) return w;
+  const left: string[] = [];
+  for (const d of w.pending || []) {
+    try {
+      await markRead(w.group.code, w.group.memberId, d);
+    } catch {
+      left.push(d);
+    }
+  }
+  return saveWird({ ...w, pending: left });
+}

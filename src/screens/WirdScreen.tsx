@@ -5,7 +5,7 @@ import { Screen, Glass } from '../components/Glass';
 import { Title, useTopPad } from '../components/ui';
 import { colors, lazyStyles } from '../theme';
 import { Icon } from '../components/Icon';
-import { Wird, Group, loadWird, saveWird, addPages, todayKey, createGroup, joinGroup, fetchGroup, markRead, leaveGroup } from '../wird';
+import { Wird, Group, loadWird, saveWird, addPages, todayKey, createGroup, joinGroup, fetchGroup, markRead, leaveGroup, flushPending } from '../wird';
 
 export default function WirdScreen() {
   const topPad = useTopPad();
@@ -27,12 +27,15 @@ export default function WirdScreen() {
   }, [w?.group?.code]);
 
   const sync = async (c: string) => {
+    if (!w?.group) return;
     try {
-      const g = await fetchGroup(c);
+      const pushed = await flushPending(w);
+      if (pushed !== w) setW(pushed);
+      const g = await fetchGroup(c, w.group.memberId);
       setGroup(g);
       setErr('');
       if (w?.group) {
-        const next = await saveWird({ ...w, group: { ...w.group, lastSync: Date.now() } });
+        const next = await saveWird({ ...pushed, group: { ...w.group, lastSync: Date.now() } });
         setW(next);
       }
     } catch {
@@ -64,7 +67,10 @@ export default function WirdScreen() {
       try {
         const g = await markRead(w.group.code, w.group.memberId);
         setGroup(g);
-      } catch {}
+      } catch {
+        const queued = await saveWird({ ...next, pending: [...(next.pending || []), todayKey()] });
+        setW(queued);
+      }
     }
   };
 
