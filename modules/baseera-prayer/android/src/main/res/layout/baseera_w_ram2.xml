@@ -5,7 +5,7 @@
     <ImageView android:id="@+id/sheen" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/baseera_sheen_r28" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
         android:orientation="vertical" android:paddingLeft="12dp" android:paddingRight="12dp"
-        android:paddingTop="10dp" android:paddingBottom="10dp" android:layoutDirection="rtl">
+        android:paddingTop="10dp" android:paddingBottom="15dp" android:layoutDirection="rtl">
         <TextView android:id="@+id/r_head" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="رمضان" android:textColor="#FFFFFFFF" android:textSize="30sp" android:gravity="center"
             android:singleLine="true" android:maxLines="1" android:fontFamily="@font/almarai_bold"
@@ -13,7 +13,7 @@
             android:autoSizeStepGranularity="2sp" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:layoutDirection="rtl" android:gravity="center_vertical"
-            android:layout_marginTop="2dp">
+            android:layout_marginTop="4dp">
             <TextView android:id="@+id/r_lbl" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="باقي على الإفطار" android:textColor="#FFF59E3B" android:textSize="13.5sp"
                 android:fontFamily="@font/almarai_bold" android:singleLine="true" />
@@ -26,7 +26,7 @@
                 android:includeFontPadding="false" />
         </LinearLayout>
         <View android:id="@+id/r_div" android:layout_width="match_parent" android:layout_height="1dp"
-            android:background="#22FFFFFF" android:layout_marginTop="3dp" android:layout_marginBottom="4dp" />
+            android:background="#22FFFFFF" android:layout_marginTop="9dp" android:layout_marginBottom="7dp" />
         <LinearLayout android:id="@+id/r_row" android:layout_width="match_parent" android:layout_height="0dp"
             android:layout_weight="1" android:orientation="horizontal" android:layoutDirection="rtl" android:gravity="center_vertical">
             <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center"><TextView android:id="@+id/r_nm0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#B3FFFFFF" android:textSize="10sp" /><TextView android:id="@+id/r_tm0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="12.5sp" android:fontFamily="@font/almarai_bold" /></LinearLayout>
