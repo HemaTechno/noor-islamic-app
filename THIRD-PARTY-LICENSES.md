@@ -13,3 +13,7 @@ SIL Open Font License 1.1. The full licence texts are in `licenses/`.
 
 The widget day-name face is a user choice in the app: Almarai, Aref Ruqaa or Amiri. The three faces
 are shipped inside the APK, and the same face is used in the widget preview in Settings.
+
+## Weather data (not a font)
+Current conditions come from Open-Meteo (https://open-meteo.com/), CC BY 4.0, no API key. See
+`THIRD_PARTY_LICENSES.md` and `LICENSES/Open-Meteo-CC-BY-4.0.txt`.

@@ -1024,6 +1024,8 @@ object Core {
     updateWidgets(ctx, data, list, iq)
     scheduleNext(ctx, list, events(data), data)
     restoreLock(ctx)
+    // weather: background, throttled to one request per 30 min, and a no-op when the reading is fresh
+    try { Weather.refresh(ctx, data.optDouble("lat", Double.NaN), data.optDouble("lon", Double.NaN)) } catch (e: Throwable) {}
     try { ExtraWidgets.updateAll(ctx) } catch (e: Throwable) {}
   }
 }

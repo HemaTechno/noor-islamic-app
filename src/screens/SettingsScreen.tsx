@@ -323,6 +323,7 @@ export default function SettingsScreen() {
           <ToggleRow label="التاريخ الهجري" value={w.showHijri !== false} onChange={(v) => editW((x) => { x.showHijri = v; })} />
           <ToggleRow label="التاريخ الميلادي" value={w.showGreg !== false} onChange={(v) => editW((x) => { x.showGreg = v; })} />
           <ToggleRow label="المدينة" value={w.showCity !== false} onChange={(v) => editW((x) => { x.showCity = v; })} />
+          <ToggleRow label="الطقس (درجة الحرارة والأيقونة)" value={w.showWeather !== false} onChange={(v) => editW((x) => { x.showWeather = v; })} />
           <ToggleRow label="الأيقونات (المنبه والدبوس)" value={w.showIcons !== false} onChange={(v) => editW((x) => { x.showIcons = v; })} />
           <Text style={s.lbl}>لون الكارت</Text>
           <ColorPicker value={w.markBg || '#1B3560'} presets={BG} onChange={(c) => editW((x) => { x.markBg = c; })} />
@@ -455,7 +456,7 @@ export default function SettingsScreen() {
         </TouchableOpacity>
         <TouchableOpacity activeOpacity={0.7} onPress={() => showDialog({
           title: 'التراخيص',
-          body: 'نص القرآن: Tanzil.net (رسم عثماني). خط المصحف: Amiri Quran (SIL OFL).\n\nالأذان ١ و٢: CC0 (Aishatu98, Adam-synagda). الأذان ٣ و٤: CC BY-SA 4.0 (Andrewler, Aaqib Azeez/Atcovi) عبر Wikimedia Commons.\n\nأصوات الأذكار: CC0 (ibrahim_baig, Freesound).\n\nتلاوات القرآن: islamic.network و mp3quran.net.',
+          body: 'نص القرآن: Tanzil.net (رسم عثماني). خط المصحف: Amiri Quran (SIL OFL).\n\nالأذان ١ و٢: CC0 (Aishatu98, Adam-synagda). الأذان ٣ و٤: CC BY-SA 4.0 (Andrewler, Aaqib Azeez/Atcovi) عبر Wikimedia Commons.\n\nأصوات الأذكار: CC0 (ibrahim_baig, Freesound).\n\nتلاوات القرآن: islamic.network و mp3quran.net.\n\nبيانات الطقس: Open-Meteo.com (CC BY 4.0).',
           icon: 'info',
         })} style={s.licRow}>
           <Text style={s.licTxt}>التراخيص</Text>

@@ -360,9 +360,20 @@ object ExtraWidgets {
     if (showGreg && greg.isNotEmpty()) parts.add(greg)
     if (showHijri && hij.isNotEmpty()) parts.add(hij)
     if (showCity && city.isNotEmpty()) parts.add(city)
+    val metaColor = if (transparent) 0xFFFFFFFF.toInt() else soft
     rv.setTextViewText(R.id.m_meta, parts.joinToString("  ·  "))
-    rv.setTextColor(R.id.m_meta, if (transparent) 0xFFFFFFFF.toInt() else soft)
-    rv.setViewVisibility(R.id.m_metaRow, if (parts.isEmpty() || narrow) android.view.View.GONE else android.view.View.VISIBLE)
+    rv.setTextColor(R.id.m_meta, metaColor)
+    // last weather reading for the saved city, straight from the cache so the draw never waits on the network
+    val wx = if (w?.optBoolean("showWeather", true) ?: true) Weather.cached(ctx) else null
+    if (wx != null) {
+      rv.setTextViewText(R.id.m_wtemp, lat("" + wx.temp) + "\u00B0")
+      rv.setTextColor(R.id.m_wtemp, metaColor)
+      rv.setImageViewResource(R.id.m_wicon, Weather.icon(wx.code))
+      try { rv.setInt(R.id.m_wicon, "setColorFilter", if (transparent) 0xFFFFFFFF.toInt() else iconTint) } catch (e: Throwable) {}
+    }
+    rv.setViewVisibility(R.id.m_wtemp, if (wx != null) android.view.View.VISIBLE else android.view.View.GONE)
+    rv.setViewVisibility(R.id.m_wicon, if (wx != null) android.view.View.VISIBLE else android.view.View.GONE)
+    rv.setViewVisibility(R.id.m_metaRow, if ((parts.isEmpty() && wx == null) || narrow) android.view.View.GONE else android.view.View.VISIBLE)
     rv.setViewVisibility(R.id.m_pin, if (showIcons && showCity && city.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
     rv.setViewVisibility(R.id.m_alarm, if (showIcons) android.view.View.VISIBLE else android.view.View.GONE)
     if (showIcons) { try { rv.setInt(R.id.m_pin, "setColorFilter", iconTint) } catch (e: Throwable) {}; try { rv.setInt(R.id.m_alarm, "setColorFilter", iconTint) } catch (e: Throwable) {} }
