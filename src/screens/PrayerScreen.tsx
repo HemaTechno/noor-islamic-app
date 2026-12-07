@@ -17,6 +17,7 @@ import { Flame } from '../components/Flame';
 
 import { AyahShare } from '../components/AyahShare';
 import { HOME_SHAPES } from './home/Shapes';
+import DailyHadith from '../components/DailyHadith';
 import type { HomeShapeProps } from './home/Shapes';
 import { ayahOfDay } from '../dailyAyah';
 const ICONS: Record<PrayerKey, IconName> = { fajr: 'sunrise', sunrise: 'sun', dhuhr: 'sun', asr: 'cloudSun', maghrib: 'sunset', isha: 'moon' };
@@ -207,6 +208,7 @@ export default function PrayerScreen() {
 
         <View style={{ height: 14 }} />
         <BannerBoard banners={cfg.banners || []} />
+        <DailyHadith />
         <Glass style={{ marginBottom: 12, paddingVertical: 8 }}>
           <View style={s.night}>
             <View style={s.nightItem}><Text style={s.muted2}>الثلث الأخير</Text><Text style={s.nightTime}>{fmtTime(today.lastThird)}</Text></View>
