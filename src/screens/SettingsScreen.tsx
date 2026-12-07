@@ -309,7 +309,31 @@ export default function SettingsScreen() {
           </View>
           <Text style={s.lbl}>لون الأيقونات</Text>
           <ColorPicker value={w.iconTint || w.accent} presets={ACC} onChange={(c) => editW((x) => { x.iconTint = c; })} />
+          <Text style={s.lbl}>لون كارت المواقيت</Text>
+          <ColorPicker value={w.prayBg || '#0B0B0E'} presets={BG} onChange={(c) => editW((x) => { x.prayBg = c; })} />
+          <Text style={s.lbl}>استدارة كارت المواقيت: {w.prayRadius ?? 36}</Text>
+          <Slider value={(w.prayRadius ?? 36) / 48} onChange={(v) => editW((x) => { x.prayRadius = Math.round(v * 48); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
           <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 4 }}>لون الخلفية والخط والتمييز واستدارة الزوايا والشفافية من فوق بتنطبق على البطاقة دي كمان.</Text>
+        </Card>
+
+        <Section icon="grid">كارت العدّاد الكبير</Section>
+        <Card>
+          <ToggleRow label="اسم اليوم بخط الرقعة فوق العدّاد" value={w.showDay !== false} onChange={(v) => editW((x) => { x.showDay = v; })} />
+          <ToggleRow label="عدّاد تنازلي بدل الساعة" value={w.countdown !== false} onChange={(v) => editW((x) => { x.countdown = v; })} />
+          <ToggleRow label="التاريخ الهجري" value={w.showHijri !== false} onChange={(v) => editW((x) => { x.showHijri = v; })} />
+          <ToggleRow label="التاريخ الميلادي" value={w.showGreg !== false} onChange={(v) => editW((x) => { x.showGreg = v; })} />
+          <ToggleRow label="المدينة" value={w.showCity !== false} onChange={(v) => editW((x) => { x.showCity = v; })} />
+          <ToggleRow label="الأيقونات (المنبه والدبوس)" value={w.showIcons !== false} onChange={(v) => editW((x) => { x.showIcons = v; })} />
+          <Text style={s.lbl}>لون الكارت</Text>
+          <ColorPicker value={w.markBg || '#1B3560'} presets={BG} onChange={(c) => editW((x) => { x.markBg = c; })} />
+          <Text style={s.lbl}>استدارة الزوايا: {w.markRadius ?? 34}</Text>
+          <Slider value={(w.markRadius ?? 34) / 48} onChange={(v) => editW((x) => { x.markRadius = Math.round(v * 48); })} track={['rgba(255,255,255,0.15)', colors.primary]} />
+          <Text style={s.lbl}>خلفية شفافة</Text>
+          <View style={s.wrap}>
+            <Chip label="شفاف تمامًا" on={w.alpha < 12} onPress={() => editW((x) => { x.alpha = 0; })} />
+            <Chip label="معتم" on={w.alpha >= 12} onPress={() => editW((x) => { x.alpha = 235; })} />
+          </View>
+          <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 4 }}>لو الشفافية صفر، الكارت مش بيرسم أي خلفية والكلام بيبقى أبيض بظل عشان يبان على أي ورق حيطة. التطبيق مش بيقدر يقرأ ألوان الورق اللي وراه.</Text>
         </Card>
 
         {tab === 'alerts' && (<>

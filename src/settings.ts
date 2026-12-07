@@ -4,7 +4,7 @@ import { refreshWidgets } from './native';
 export type PrayerKey = 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 export const PRAYER_KEYS: PrayerKey[] = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
-export type WidgetCfg = { bg: string; alpha: number; radius: number; text: string; accent: string; showCity: boolean; showHijri: boolean; photo?: string | null; photoZoom?: number; photoX?: number; photoY?: number; iconStyle?: "accent" | "text" | "none"; auto?: boolean; font?: "almarai" | "ruqaa" | "amiri"; showGreg?: boolean; showIcons?: boolean; countdown?: boolean; highlight?: boolean; iconTint?: string; rowOn?: Partial<Record<"fajr" | "dhuhr" | "asr" | "maghrib" | "isha", boolean>> };
+export type WidgetCfg = { bg: string; alpha: number; radius: number; text: string; accent: string; showCity: boolean; showHijri: boolean; photo?: string | null; photoZoom?: number; photoX?: number; photoY?: number; iconStyle?: "accent" | "text" | "none"; auto?: boolean; font?: "almarai" | "ruqaa" | "amiri"; showGreg?: boolean; showIcons?: boolean; countdown?: boolean; highlight?: boolean; iconTint?: string; prayBg?: string; prayRadius?: number; markBg?: string; markRadius?: number; showDay?: boolean; rowOn?: Partial<Record<"fajr" | "dhuhr" | "asr" | "maghrib" | "isha", boolean>> };
 
 export type Reminders = {
   salawat: { on: boolean; everyMin: number; from: number; to: number }; // from/to hours (0-23)
@@ -74,7 +74,7 @@ export const DEFAULTS: Settings = {
   dhikrAudio: DHIKR_CLIPS.map((c) => ({ id: c.id, on: false, everyMin: 60, loud: false })),
   nudge: true,
   dndBypass: true,
-  widget: { bg: '#0F1D3A', alpha: 235, radius: 28, text: '#FFFFFF', accent: '#D9B36A', showCity: true, showHijri: true, auto: true, font: 'almarai', showGreg: true, showIcons: true, countdown: true, highlight: true, rowOn: { fajr: true, dhuhr: true, asr: true, maghrib: true, isha: true } },
+  widget: { bg: '#0F1D3A', alpha: 235, radius: 28, text: '#FFFFFF', accent: '#D9B36A', showCity: true, showHijri: true, auto: true, font: 'almarai', showGreg: true, showIcons: true, countdown: true, highlight: true, rowOn: { fajr: true, dhuhr: true, asr: true, maghrib: true, isha: true }, prayBg: '#0B0B0E', prayRadius: 36, markBg: '#1B3560', markRadius: 34, showDay: true },
   reminders: {
     salawat: { on: false, everyMin: 60, from: 8, to: 22 },
     morning: { on: true, hour: 5, minute: 30 },

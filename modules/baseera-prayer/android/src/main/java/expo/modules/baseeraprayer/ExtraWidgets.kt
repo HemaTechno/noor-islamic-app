@@ -54,7 +54,7 @@ object ExtraWidgets {
     try { count(ctx) } catch (e: Throwable) { android.util.Log.e(TAG, "count widget", e) }
     try { safeDraw(ctx, "day", DayWidgetProvider::class.java, R.layout.baseera_w_day2, R.id.d_day) { day(ctx) } } catch (e: Throwable) {}
     try { safeDraw(ctx, "dayBig", DayBigWidgetProvider::class.java, R.layout.baseera_w_dayb2, R.id.b_day) { dayBig(ctx) } } catch (e: Throwable) {}
-    try { safeDraw(ctx, "dayMark", DayMarkWidgetProvider::class.java, R.layout.baseera_w_daym2, R.id.w_day) { dayMark(ctx) } } catch (e: Throwable) {}
+    try { safeDraw(ctx, "dayMark", DayMarkWidgetProvider::class.java, R.layout.baseera_w_daym3, R.id.m_day) { dayMark(ctx) } } catch (e: Throwable) {}
     try { safeDraw(ctx, "ramadan", RamadanWidgetProvider::class.java, R.layout.baseera_w_ram2, R.id.r_head) { ramadan(ctx) } } catch (e: Throwable) {}
     try { safeDraw(ctx, "prayerCard", PrayerCardWidgetProvider::class.java, R.layout.baseera_w_pray2, R.id.p_big) { prayerCard(ctx) } } catch (e: Throwable) {}
   }
@@ -264,7 +264,7 @@ object ExtraWidgets {
     try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
   }
 
-  /** Day name over a huge, faded countdown: the layered design from his reference. */
+  /** The countdown card from his reference: full-bleed texture, huge faded countdown, the day name over it, meta line under. */
   fun dayMark(ctx: Context) {
     val all = ids(ctx, DayMarkWidgetProvider::class.java)
     if (all.isEmpty()) return
@@ -272,23 +272,62 @@ object ExtraWidgets {
     val w = data.optJSONObject("widget")
     val now = System.currentTimeMillis()
     val next = try { Core.entries(data).firstOrNull { it.t > now } } catch (e: Throwable) { null }
-    val rv = RemoteViews(ctx.packageName, dayLayout(w, R.layout.baseera_w_daym2, R.layout.baseera_w_daym2_ruqaa, R.layout.baseera_w_daym2_amiri))
-    try { Core.styleBg(ctx, rv, w, 0) } catch (e: Throwable) {}
-    val text = Core.widgetText(ctx, w)
-    val soft = Core.softText(ctx, w, text, 0xCC)
-    rv.setTextViewText(R.id.w_date, dateLine(data))
-    rv.setTextColor(R.id.w_date, soft)
-    rv.setTextViewText(R.id.w_day, dayName())
-    rv.setTextColor(R.id.w_day, text)
-    rv.setTextViewText(R.id.w_next, nextLine(data))
-    rv.setTextColor(R.id.w_next, soft)
-    rv.setTextColor(R.id.w_big, text)
-    if (next != null) {
-      try {
-        rv.setChronometer(R.id.w_big, android.os.SystemClock.elapsedRealtime() + Math.max(0L, next.t - now), null, true)
-        rv.setChronometerCountDown(R.id.w_big, true)
-      } catch (e: Throwable) {}
+    val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_daym3)
+    val wc = org.json.JSONObject(w?.toString() ?: "{}")
+    val cardBg = w?.optString("markBg", "#1B3560") ?: "#1B3560"
+    if (cardBg.isNotEmpty()) wc.put("bg", cardBg)
+    wc.put("radius", w?.optInt("markRadius", 34) ?: 34)
+    val transparent = (w?.optInt("alpha", 215) ?: 215) < 12
+    if (transparent) {
+      rv.setViewVisibility(R.id.bg, android.view.View.GONE)
+      rv.setViewVisibility(R.id.sheen, android.view.View.GONE)
+      rv.setViewVisibility(R.id.m_tex, android.view.View.GONE)
+      rv.setViewVisibility(R.id.m_fade, android.view.View.GONE)
+    } else {
+      try { Core.styleBg(ctx, rv, wc, 0) } catch (e: Throwable) {}
     }
+    val text = Core.widgetText(ctx, w)
+    val soft = Core.softText(ctx, w, text, 0xD9)
+    val accent = Core.readableAccent(ctx, w, Core.parseColor(w?.optString("accent", "#D9B36A"), 0xFFD9B36A.toInt()))
+    val iconTint = Core.parseColor(w?.optString("iconTint", w?.optString("accent", "#D9B36A")), accent)
+    val showIcons = w?.optBoolean("showIcons", true) ?: true
+    val showGreg = w?.optBoolean("showGreg", true) ?: true
+    val showHijri = w?.optBoolean("showHijri", true) ?: true
+    val showCity = w?.optBoolean("showCity", true) ?: true
+    val showDay = w?.optBoolean("showDay", true) ?: true
+    val useCountdown = w?.optBoolean("countdown", true) ?: true
+    rv.setTextColor(R.id.m_top, if (transparent) 0xFFFFFFFF.toInt() else text)
+    rv.setTextViewText(R.id.m_top, if (next != null) next.n + "  " + hm(next.t) else "")
+    rv.setTextColor(R.id.m_day, if (transparent) 0xFFFFFFFF.toInt() else text)
+    rv.setTextViewText(R.id.m_day, dayName())
+    rv.setViewVisibility(R.id.m_day, if (showDay) android.view.View.VISIBLE else android.view.View.GONE)
+    rv.setTextColor(R.id.m_big, if (transparent) 0xFFFFFFFF.toInt() else text)
+    rv.setTextColor(R.id.m_clock, if (transparent) 0xFFFFFFFF.toInt() else text)
+    if (next != null && useCountdown) {
+      rv.setViewVisibility(R.id.m_big, android.view.View.VISIBLE)
+      rv.setViewVisibility(R.id.m_clock, android.view.View.GONE)
+      try {
+        rv.setChronometer(R.id.m_big, android.os.SystemClock.elapsedRealtime() + Math.max(0L, next.t - now), null, true)
+        rv.setChronometerCountDown(R.id.m_big, true)
+      } catch (e: Throwable) {}
+    } else if (next != null) {
+      rv.setViewVisibility(R.id.m_big, android.view.View.GONE)
+      rv.setViewVisibility(R.id.m_clock, android.view.View.VISIBLE)
+      rv.setTextViewText(R.id.m_clock, hm(next.t))
+    }
+    val greg = try { java.text.SimpleDateFormat("d MMMM", java.util.Locale("ar")).format(java.util.Date()) } catch (e: Throwable) { "" }
+    val hij = next?.hijri ?: ""
+    val city = data.optString("city", "")
+    val parts = ArrayList<String>()
+    if (showGreg && greg.isNotEmpty()) parts.add(greg)
+    if (showHijri && hij.isNotEmpty()) parts.add(hij)
+    if (showCity && city.isNotEmpty()) parts.add(city)
+    rv.setTextViewText(R.id.m_meta, parts.joinToString("  ·  "))
+    rv.setTextColor(R.id.m_meta, if (transparent) 0xFFFFFFFF.toInt() else soft)
+    rv.setViewVisibility(R.id.m_metaRow, if (parts.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE)
+    rv.setViewVisibility(R.id.m_pin, if (showIcons && showCity && city.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
+    rv.setViewVisibility(R.id.m_alarm, if (showIcons) android.view.View.VISIBLE else android.view.View.GONE)
+    if (showIcons) { try { rv.setInt(R.id.m_pin, "setColorFilter", iconTint) } catch (e: Throwable) {}; try { rv.setInt(R.id.m_alarm, "setColorFilter", iconTint) } catch (e: Throwable) {} }
     rv.setOnClickPendingIntent(R.id.root, Core.launchIntent(ctx))
     try { AppWidgetManager.getInstance(ctx).updateAppWidget(all, rv) } catch (e: Throwable) {}
   }
@@ -344,7 +383,17 @@ object ExtraWidgets {
     val list = Core.entries(data)
     val w = data.optJSONObject("widget")
     val rv = RemoteViews(ctx.packageName, R.layout.baseera_w_pray2)
-    try { Core.styleBg(ctx, rv, w, 0) } catch (e: Throwable) {}
+    val wc = org.json.JSONObject(w?.toString() ?: "{}")
+    val cardBg = w?.optString("prayBg", "#0B0B0E") ?: "#0B0B0E"
+    if (cardBg.isNotEmpty()) wc.put("bg", cardBg)
+    wc.put("radius", w?.optInt("prayRadius", 36) ?: 36)
+    val transparent = (w?.optInt("alpha", 215) ?: 215) < 12
+    if (transparent) {
+      rv.setViewVisibility(R.id.bg, android.view.View.GONE)
+      rv.setViewVisibility(R.id.sheen, android.view.View.GONE)
+    } else {
+      try { Core.styleBg(ctx, rv, wc, 0) } catch (e: Throwable) {}
+    }
     val text = Core.widgetText(ctx, w)
     val soft = Core.softText(ctx, w, text, 0xB3)
     val accent = Core.readableAccent(ctx, w, Core.parseColor(w?.optString("accent", "#D9B36A"), 0xFFD9B36A.toInt()))
@@ -557,10 +606,10 @@ class DayBigWidgetProvider : AppWidgetProvider() {
 }
 class DayMarkWidgetProvider : AppWidgetProvider() {
   override fun onUpdate(context: Context, m: AppWidgetManager, ids: IntArray) {
-    ExtraWidgets.safeDraw(context, "dayMark.onUpdate", DayMarkWidgetProvider::class.java, R.layout.baseera_w_daym2, R.id.w_day) { ExtraWidgets.dayMark(context) }
+    ExtraWidgets.safeDraw(context, "dayMark.onUpdate", DayMarkWidgetProvider::class.java, R.layout.baseera_w_daym3, R.id.m_day) { ExtraWidgets.dayMark(context) }
   }
   override fun onEnabled(context: Context) {
-    ExtraWidgets.safeDraw(context, "dayMark.onEnabled", DayMarkWidgetProvider::class.java, R.layout.baseera_w_daym2, R.id.w_day) { ExtraWidgets.dayMark(context) }
+    ExtraWidgets.safeDraw(context, "dayMark.onEnabled", DayMarkWidgetProvider::class.java, R.layout.baseera_w_daym3, R.id.m_day) { ExtraWidgets.dayMark(context) }
   }
 }
 class RamadanWidgetProvider : AppWidgetProvider() {

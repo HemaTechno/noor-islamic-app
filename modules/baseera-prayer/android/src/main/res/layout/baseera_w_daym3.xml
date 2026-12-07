@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/baseera_bg_r28" />
+    <ImageView android:id="@+id/sheen" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/baseera_sheen_r28" />
+    <View android:id="@+id/m_tex" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/baseera_tex_mark" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:paddingLeft="16dp" android:paddingRight="16dp"
+        android:paddingTop="11dp" android:paddingBottom="11dp" android:layoutDirection="rtl">
+        <LinearLayout android:id="@+id/m_topline" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center" android:layoutDirection="rtl">
+            <ImageView android:id="@+id/m_alarm" android:layout_width="13dp" android:layout_height="13dp" android:src="@drawable/ic_alarm" />
+            <TextView android:id="@+id/m_top" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="5dp" android:layout_marginLeft="5dp" android:textSize="12.5sp"
+                android:fontFamily="@font/almarai_bold" android:singleLine="true" android:shadowColor="#66000000"
+                android:shadowRadius="4" android:shadowDy="1" />
+        </LinearLayout>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+            <Chronometer android:id="@+id/m_big" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:gravity="center" android:includeFontPadding="false" android:singleLine="true" android:maxLines="1"
+                android:textColor="#FFFFFFFF" android:textSize="96sp" android:fontFamily="@font/poppins_semibold"
+                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="34sp" android:autoSizeMaxTextSize="118sp"
+                android:autoSizeStepGranularity="2sp" android:shadowColor="#59000000" android:shadowRadius="8" android:shadowDy="2" />
+            <TextView android:id="@+id/m_clock" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:gravity="center" android:includeFontPadding="false" android:singleLine="true" android:maxLines="1"
+                android:textColor="#FFFFFFFF" android:textSize="96sp" android:fontFamily="@font/poppins_semibold"
+                android:visibility="gone" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="34sp"
+                android:autoSizeMaxTextSize="118sp" android:autoSizeStepGranularity="2sp" android:shadowColor="#59000000"
+                android:shadowRadius="8" android:shadowDy="2" />
+            <View android:id="@+id/m_fade" android:layout_width="match_parent" android:layout_height="104dp"
+                android:layout_gravity="bottom" android:background="@drawable/baseera_fade_mark" />
+            <TextView android:id="@+id/m_day" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:gravity="bottom|center_horizontal" android:paddingBottom="10dp" android:includeFontPadding="false" android:singleLine="true" android:maxLines="1"
+                android:textColor="#FFFFFFFF" android:textSize="56sp" android:fontFamily="@font/aref_ruqaa_bold"
+                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="24sp" android:autoSizeMaxTextSize="68sp"
+                android:autoSizeStepGranularity="2sp" android:shadowColor="#99000000" android:shadowRadius="10" android:shadowDy="3" />
+        </FrameLayout>
+        <LinearLayout android:id="@+id/m_metaRow" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center" android:layoutDirection="rtl">
+            <TextView android:id="@+id/m_meta" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="11.5sp" android:fontFamily="@font/almarai_reg" android:singleLine="true"
+                android:shadowColor="#66000000" android:shadowRadius="4" android:shadowDy="1" />
+            <ImageView android:id="@+id/m_pin" android:layout_width="11dp" android:layout_height="11dp"
+                android:layout_marginStart="5dp" android:layout_marginLeft="5dp" android:src="@drawable/ic_pin" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
