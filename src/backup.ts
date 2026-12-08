@@ -53,8 +53,15 @@ export async function exportToFile(): Promise<boolean> {
   }
 }
 
+// The passkey is held in memory only for the current session. It is never written to
+// storage, never logged, and never part of the backup itself.
+let backupPass = '';
+export const setBackupPass = (p: string) => { backupPass = p; };
+export const hasBackupPass = () => backupPass.length > 0;
+
 export async function saveNow(): Promise<boolean> {
-  try { return saveBackupFile(await collectBackup()); } catch { return false; }
+  if (!backupPass) return false;
+  try { return saveBackupFile(await collectBackup(), backupPass); } catch { return false; }
 }
 
 async function applyBackup(text: string): Promise<boolean> {
@@ -110,14 +117,20 @@ export async function tryAutoRestore(askPicker = true): Promise<boolean> {
     const saved = await hasSavedData();
     // the normal case: this install already has its own data and the file was dealt with before
     if (armed && saved) { startKeepFresh(); return false; }
-    const txt = readBackupFile();
+    const txt = readBackupFile(backupPass);
+    if (txt === '!need') {
+      // the file is sealed and this session has no passkey: leave it untouched, ask nothing
+      // until the person opens the backup screen and types it.
+      startKeepFresh();
+      return false;
+    }
     if (txt === '!bad') {
       // the file could not be authenticated: edited by hand, truncated, or another format.
       // Say so once and start clean instead of importing something that is not his data.
       await AsyncStorage.setItem(ARMED, '1').catch(() => {});
       showDialog({
-        title: 'النسخة الاحتياطية مش مقروءة',
-        body: 'الملف اللي لقيناه اتعدّل أو تلف، فمش هنستورده. هتبدأ من جديد، والملف سايبينه في مكانه لو عايز تشوفه.',
+        title: 'الباسكي غلط',
+        body: 'الباسكي مش بيفتح الملف ده (أو الملف اتعدّل). مفيش حاجة اتغيّرت على جهازك، والملف سايبينه في مكانه.',
         buttons: [{ text: 'تمام', style: 'primary' }],
       });
       startKeepFresh();

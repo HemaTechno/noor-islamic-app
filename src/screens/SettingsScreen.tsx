@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image, AppState, Linking, PermissionsAndroid, Platform, Modal, Share } from 'react-native';
+import { View, Text, TextInput, ScrollView, StyleSheet, TouchableOpacity, Image, AppState, Linking, PermissionsAndroid, Platform, Modal, Share } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import { showDialog } from '../components/Dialog';
@@ -23,7 +23,9 @@ import { SOUNDS, reschedule, DEFAULT_ADHAN } from '../notifications';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Application from 'expo-application';
 import { PREVIEW } from '../sounds';
-import { saveNow, restoreFromPicker, exportToFile } from '../backup';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { saveNow, setBackupPass, tryAutoRestore } from '../backup';
+import { restartApp } from '../native';
 import { showAutostartGuide } from '../autostartGuide';
 import { AppStats, cachedStats, fetchStats } from '../installPing';
 import { openBackgroundGuide } from '../components/BackgroundGuide';
@@ -82,6 +84,32 @@ export default function SettingsScreen() {
   const [diag, setDiag] = useState<WidgetLogData | null>(null);
   const [diagOpen, setDiagOpen] = useState(false);
   const [appIcon, setAppIconState] = useState(getAppIcon());
+  const [backupOn, setBackupOn] = useState(false);
+  const [pass, setPass] = useState('');
+  const [pass2, setPass2] = useState('');
+  const [showPass, setShowPass] = useState(false);
+  const [busyBk, setBusyBk] = useState(false);
+  useEffect(() => { AsyncStorage.getItem('backup-on').then((v) => setBackupOn(v === '1')).catch(() => {}); }, []);
+  const savePasskey = async () => {
+    if (pass.trim().length < 8) { showDialog({ title: 'الباسكي قصير', body: 'خليه ٨ حروف أو أكتر.' }); return; }
+    if (pass !== pass2) { showDialog({ title: 'الباسكيان مش زي بعض', body: 'اكتبه تاني بنفس الشكل.' }); return; }
+    setBusyBk(true);
+    setBackupPass(pass);
+    await AsyncStorage.setItem('backup-on', '1').catch(() => {});
+    setBackupOn(true);
+    const ok = await saveNow();
+    setBusyBk(false);
+    showDialog({ title: ok ? 'اتحفظت نسختك' : 'ماتحفظتش', body: ok ? 'الملف في Documents/بصيرة/baseera-backup.json. الباسكي مش محفوظ في أي مكان، احفظه.' : 'اتأكد إن بصيرة مسموح لها بالوصول للملفات وجرّب تاني.' });
+  };
+  const doRestore = async () => {
+    if (pass.length < 8) { showDialog({ title: 'اكتب الباسكي', body: 'نفس الباسكي اللي عملت بيه النسخة.' }); return; }
+    setBusyBk(true);
+    setBackupPass(pass);
+    const ok = await tryAutoRestore(false);
+    setBusyBk(false);
+    if (ok) showDialog({ title: 'رجعت بياناتك', body: 'هنعيد تشغيل التطبيق دلوقتي.', buttons: [{ text: 'تمام', style: 'primary', onPress: () => restartApp() }] });
+    else showDialog({ title: 'مش عارف أرجّع', body: 'يا الباسكي غلط يا مفيش نسخة على الجهاز. مفيش حاجة اتغيّرت.' });
+  };
   const [perm, setPerm] = useState<PermStatus | null>(null);
   useEffect(() => {
     const read = () => { permissionStatus().then(setPerm).catch(() => {}); };
@@ -529,11 +557,21 @@ export default function SettingsScreen() {
             <Text style={s.ver}>التحميلات {fmt(stats.downloads)} · التثبيتات {fmt(stats.installs)}</Text>
           ) : null}
         </Card>
+        <Section icon="checkCircle">النسخة الاحتياطية</Section>
         <Card>
+          <ToggleRow label="حفظ نسخة احتياطية" sub="الملف بيتحفظ في Documents/بصيرة ويفضل بعد مسح التطبيق" value={backupOn} onChange={async (v) => { setBackupOn(v); await AsyncStorage.setItem('backup-on', v ? '1' : '0').catch(() => {}); }} />
+          <Text style={s.lbl}>الباسكي</Text>
+          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8 }}>
+            <TextInput value={pass} onChangeText={setPass} placeholder="الباسكي" placeholderTextColor={colors.muted} secureTextEntry={!showPass} autoCorrect={false} autoCapitalize="none" style={[s.input, { flex: 1 }]} textAlign="right" />
+            <TouchableOpacity onPress={() => setShowPass(!showPass)} hitSlop={10} style={{ padding: 8 }}>
+              <Text style={{ color: colors.gold, fontSize: 12 }}>{showPass ? 'اخفي' : 'بيّن'}</Text>
+            </TouchableOpacity>
+          </View>
+          <TextInput value={pass2} onChangeText={setPass2} placeholder="تأكيد الباسكي" placeholderTextColor={colors.muted} secureTextEntry={!showPass} autoCorrect={false} autoCapitalize="none" style={s.input} textAlign="right" />
+          <Text style={s.hint}>الباسكي مش محفوظ في أي مكان، ولو نسيته مفيش طريقة ترجّع البيانات. ٨ حروف على الأقل.</Text>
           <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-            <Chip label="احفظ نسخة الآن" on onPress={async () => { const ok = await saveNow(); showDialog({ title: ok ? 'اتحفظت' : 'ماتحفظتش', body: ok ? 'الملف: Documents/Baseera/baseera-backup.json' : 'جرّب تاني.' }); }} />
-            <Chip label="استرجاع من ملف" on onPress={() => { restoreFromPicker(); }} />
-            <Chip label="شارك النسخة" on onPress={async () => { const ok = await exportToFile(); if (!ok) showDialog({ title: 'مش عارف', body: 'جرّب «احفظ نسخة الآن» الأول.' }); }} />
+            <Chip label={busyBk ? '...' : 'احفظ الباسكي واعمل نسخة'} on onPress={savePasskey} />
+            <Chip label="استرجاع بالباسكي" onPress={doRestore} />
             <Chip label={hasStorageAccess() ? 'الوصول للملفات: مفعّل' : 'اسمح بالوصول للملفات'} on={hasStorageAccess()} onPress={async () => { if (Number(Platform.Version) >= 30) openStorageSettings(); else { try { await PermissionsAndroid.requestMultiple([PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE, PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE]); } catch {} } }} />
           </View>
         </Card>
@@ -586,6 +624,7 @@ const s = lazyStyles(() => StyleSheet.create({
   sndPlay: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   wrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
   lbl: { color: colors.muted, textAlign: 'right', marginTop: 12, marginBottom: 8, fontSize: 14 },
+  input: { backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, color: colors.text, fontSize: 14, marginTop: 6 },
   hint: { color: colors.muted, textAlign: 'right', fontSize: 12, marginTop: 8, lineHeight: 19 },
   devBtn: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.gold, paddingVertical: 14, borderRadius: 18, marginTop: 4 },
   devTxt: { color: colors.bgTop, fontSize: 16, fontWeight: '700' },

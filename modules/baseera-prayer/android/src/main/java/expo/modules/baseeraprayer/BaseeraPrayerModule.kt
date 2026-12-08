@@ -202,35 +202,47 @@ class BaseeraPrayerModule : Module() {
 
     // The folder is «بصيرة» in shared Documents, so it survives an uninstall and the person can
 // find it in their file manager. Installs made before the rename still read from «Baseera».
-    // ---- backup envelope ---------------------------------------------------------
-    // AES-256-GCM: the file is not readable in a text editor, and any hand edit breaks the
-    // integrity tag and is rejected instead of imported. The data key travels inside the
-    // file on purpose: the whole point is that the file restores after an uninstall, and a
-    // key that survives an uninstall cannot also be kept secret from whoever holds the file.
-    fun sealBackup(json: String): String {
-      val key = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+    // ---- backup envelope: passkey -> PBKDF2-HMAC-SHA256 -> AES-256-GCM ------------
+    // The passkey is never stored: not on the device, not in the file, not in a log. The
+    // file carries only the salt, the iteration count, the IV and the ciphertext, so the
+    // data can be read back on a fresh install by the person who knows the passkey, and by
+    // nobody else. A wrong passkey fails the GCM tag, which is a clean "wrong passkey" and
+    // never a partial import.
+    private val PBKDF2_ITERS = 210000
+
+    fun deriveKey(pass: String, salt: ByteArray): ByteArray {
+      val spec = javax.crypto.spec.PBEKeySpec(pass.toCharArray(), salt, PBKDF2_ITERS, 256)
+      return javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+    }
+
+    fun sealWithPass(json: String, pass: String): String {
+      val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
       val iv = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
+      val key = deriveKey(pass, salt)
       val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
       c.init(javax.crypto.Cipher.ENCRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv))
       val ct = c.doFinal(json.toByteArray(Charsets.UTF_8))
       val o = org.json.JSONObject()
-      o.put("app", "baseera"); o.put("v", 2); o.put("enc", "AES-256-GCM")
-      o.put("k", android.util.Base64.encodeToString(key, android.util.Base64.NO_WRAP))
+      o.put("app", "baseera"); o.put("v", 3); o.put("enc", "AES-256-GCM"); o.put("kdf", "PBKDF2-HMAC-SHA256")
+      o.put("iters", PBKDF2_ITERS)
+      o.put("salt", android.util.Base64.encodeToString(salt, android.util.Base64.NO_WRAP))
       o.put("iv", android.util.Base64.encodeToString(iv, android.util.Base64.NO_WRAP))
       o.put("ct", android.util.Base64.encodeToString(ct, android.util.Base64.NO_WRAP))
       return o.toString()
     }
 
-    // Returns the plain JSON, the file untouched when it is an old plain one, or "!bad"
-    // when it cannot be authenticated (edited, truncated, or from another format).
-    fun openBackup(text: String): String {
+    // "" no file · "!need" sealed and no passkey given · "!bad" wrong passkey or tampered ·
+    // otherwise the plain JSON (older plain files are returned as they are).
+    fun openWithPass(text: String, pass: String): String {
       if (text.isEmpty()) return ""
       return try {
         val o = org.json.JSONObject(text)
-        if (o.optInt("v", 0) != 2) return text
-        val key = android.util.Base64.decode(o.getString("k"), android.util.Base64.NO_WRAP)
+        if (o.optInt("v", 0) != 3) return text
+        if (pass.isEmpty()) return "!need"
+        val salt = android.util.Base64.decode(o.getString("salt"), android.util.Base64.NO_WRAP)
         val iv = android.util.Base64.decode(o.getString("iv"), android.util.Base64.NO_WRAP)
         val ct = android.util.Base64.decode(o.getString("ct"), android.util.Base64.NO_WRAP)
+        val key = deriveKey(pass, salt)
         val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
         c.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv))
         String(c.doFinal(ct), Charsets.UTF_8)
@@ -273,8 +285,14 @@ class BaseeraPrayerModule : Module() {
       } catch (e: Throwable) {}
     }
 
-    Function("saveBackup") { plain: String ->
-      val json = try { sealBackup(plain) } catch (e: Throwable) { plain }
+    Function("saveBackup") { plain: String, pass: String ->
+      if (pass.isEmpty()) return@Function false
+      val json = try {
+        val sealed = sealWithPass(plain, pass)
+        // verify before writing: a backup that cannot be opened again is worse than none
+        if (openWithPass(sealed, pass) != plain) return@Function false
+        sealed
+      } catch (e: Throwable) { return@Function false }
       try {
         // With file access the backup is a plain file that survives uninstall and is found again by a fresh install.
         if (storageOk()) {
@@ -309,7 +327,7 @@ class BaseeraPrayerModule : Module() {
       } catch (e: Throwable) { false }
     }
 
-    Function("readBackup") {
+    Function("readBackup") { pass: String ->
       var out = ""
       try {
         val f = java.io.File(docsDir(), "baseera-backup.json")
@@ -331,7 +349,7 @@ class BaseeraPrayerModule : Module() {
           if (u != null) out = cr.openInputStream(u)!!.use { String(it.readBytes(), Charsets.UTF_8) }
         } catch (e: Throwable) {}
       }
-      openBackup(out)
+      openWithPass(out, pass)
     }
 
     Function("refreshWidgets") {
