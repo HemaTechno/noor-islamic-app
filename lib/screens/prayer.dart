@@ -1,10 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import 'dart:convert';
 
 import '../icons.dart';
 import '../location.dart';
@@ -23,6 +22,23 @@ const _icons = {
   'maghrib': 'sunset',
   'isha': 'moon',
 };
+
+/// The five home layouts main offers, with main's own names.
+const homeShapes = <({String id, String name, String sub})>[
+  (id: 'ring', name: 'حلقة', sub: 'حلقة تقدّم حوالين العدّاد، والمواقيت جدول'),
+  (
+    id: 'list',
+    name: 'ليلي',
+    sub: 'اسم الصلاة كبير والعدّاد جنبه، والمواقيت قايمة',
+  ),
+  (id: 'rail', name: 'عمود', sub: 'المواقيت على خط زمني رأسي بالنقط'),
+  (id: 'board', name: 'لوحة', sub: 'الخمسة في صف واحد زي جدول، كله في شاشة'),
+  (
+    id: 'split',
+    name: 'نصّين',
+    sub: 'فوق غامق فيه العدّاد، وتحت المواقيت على سطر',
+  ),
+];
 
 /// Everything a home shape needs. A shape is a layout choice only: the same data, the same two
 /// actions (confirm a prayer, mute its alert) and the same countdown, so switching shape can never
@@ -99,8 +115,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('prayer-done');
     if (raw != null) {
-      final j = jsonDecode(raw);
-      if (j is Map) _done = j.map((k, v) => MapEntry('$k', v == true));
+      try {
+        final j = jsonDecode(raw);
+        if (j is Map) _done = j.map((k, v) => MapEntry('$k', v == true));
+      } catch (_) {}
     }
     if (!mounted) return;
     setState(() {
@@ -116,15 +134,17 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   void _toggleAlert(String k) {
     HapticFeedback.selectionClick();
-    setState(() => SettingsStore.current.alert[k] = !(SettingsStore.current.alert[k] ?? true));
+    setState(
+      () => SettingsStore.current.alert[k] =
+          !(SettingsStore.current.alert[k] ?? true),
+    );
     SettingsStore.save();
   }
 
   Future<void> _toggleDone(String k) async {
     final today = _today!;
     final key = '${dkOf(_now)}-$k';
-    final wasDone = _done[key] ?? false;
-    if (wasDone) {
+    if (_done[key] ?? false) {
       setState(() => _done[key] = false);
       await _persistDone();
       return;
@@ -132,7 +152,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
     if (_now.isBefore(today[k])) {
       await _dialog(
         title: 'لم يحن وقت الصلاة بعد',
-        body: 'تقدر تأكد صلاة ${prayerNames[k]} بعد الأذان الساعة ${fmtTime(today[k])}.',
+        body:
+            'تقدر تأكد صلاة ${prayerNames[k]} بعد الأذان الساعة ${fmtTime(today[k])}.',
         icon: 'clock',
       );
       return;
@@ -162,7 +183,9 @@ class _PrayerScreenState extends State<PrayerScreen> {
         textDirection: TextDirection.rtl,
         child: Dialog(
           backgroundColor: t.card,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(26),
+          ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
             child: Column(
@@ -170,20 +193,34 @@ class _PrayerScreenState extends State<PrayerScreen> {
               children: [
                 AppIcon(icon, size: 30, color: t.gold),
                 const SizedBox(height: 12),
-                Text(title,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w700)),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: t.text,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 const SizedBox(height: 8),
-                Text(body,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: t.muted, fontSize: 13.5, height: 1.7)),
+                Text(
+                  body,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: t.muted, fontSize: 13.5, height: 1.7),
+                ),
                 const SizedBox(height: 18),
                 if (confirm == null)
                   SizedBox(
                     width: double.infinity,
                     child: TextButton(
                       onPressed: () => Navigator.pop(c, true),
-                      child: Text('تمام', style: TextStyle(color: t.primary, fontWeight: FontWeight.w700)),
+                      child: Text(
+                        'تمام',
+                        style: TextStyle(
+                          color: t.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   )
                 else
@@ -198,8 +235,13 @@ class _PrayerScreenState extends State<PrayerScreen> {
                       Expanded(
                         child: TextButton(
                           onPressed: () => Navigator.pop(c, true),
-                          child: Text(confirm,
-                              style: TextStyle(color: t.primary, fontWeight: FontWeight.w700)),
+                          child: Text(
+                            confirm,
+                            style: TextStyle(
+                              color: t.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -216,19 +258,31 @@ class _PrayerScreenState extends State<PrayerScreen> {
   Widget build(BuildContext context) {
     final t = widget.t;
     if (!_ready || _today == null) {
-      return Center(child: CircularProgressIndicator(color: t.gold, strokeWidth: 2.4));
+      return Center(
+        child: CircularProgressIndicator(color: t.gold, strokeWidth: 2.4),
+      );
     }
     final st = SettingsStore.current;
     final today = _today!;
-    final yesterday = computeDay(_lat, _lon, _now.subtract(const Duration(days: 1)), st);
-    final tomorrow = computeDay(_lat, _lon, _now.add(const Duration(days: 1)), st);
+    final yesterday = computeDay(
+      _lat,
+      _lon,
+      _now.subtract(const Duration(days: 1)),
+      st,
+    );
+    final tomorrow = computeDay(
+      _lat,
+      _lon,
+      _now.add(const Duration(days: 1)),
+      st,
+    );
     final np = nextPrayer(today, _now, yesterday, tomorrow);
     final span = np.time.difference(np.previous).inMilliseconds;
     final progress = span <= 0
         ? 0.0
-        : ((_now.difference(np.previous).inMilliseconds / span).clamp(0.0, 1.0));
+        : (_now.difference(np.previous).inMilliseconds / span).clamp(0.0, 1.0);
 
-    final data = ShapeData(
+    final d = ShapeData(
       now: _now,
       today: today,
       next: np.key,
@@ -245,14 +299,16 @@ class _PrayerScreenState extends State<PrayerScreen> {
       sourceNote: _source == 'gps'
           ? ''
           : _source == 'saved'
-              ? 'آخر موقع محفوظ'
-              : 'الموقع غير متاح، تم استخدام القاهرة',
+          ? 'آخر موقع محفوظ'
+          : 'الموقع غير متاح، تم استخدام القاهرة',
     );
 
-    final shape = st.homeShape;
-    final body = switch (shape) {
-      'list' => HomeList(d: data, t: t),
-      _ => HomeRing(d: data, t: t),
+    final body = switch (st.homeShape) {
+      'list' => HomeList(d: d, t: t),
+      'rail' => HomeRail(d: d, t: t),
+      'board' => HomeBoard(d: d, t: t),
+      'split' => HomeSplit(d: d, t: t),
+      _ => HomeRing(d: d, t: t),
     };
 
     return SingleChildScrollView(
@@ -271,33 +327,46 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('بصيرة', style: TextStyle(color: t.gold, fontSize: 13, letterSpacing: 1)),
-              const SizedBox(height: 4),
-              Text(d.greg, style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w600)),
-              Text(d.hijri, style: TextStyle(color: t.muted, fontSize: 12.5)),
-            ],
-          ),
-        ),
-        GestureDetector(
-          onTap: d.onInbox,
-          child: Container(
-            padding: const EdgeInsets.all(9),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: t.glass,
-              border: Border.all(color: t.glassBorder),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'بصيرة',
+                  style: TextStyle(
+                    color: t.gold,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(d.greg, style: TextStyle(color: t.muted, fontSize: 12.5)),
+                const SizedBox(height: 1),
+                Opacity(
+                  opacity: 0.8,
+                  child: Text(
+                    d.hijri,
+                    style: TextStyle(color: t.muted, fontSize: 11),
+                  ),
+                ),
+              ],
             ),
-            child: AppIcon('bell', size: 20, color: t.text),
           ),
-        ),
-      ],
+          GestureDetector(
+            onTap: d.onInbox,
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: AppIcon('bell', size: 21, color: t.text),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -306,15 +375,20 @@ class _Check extends StatelessWidget {
   final bool on, locked;
   final VoidCallback onPress;
   final AppTheme t;
-  const _Check({required this.on, required this.locked, required this.onPress, required this.t});
+  const _Check({
+    required this.on,
+    required this.locked,
+    required this.onPress,
+    required this.t,
+  });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onPress,
       child: Container(
-        width: 26,
-        height: 26,
+        width: 22,
+        height: 22,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: on ? t.primary : Colors.transparent,
@@ -322,17 +396,22 @@ class _Check extends StatelessWidget {
             color: on
                 ? t.primary
                 : locked
-                    ? Colors.grey.withValues(alpha: 0.28)
-                    : t.glassBorder,
+                ? Colors.grey.withValues(alpha: 0.28)
+                : t.glassBorder,
             width: 1.4,
           ),
         ),
         child: Center(
           child: on
-              ? const AppIcon('check', size: 14, color: Colors.white, stroke: 2.4)
+              ? const AppIcon(
+                  'check',
+                  size: 13,
+                  color: Colors.white,
+                  stroke: 2.6,
+                )
               : locked
-                  ? AppIcon('lock', size: 12, color: t.muted)
-                  : const SizedBox(),
+              ? AppIcon('lock', size: 11, color: t.muted)
+              : const SizedBox(),
         ),
       ),
     );
@@ -344,7 +423,15 @@ class _PrayerRow extends StatelessWidget {
   final AppTheme t;
   final String k;
   final bool small, rail, first, last;
-  const _PrayerRow({required this.d, required this.t, required this.k, this.small = false, this.rail = false, this.first = false, this.last = false});
+  const _PrayerRow({
+    required this.d,
+    required this.t,
+    required this.k,
+    this.small = false,
+    this.rail = false,
+    this.first = false,
+    this.last = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -354,7 +441,7 @@ class _PrayerRow extends StatelessWidget {
     final nameColor = isNext ? t.primary : (locked ? t.muted : t.text);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
       decoration: BoxDecoration(
         color: isNext && !rail ? t.primary.withValues(alpha: 0.15) : null,
         borderRadius: isNext && !rail ? BorderRadius.circular(16) : null,
@@ -363,37 +450,51 @@ class _PrayerRow extends StatelessWidget {
         children: [
           if (rail)
             SizedBox(
-              width: 22,
-              height: 30,
-              child: CustomPaint(painter: _RailPainter(t, isNext, done, first, last)),
+              width: 16,
+              height: 26,
+              child: CustomPaint(
+                painter: _RailPainter(t, isNext, done, first, last),
+              ),
             ),
-          Text(prayerNames[k]!,
-              style: TextStyle(
-                color: nameColor,
-                fontSize: small ? 13 : 15,
-                fontWeight: isNext ? FontWeight.w700 : FontWeight.w500,
-              )),
-          const SizedBox(width: 10),
+          Text(
+            prayerNames[k]!,
+            style: TextStyle(
+              color: nameColor,
+              fontSize: small ? 13 : 15,
+              fontWeight: isNext ? FontWeight.w700 : FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 6),
           if (k != 'sunrise')
-            _Check(on: done, locked: locked, onPress: () => d.onToggleDone(k), t: t),
+            _Check(
+              on: done,
+              locked: locked,
+              onPress: () => d.onToggleDone(k),
+              t: t,
+            ),
           if (!rail) ...[
             const SizedBox(width: 8),
             AppIcon(_icons[k]!, size: 20, color: isNext ? t.primary : t.muted),
           ],
           const Spacer(),
-          Text(fmtTime(d.today[k]),
-              style: TextStyle(
-                color: isNext ? t.text : t.muted,
-                fontSize: small ? 13 : 14.5,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              )),
-          const SizedBox(width: 6),
+          Text(
+            fmtTime(d.today[k]),
+            style: TextStyle(
+              color: isNext ? t.primary : t.text,
+              fontSize: small ? 13 : 15,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(width: 4),
           GestureDetector(
             onTap: () => d.onToggleAlert(k),
             child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: AppIcon(d.alertOn(k) ? 'bell' : 'bellOff',
-                  size: 19, color: d.alertOn(k) ? t.text : t.muted),
+              padding: const EdgeInsets.all(4),
+              child: AppIcon(
+                d.alertOn(k) ? 'bell' : 'bellOff',
+                size: 19,
+                color: d.alertOn(k) ? t.text : t.muted,
+              ),
             ),
           ),
         ],
@@ -413,11 +514,14 @@ class _RailPainter extends CustomPainter {
     final cy = size.height / 2;
     final line = Paint()
       ..color = t.glassBorder
-      ..strokeWidth = 1.6;
+      ..strokeWidth = 1.4;
     if (!first) canvas.drawLine(Offset(cx, 0), Offset(cx, cy), line);
     if (!last) canvas.drawLine(Offset(cx, cy), Offset(cx, size.height), line);
-    final dot = Paint()..color = isNext ? t.primary : (done ? t.muted : t.card);
-    canvas.drawCircle(Offset(cx, cy), 4.5, dot);
+    canvas.drawCircle(
+      Offset(cx, cy),
+      4.5,
+      Paint()..color = isNext ? t.primary : (done ? t.muted : t.bgTop),
+    );
     canvas.drawCircle(
       Offset(cx, cy),
       4.5,
@@ -430,7 +534,11 @@ class _RailPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RailPainter o) =>
-      o.isNext != isNext || o.done != done || o.t != t || o.first != first || o.last != last;
+      o.isNext != isNext ||
+      o.done != done ||
+      o.t != t ||
+      o.first != first ||
+      o.last != last;
 }
 
 class _Table extends StatelessWidget {
@@ -442,19 +550,43 @@ class _Table extends StatelessWidget {
   Widget build(BuildContext context) {
     return Glass(
       t: t,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Column(
         children: [
           for (var i = 0; i < _five.length; i++) ...[
-            if (i > 0) Container(height: 1, color: t.glassBorder),
+            if (i > 0)
+              Opacity(
+                opacity: 0.7,
+                child: Container(height: 1, color: t.glassBorder),
+              ),
             _PrayerRow(d: d, t: t, k: _five[i]),
           ],
-          Container(height: 1, color: t.glassBorder),
+          Opacity(
+            opacity: 0.7,
+            child: Container(height: 1, color: t.glassBorder),
+          ),
           _PrayerRow(d: d, t: t, k: 'sunrise', small: true),
         ],
       ),
     );
   }
+}
+
+class _SectionLabel extends StatelessWidget {
+  final String text;
+  final AppTheme t;
+  final EdgeInsets padding;
+  const _SectionLabel(
+    this.text, {
+    required this.t,
+    this.padding = EdgeInsets.zero,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: padding,
+    child: Text(text, style: TextStyle(color: t.muted, fontSize: 12)),
+  );
 }
 
 class _SourceNote extends StatelessWidget {
@@ -466,8 +598,15 @@ class _SourceNote extends StatelessWidget {
   Widget build(BuildContext context) {
     if (text.isEmpty) return const SizedBox();
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: t.muted, fontSize: 11.5)),
+      padding: const EdgeInsets.only(top: 8),
+      child: Opacity(
+        opacity: 0.85,
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: t.muted, fontSize: 10.5),
+        ),
+      ),
     );
   }
 }
@@ -475,7 +614,13 @@ class _SourceNote extends StatelessWidget {
 /// Ticks once a second on its own, so the rest of the screen is not rebuilt every second.
 class _Countdown extends StatefulWidget {
   final DateTime target;
-  const _Countdown({required this.target});
+  final bool short;
+  final TextStyle style;
+  const _Countdown({
+    required this.target,
+    required this.style,
+    this.short = false,
+  });
 
   @override
   State<_Countdown> createState() => _CountdownState();
@@ -513,28 +658,38 @@ class _CountdownState extends State<_Countdown> {
 
   @override
   Widget build(BuildContext context) {
+    final h = pad2(_left.inHours);
+    final m = pad2(_left.inMinutes % 60);
+    final s = pad2(_left.inSeconds % 60);
     return Text(
-      '${pad2(_left.inHours)}:${pad2(_left.inMinutes % 60)}',
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 30,
-        fontWeight: FontWeight.w700,
-        fontFeatures: [FontFeature.tabularFigures()],
-      ),
+      widget.short ? '$h:$m' : '$h:$m:$s',
+      textDirection: TextDirection.ltr,
+      style: widget.style,
     );
   }
 }
 
 String _leftWords(int h, int m) {
-  String hour(int n) => n == 1 ? 'ساعة' : n == 2 ? 'ساعتين' : '${ar('$n')} ساعات';
-  String min(int n) => n == 1 ? 'دقيقة' : n == 2 ? 'دقيقتين' : '${ar('$n')} دقايق';
+  String hour(int n) => n == 1
+      ? 'ساعة'
+      : n == 2
+      ? 'ساعتين'
+      : '${ar('$n')} ساعات';
+  String min(int n) => n == 1
+      ? 'دقيقة'
+      : n == 2
+      ? 'دقيقتين'
+      : '${ar('$n')} دقايق';
   if (h == 0 && m == 0) return 'باقي ثواني';
   if (h == 0) return 'باقي ${min(m)}';
   if (m == 0) return 'باقي ${hour(h)}';
   return 'باقي ${hour(h)} و${min(m)}';
 }
 
-// ── shape 1: ring (default) ──────────────────────────────────────────────────
+TextStyle _amiri(double size, Color color) =>
+    TextStyle(fontFamily: 'Amiri', fontSize: size, color: color);
+
+// ── 1. حلقة ─────────────────────────────────────────────────────────────────
 class HomeRing extends StatelessWidget {
   final ShapeData d;
   final AppTheme t;
@@ -546,7 +701,7 @@ class HomeRing extends StatelessWidget {
     return Column(
       children: [
         _Header(d: d, t: t),
-        const SizedBox(height: 18),
+        const SizedBox(height: 4),
         SizedBox(
           width: 204,
           height: 204,
@@ -560,33 +715,51 @@ class HomeRing extends StatelessWidget {
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('الصلاة القادمة', style: TextStyle(color: t.muted, fontSize: 11.5)),
-                  const SizedBox(height: 6),
-                  Text(prayerNames[d.next]!,
-                      style: TextStyle(color: t.primary, fontSize: 27, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  _Countdown(target: d.nextTime),
+                  Text(
+                    'الصلاة القادمة',
+                    style: TextStyle(color: t.muted, fontSize: 11.5),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(prayerNames[d.next]!, style: _amiri(40, t.text)),
+                  _Countdown(
+                    target: d.nextTime,
+                    short: true,
+                    style: TextStyle(
+                      color: t.primary,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 ],
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        Text('الأذان ${fmtTime(d.nextTime)}', style: TextStyle(color: t.text, fontSize: 14)),
-        const SizedBox(height: 4),
+        const SizedBox(height: 10),
+        Text(
+          'الأذان ${fmtTime(d.nextTime)}',
+          style: TextStyle(
+            color: t.text,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 3),
         Text(
           _leftWords(left.inHours < 0 ? 0 : left.inHours, left.inMinutes % 60),
-          style: TextStyle(color: t.muted, fontSize: 12.5),
+          style: TextStyle(color: t.muted, fontSize: 12),
         ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Text('مواقيت اليوم', style: TextStyle(color: t.muted, fontSize: 12)),
-            const SizedBox(width: 10),
-            Expanded(child: Container(height: 1, color: t.glassBorder)),
-          ],
+        Container(
+          height: 1,
+          color: t.glassBorder,
+          margin: const EdgeInsets.symmetric(vertical: 14),
         ),
-        const SizedBox(height: 10),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: _SectionLabel('مواقيت اليوم', t: t),
+        ),
+        const SizedBox(height: 6),
         _Table(d: d, t: t),
         _SourceNote(text: d.sourceNote, t: t),
       ],
@@ -604,24 +777,34 @@ class _RingProgress extends CustomPainter {
     const stroke = 5.0;
     final rect = Offset.zero & size;
     final c = rect.deflate(stroke / 2 + 3);
-    final base = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..color = t.glassBorder;
-    canvas.drawArc(c, 0, 6.283185, false, base);
-    final arc = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round
-      ..color = t.primary;
-    canvas.drawArc(c, -1.5707963, 6.283185 * value.clamp(0.0, 1.0), false, arc);
+    canvas.drawArc(
+      c,
+      0,
+      6.283185,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..color = t.glassBorder,
+    );
+    canvas.drawArc(
+      c,
+      -1.5707963,
+      6.283185 * value.clamp(0.0, 1.0),
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round
+        ..color = t.primary,
+    );
   }
 
   @override
   bool shouldRepaint(_RingProgress o) => o.value != value || o.t != t;
 }
 
-// ── shape 2: list (asymmetric hero) ──────────────────────────────────────────
+// ── 2. ليلي ─────────────────────────────────────────────────────────────────
 class HomeList extends StatelessWidget {
   final ShapeData d;
   final AppTheme t;
@@ -632,7 +815,6 @@ class HomeList extends StatelessWidget {
     return Column(
       children: [
         _Header(d: d, t: t),
-        const SizedBox(height: 20),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -640,35 +822,482 @@ class HomeList extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('الصلاة القادمة', style: TextStyle(color: t.muted, fontSize: 12)),
-                  const SizedBox(height: 4),
-                  Text(prayerNames[d.next]!,
-                      style: TextStyle(color: t.primary, fontSize: 30, fontWeight: FontWeight.w700)),
-                  Text('الأذان ${fmtTime(d.nextTime)}', style: TextStyle(color: t.text, fontSize: 13.5)),
+                  _SectionLabel('الصلاة القادمة', t: t),
+                  Text(prayerNames[d.next]!, style: _amiri(48, t.text)),
+                  Text(
+                    'الأذان ${fmtTime(d.nextTime)}',
+                    style: TextStyle(
+                      color: t.primary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text('باقي على الأذان', style: TextStyle(color: t.muted, fontSize: 12)),
-                _Countdown(target: d.nextTime),
+                Text(
+                  'باقي على الأذان',
+                  style: TextStyle(color: t.muted, fontSize: 11.5),
+                ),
+                _Countdown(
+                  target: d.nextTime,
+                  style: TextStyle(
+                    color: t.text,
+                    fontSize: 34,
+                    fontWeight: FontWeight.w300,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
               ],
             ),
           ],
         ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Text('مواقيت اليوم', style: TextStyle(color: t.muted, fontSize: 12)),
-            const SizedBox(width: 10),
-            Expanded(child: Container(height: 1, color: t.glassBorder)),
-          ],
+        Container(
+          height: 1,
+          color: t.glassBorder,
+          margin: const EdgeInsets.symmetric(vertical: 14),
         ),
-        const SizedBox(height: 10),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: _SectionLabel('مواقيت اليوم', t: t),
+        ),
+        const SizedBox(height: 6),
         _Table(d: d, t: t),
         _SourceNote(text: d.sourceNote, t: t),
       ],
     );
   }
+}
+
+// ── 3. عمود ─────────────────────────────────────────────────────────────────
+class HomeRail extends StatelessWidget {
+  final ShapeData d;
+  final AppTheme t;
+  const HomeRail({super.key, required this.d, required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _Header(d: d, t: t),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _SectionLabel('الصلاة القادمة', t: t),
+                  Text(prayerNames[d.next]!, style: _amiri(40, t.text)),
+                  Text(
+                    'الأذان ${fmtTime(d.nextTime)}',
+                    style: TextStyle(
+                      color: t.primary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  'باقي على الأذان',
+                  style: TextStyle(color: t.muted, fontSize: 11.5),
+                ),
+                _Countdown(
+                  target: d.nextTime,
+                  style: TextStyle(
+                    color: t.text,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w300,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        Container(
+          height: 1,
+          color: t.glassBorder,
+          margin: const EdgeInsets.symmetric(vertical: 14),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 20),
+          child: Column(
+            children: [
+              for (var i = 0; i < _five.length; i++)
+                _PrayerRow(
+                  d: d,
+                  t: t,
+                  k: _five[i],
+                  rail: true,
+                  first: i == 0,
+                  last: i == _five.length - 1,
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 20, top: 6),
+          child: _PrayerRow(
+            d: d,
+            t: t,
+            k: 'sunrise',
+            small: true,
+            rail: true,
+            last: true,
+          ),
+        ),
+        _SourceNote(text: d.sourceNote, t: t),
+      ],
+    );
+  }
+}
+
+// ── 4. لوحة ─────────────────────────────────────────────────────────────────
+class HomeBoard extends StatelessWidget {
+  final ShapeData d;
+  final AppTheme t;
+  const HomeBoard({super.key, required this.d, required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _Header(d: d, t: t),
+        SizedBox(
+          width: double.infinity,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            decoration: BoxDecoration(
+              color: t.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: t.glassBorder),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  'الصلاة القادمة',
+                  style: TextStyle(color: t.muted, fontSize: 11.5),
+                ),
+                _Countdown(
+                  target: d.nextTime,
+                  style: TextStyle(
+                    color: t.text,
+                    fontSize: 40,
+                    fontWeight: FontWeight.w300,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                Text(
+                  'الأذان ${fmtTime(d.nextTime)}',
+                  style: TextStyle(
+                    color: t.primary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 14, bottom: 6),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _SectionLabel('مواقيت اليوم', t: t),
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: t.glassBorder),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Row(
+            children: [
+              for (var i = 0; i < _five.length; i++)
+                Expanded(child: _stripCell(t, d, _five[i], first: i == 0)),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: _sunriseRow(t, d),
+        ),
+        _SourceNote(text: d.sourceNote, t: t),
+      ],
+    );
+  }
+
+  Widget _stripCell(AppTheme t, ShapeData d, String k, {bool first = false}) {
+    final isNext = d.next == k;
+    final done = d.isDone(k);
+    return GestureDetector(
+      onTap: () => d.onToggleDone(k),
+      onLongPress: () => d.onToggleAlert(k),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: isNext ? t.primary.withValues(alpha: 0.13) : null,
+          border: BorderDirectional(
+            start: BorderSide(
+              color: first || isNext ? Colors.transparent : t.glassBorder,
+            ),
+          ),
+        ),
+        child: Column(
+          children: [
+            Text(
+              prayerNames[k]!,
+              style: TextStyle(
+                color: isNext ? t.primary : t.muted,
+                fontSize: 11,
+                fontWeight: isNext ? FontWeight.w700 : FontWeight.w400,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              fmtTime(d.today[k]),
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                color: isNext ? t.primary : t.text,
+                fontSize: 12.5,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: done ? t.primary : Colors.transparent,
+                border: Border.all(
+                  color: done ? t.primary : t.glassBorder,
+                  width: 1.2,
+                ),
+              ),
+              child: done
+                  ? const Center(
+                      child: AppIcon(
+                        'check',
+                        size: 9,
+                        color: Colors.white,
+                        stroke: 3,
+                      ),
+                    )
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── 5. نصّين ────────────────────────────────────────────────────────────────
+class HomeSplit extends StatelessWidget {
+  final ShapeData d;
+  final AppTheme t;
+  const HomeSplit({super.key, required this.d, required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    final left = d.nextTime.difference(DateTime.now());
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+          decoration: BoxDecoration(
+            color: t.card,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: t.glassBorder),
+          ),
+          child: Stack(
+            children: [
+              Column(
+                children: [
+                  Text('بصيرة', style: _amiri(16, t.gold)),
+                  const SizedBox(height: 2),
+                  Text(d.greg, style: TextStyle(color: t.muted, fontSize: 12)),
+                  Opacity(
+                    opacity: 0.85,
+                    child: Text(
+                      d.hijri,
+                      style: TextStyle(color: t.muted, fontSize: 10.5),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'الصلاة القادمة',
+                    style: TextStyle(color: t.muted, fontSize: 11.5),
+                  ),
+                  Text(prayerNames[d.next]!, style: _amiri(38, t.text)),
+                  _Countdown(
+                    target: d.nextTime,
+                    style: TextStyle(
+                      color: t.text,
+                      fontSize: 38,
+                      fontWeight: FontWeight.w300,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'الأذان ${fmtTime(d.nextTime)}',
+                    style: TextStyle(
+                      color: t.gold,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _leftWords(
+                      left.inHours < 0 ? 0 : left.inHours,
+                      left.inMinutes % 60,
+                    ),
+                    style: TextStyle(color: t.muted, fontSize: 11),
+                  ),
+                  Container(
+                    width: 40,
+                    height: 2,
+                    margin: const EdgeInsets.only(top: 12),
+                    decoration: BoxDecoration(
+                      color: t.gold,
+                      borderRadius: BorderRadius.circular(1),
+                    ),
+                  ),
+                ],
+              ),
+              PositionedDirectional(
+                top: 0,
+                start: 0,
+                child: GestureDetector(
+                  onTap: d.onInbox,
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: AppIcon('bell', size: 20, color: t.muted),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Row(
+            children: [
+              for (var i = 0; i < _five.length; i++)
+                Expanded(child: _splitCell(t, d, _five[i], first: i == 0)),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: _sunriseRow(t, d),
+        ),
+        _SourceNote(text: d.sourceNote, t: t),
+      ],
+    );
+  }
+
+  Widget _splitCell(AppTheme t, ShapeData d, String k, {bool first = false}) {
+    final isNext = d.next == k;
+    final done = d.isDone(k);
+    return GestureDetector(
+      onTap: () => d.onToggleDone(k),
+      onLongPress: () => d.onToggleAlert(k),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          border: BorderDirectional(
+            start: BorderSide(
+              color: first ? Colors.transparent : t.glassBorder,
+            ),
+          ),
+        ),
+        child: Column(
+          children: [
+            Text(
+              prayerNames[k]!,
+              style: TextStyle(
+                color: isNext ? t.primary : t.muted,
+                fontSize: 11,
+                fontWeight: isNext ? FontWeight.w700 : FontWeight.w400,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              fmtTime(d.today[k]),
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                color: t.text,
+                fontSize: 12.5,
+                fontWeight: isNext ? FontWeight.w700 : FontWeight.w400,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            if (done)
+              Container(
+                width: 4,
+                height: 4,
+                margin: const EdgeInsets.only(top: 5),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: t.primary,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Widget _sunriseRow(AppTheme t, ShapeData d) {
+  return Row(
+    children: [
+      Text(
+        'الشروق',
+        style: TextStyle(
+          color: t.muted,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      const SizedBox(width: 8),
+      AppIcon('sun', size: 18, color: t.muted),
+      const Spacer(),
+      Text(
+        fmtTime(d.today.sunrise),
+        style: TextStyle(
+          color: t.text,
+          fontSize: 15,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+      const SizedBox(width: 4),
+      GestureDetector(
+        onTap: () => d.onToggleAlert('sunrise'),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: AppIcon(
+            d.alertOn('sunrise') ? 'bell' : 'bellOff',
+            size: 19,
+            color: d.alertOn('sunrise') ? t.text : t.muted,
+          ),
+        ),
+      ),
+    ],
+  );
 }

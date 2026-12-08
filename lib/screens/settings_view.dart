@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../audio.dart';
 import '../icons.dart';
+import 'prayer.dart' show homeShapes;
 import '../prayer.dart' hide fardKeys;
 import '../settings.dart';
 import '../theme.dart';
@@ -14,11 +15,6 @@ const _tabs = <({String id, String label, String icon})>[
   (id: 'alerts', label: 'الأذان', icon: 'volume'),
   (id: 'times', label: 'المواقيت', icon: 'clock'),
   (id: 'more', label: 'معلومات', icon: 'info'),
-];
-
-const _shapes = <({String id, String name, String sub})>[
-  (id: 'ring', name: 'دائرة', sub: 'عدّاد دائري والصلاة القادمة في النص'),
-  (id: 'list', name: 'قائمة', sub: 'الصلاة القادمة كبيرة فوق، والمواقيت تحتها'),
 ];
 
 const _adhans = <({String id, String label})>[
@@ -183,7 +179,7 @@ class _SettingsViewState extends State<SettingsView> {
         t: t,
         child: Column(
           children: [
-            for (final sh in _shapes) _radioRow(t, st.homeShape == sh.id, sh.name, sh.sub,
+            for (final sh in homeShapes) _radioRow(t, st.homeShape == sh.id, sh.name, sh.sub,
                 () => _commit((s) => s.homeShape = sh.id)),
             Text(
               'الشكل بيتغيّر على طول، واللون اللي فوق بيفضل زي ما هو. الاختيار بيتحفظ مع باقي إعداداتك.',

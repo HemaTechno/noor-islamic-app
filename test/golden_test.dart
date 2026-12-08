@@ -7,7 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:baseera/main.dart';
+import 'package:baseera/prayer.dart';
+import 'package:baseera/screens/prayer.dart';
 import 'package:baseera/settings.dart';
+import 'package:baseera/theme.dart';
+import 'package:baseera/widgets.dart';
 
 /// Renders every tab to a PNG at phone size so the design can be looked at before
 /// anything is built or sent. Run: flutter test test/golden_test.dart --update-goldens
@@ -93,6 +97,78 @@ void main() {
       await tester.tap(find.text(entry.value).last);
       await tester.pump(const Duration(milliseconds: 400));
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${entry.key}.png'));
+    }
+  });
+  shapes();
+}
+
+
+/// Each home shape on its own, with a fixed clock so the renders are stable.
+void shapes() {
+  testWidgets('أشكال الرئيسية', (tester) async {
+    await _fonts();
+    SharedPreferences.setMockInitialValues({'guide-seen': true});
+    await SettingsStore.load();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+
+    final t = themeById('nest');
+    final now = DateTime(2026, 12, 9, 1, 20);
+    final today = computeDay(30.0444, 31.2357, now, SettingsStore.current);
+    final d = ShapeData(
+      now: now,
+      today: today,
+      next: 'fajr',
+      nextTime: today.fajr,
+      progress: 0.62,
+      isDone: (k) => k == 'isha' || k == 'maghrib',
+      alertOn: (k) => k != 'sunrise',
+      onToggleAlert: (_) {},
+      onToggleDone: (_) {},
+      onInbox: () {},
+      unseen: 0,
+      hijri: hijriText(now, withYear: true),
+      greg: gregText(now),
+      sourceNote: '',
+    );
+
+    final shapes = <String, Widget>{
+      '2_list': HomeList(d: d, t: t),
+      '2b_rail': HomeRail(d: d, t: t),
+      '2c_board': HomeBoard(d: d, t: t),
+      '2d_split': HomeSplit(d: d, t: t),
+    };
+
+    for (final e in shapes.entries) {
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Material(
+              type: MaterialType.transparency,
+              child: DefaultTextStyle(
+                style: TextStyle(
+                  fontFamily: 'UI',
+                  fontFamilyFallback: const ['Amiri'],
+                  color: t.text,
+                  fontSize: 14,
+                ),
+                child: AppBackground(
+                  t: t,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 60, 16, 40),
+                    child: e.value,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${e.key}.png'));
     }
   });
 }
