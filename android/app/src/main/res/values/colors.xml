@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's own background, so the window never flashes white before the first frame. -->
+    <color name="app_bg">#0A0D11</color>
+</resources>

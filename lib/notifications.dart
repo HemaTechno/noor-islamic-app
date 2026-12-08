@@ -23,7 +23,7 @@ class Notify {
     } catch (e) {
       debugPrint('tz: $e');
     }
-    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const android = AndroidInitializationSettings('@drawable/ic_notification');
     await _p.initialize(settings: const InitializationSettings(android: android));
     ready = true;
   }
