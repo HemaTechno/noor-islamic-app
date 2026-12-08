@@ -43,7 +43,16 @@ export const storageDegraded = () => nativeDead;
 export function bootLog(what: string) {
   const line = new Date().toISOString().slice(11, 23) + ' ' + what;
   logLines = logLines.concat(line).slice(-60);
-  RealStorage.setItem(LOG, logLines.join('\n')).catch(() => {});
+  // Never throw from here. This runs on a cold start, and an exception thrown while the modules are
+  // still evaluating leaves the entry component unregistered, so the app never leaves its splash.
+  // AsyncStorage may not be usable yet at that moment, so the write is skipped rather than trusted.
+  try {
+    const s: any = RealStorage;
+    if (s && typeof s.setItem === 'function') {
+      const p = s.setItem(LOG, logLines.join('\n'));
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    }
+  } catch {}
 }
 export async function readBootLog(): Promise<string> {
   try { const v = await RealStorage.getItem(LOG); if (v) logLines = v.split('\n'); } catch {}
@@ -108,7 +117,7 @@ const held = (k: string) => {
   bootLog('write held back to keep an unreadable value: ' + k);
   return true;
 };
-bootLog('storage module loaded');
+
 
 const S = {
   async getItem(k: string) {

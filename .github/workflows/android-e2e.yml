@@ -120,7 +120,9 @@ jobs:
           E2E_MODE: ${{ inputs.mode || 'full' }}
         with:
           api-level: 34
-          target: google_apis
+          # AOSP, not google_apis: the Google image on software CPU emulation spends the run in
+          # system ANRs (100% CPU, uiautomator timeouts) and the flow never gets a fair chance.
+          target: default
           arch: x86_64
           profile: pixel_6
           disable-animations: true
