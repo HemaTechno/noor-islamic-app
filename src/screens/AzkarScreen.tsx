@@ -7,6 +7,7 @@ import { Screen, Glass } from '../components/Glass';
 import { Title, useTopPad } from '../components/ui';
 import { colors, lazyStyles } from '../theme';
 import { Icon, IconName } from '../components/Icon';
+import { StrokeCheck, TideBar } from '../components/motion';
 
 const ICON: Record<string, IconName> = { morning: 'sunrise', evening: 'sunset', 'after-prayer': 'mosque', sleep: 'moon', wake: 'clock', salawat: 'sparkles', istighfar: 'heart', food: 'utensils', home: 'star', mosque: 'cube', travel: 'location', distress: 'leaf', tasbih: 'tasbih', karb: 'flame', istikharah: 'compass', debt: 'hand' };
 
@@ -79,7 +80,7 @@ export default function AzkarScreen() {
                     <Icon name={ICON[c.id] || 'heart'} size={30} color={full ? colors.primary : colors.gold} />
                     <Text style={s.tileText} numberOfLines={2} maxFontSizeMultiplier={1.15}>{c.title}</Text>
                     <View style={s.tileProg}>
-                      <View style={[s.tileProgFill, { width: `${(done / c.items.length) * 100}%`, backgroundColor: full ? colors.primary : colors.gold }]} />
+                      <TideBar progress={done / c.items.length} height={4} color={full ? colors.primary : colors.gold} trackColor="transparent" />
                     </View>
                     <Text style={s.tileSub} numberOfLines={1} maxFontSizeMultiplier={1.15}>
                       {full ? 'تم ✓' : `${done} من ${c.items.length}`}
@@ -120,7 +121,7 @@ export default function AzkarScreen() {
             </TouchableOpacity>
           </View>
           <View style={s.progTrack}>
-            <View style={[s.progFill, { width: `${pct}%`, backgroundColor: allDone ? colors.primary : colors.gold }]} />
+            <TideBar progress={pct / 100} height={5} color={allDone ? colors.primary : colors.gold} trackColor="transparent" />
           </View>
         </Glass>
 
@@ -135,7 +136,7 @@ export default function AzkarScreen() {
               <View style={s.cardFoot}>
                 {isDone ? (
                   <View style={s.donePill}>
-                    <Icon name="check" size={13} color={colors.primary} stroke={2.6} />
+                    <StrokeCheck size={14} color={colors.primary} />
                     <Text style={s.doneTxt}>تم</Text>
                   </View>
                 ) : (

@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet, Switch, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Glass } from '../components/Glass';
 import { Icon } from '../components/Icon';
+import { InkSwitch } from '../components/motion';
 import { colors, lazyStyles } from '../theme';
 import { DHIKR_CLIPS, DhikrAudioItem } from '../settings';
 import { useSettings } from '../useSettings';
@@ -39,11 +40,9 @@ export default function DhikrAudioScreen() {
         return (
           <Glass key={c.id} style={[s.card, it.on && { borderColor: colors.primary }]}>
             <View style={s.head}>
-              <Switch
+              <InkSwitch
                 value={it.on}
-                onValueChange={(v) => patch(c.id, (x) => { x.on = v; if (v) x.loud = true; })}
-                trackColor={{ true: colors.primary, false: 'rgba(128,128,128,0.35)' }}
-                thumbColor="#fff"
+                onChange={(v) => patch(c.id, (x) => { x.on = v; if (v) x.loud = true; })}
               />
               <Text style={s.title} numberOfLines={2} maxFontSizeMultiplier={1.15}>{c.text}</Text>
               <TouchableOpacity onPress={() => { testDhikr(c.clip, 'ذكر', c.text); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); }} style={s.play} hitSlop={8}>
@@ -67,11 +66,10 @@ export default function DhikrAudioScreen() {
                   </TouchableOpacity>
                 </View>
                 <View style={s.row}>
-                  <Switch
+                  <InkSwitch
                     value={it.loud}
-                    onValueChange={(v) => patch(c.id, (x) => { x.loud = v; })}
-                    trackColor={{ true: colors.gold, false: 'rgba(128,128,128,0.35)' }}
-                    thumbColor="#fff"
+                    onChange={(v) => patch(c.id, (x) => { x.loud = v; })}
+                    color={colors.gold}
                   />
                 </View>
               </>

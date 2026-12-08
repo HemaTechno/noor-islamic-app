@@ -6,6 +6,7 @@ import { Screen, Glass } from '../components/Glass';
 import { Title, useTopPad } from '../components/ui';
 import { colors, lazyStyles } from '../theme';
 import { Icon } from '../components/Icon';
+import { TideBar } from '../components/motion';
 import { Wird, Group, loadWird, saveWird, addPages, todayKey, createGroup, joinGroup, fetchGroup, markRead, leaveGroup, flushPending, normalizeCode, setGroupLimit, markUnread, previewGroup, sharePerMember, goalLabel, goalPages, WardGoal, GroupPreview } from '../wird';
 
 export default function WirdScreen() {
@@ -176,7 +177,7 @@ export default function WirdScreen() {
             <Text style={s.todayLbl}>صفحات النهاردة</Text>
           </View>
           <View style={s.track}>
-            <View style={[s.fill, { width: `${pct}%`, backgroundColor: finished ? colors.primary : colors.gold }]} />
+            <TideBar progress={pct / 100} height={8} color={finished ? colors.primary : colors.gold} trackColor="transparent" />
           </View>
           <View style={s.btns}>
             <TouchableOpacity style={s.chip} onPress={() => bump(1)}><Text style={s.chipTxt}>+١</Text></TouchableOpacity>

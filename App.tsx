@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Text, View, TouchableOpacity, StyleSheet, AppState } from 'react-native';
+import { Text, View, TouchableOpacity, StyleSheet, AppState, Animated } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconName } from './src/components/Icon';
 import { StatusBar } from 'expo-status-bar';
@@ -65,14 +65,27 @@ const ICONS: Record<string, IconName> = { Prayer: 'mosque', Quran: 'book', Azkar
 function Dock({ state, descriptors, navigation }: any) {
   const ins = useSafeAreaInsets();
   const guideSeen = useGuideSeen();
+  // One highlight that glides to the tab you picked instead of a background that jumps.
+  const [innerW, setInnerW] = React.useState(0);
+  const n = state.routes.length;
+  const slide = React.useRef(new Animated.Value(state.index)).current;
+  React.useEffect(() => {
+    Animated.spring(slide, { toValue: state.index, friction: 10, tension: 90, useNativeDriver: true }).start();
+  }, [state.index, slide]);
+  const itemW = innerW > 0 ? (innerW - 10 - (n - 1) * 2) / n : 0;
+  const tx = slide.interpolate({ inputRange: [0, Math.max(1, n - 1)], outputRange: [0, -Math.max(1, n - 1) * itemW] });
   return (
     <View pointerEvents="box-none" style={[ds.wrap, { bottom: Math.max(12, ins.bottom + 4) }]}>
-      <View style={[ds.pill, { backgroundColor: colors.tabBg, borderColor: colors.glassBorder }]}>
+      <View style={[ds.pill, { backgroundColor: colors.tabBg, borderColor: colors.glassBorder }]}
+        onLayout={(e) => setInnerW(e.nativeEvent.layout.width)}>
+        {itemW > 0 && (
+          <Animated.View pointerEvents="none" style={[ds.glow, { width: itemW, backgroundColor: colors.primary + '55', borderColor: colors.primary + '88', transform: [{ translateX: tx }] }]} />
+        )}
         {state.routes.map((r: any, i: number) => {
           const on = state.index === i;
           const label = descriptors[r.key].options.title || r.name;
           return (
-            <TouchableOpacity key={r.key} activeOpacity={0.8} style={[ds.item, on && { backgroundColor: colors.primary + '55', borderColor: colors.primary + '88' }]}
+            <TouchableOpacity key={r.key} activeOpacity={0.8} style={[ds.item, on && itemW === 0 && { backgroundColor: colors.primary + '55', borderColor: colors.primary + '88' }]}
               onPress={() => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!on && !e.defaultPrevented) navigation.navigate(r.name); }}>
               <Icon name={ICONS[r.name] || 'star'} size={20} color={on ? colors.gold : colors.text} />
               {r.name === 'Guide' && guideSeen === false && <View style={ds.badge} />}
@@ -87,6 +100,7 @@ function Dock({ state, descriptors, navigation }: any) {
 const ds = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   pill: { flexDirection: 'row-reverse', width: '92%', maxWidth: 440, height: 60, padding: 5, borderRadius: 28, borderWidth: 1, elevation: 12 },
+  glow: { position: 'absolute', top: 5, right: 5, height: 50, borderRadius: 23, borderWidth: 1 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 23, borderWidth: 1, borderColor: 'transparent' },
   badge: { position: 'absolute', top: 7, right: 13, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.gold },
 });

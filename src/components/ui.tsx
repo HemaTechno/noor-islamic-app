@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { View, Text, TouchableOpacity, StyleSheet, Switch, StyleProp, ViewStyle, StatusBar } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, StyleProp, ViewStyle, StatusBar } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme';
 import { Glass } from './Glass';
 import { Icon, IconName } from './Icon';
+import { InkSwitch } from './motion';
 
 export function Title({ children, icon }: { children: React.ReactNode; icon?: IconName }) {
   return (
@@ -41,7 +42,7 @@ export function Swatch({ color, on, onPress }: { color: string; on?: boolean; on
 export function ToggleRow({ label, sub, value, onChange, icon }: { label: string; sub?: string; value: boolean; onChange: (v: boolean) => void; icon?: IconName }) {
   return (
     <View style={s.row}>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: 'rgba(128,128,128,0.3)' }} thumbColor={value ? '#fff' : '#cfd6d3'} />
+      <InkSwitch value={value} onChange={onChange} />
       {icon && <View style={{ marginLeft: 10 }}><Icon name={icon} size={20} color={colors.gold} /></View>}
       <View style={{ flex: 1, alignItems: 'flex-end', paddingLeft: 12 }}>
         <Text style={[s.label, { color: colors.text }]}>{label}</Text>

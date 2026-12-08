@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { View, Text, ScrollView, FlatList, Modal, TouchableOpacity, StyleSheet, PermissionsAndroid, Platform, Animated, Easing, Switch, Alert } from 'react-native';
+import { View, Text, ScrollView, FlatList, Modal, TouchableOpacity, StyleSheet, PermissionsAndroid, Platform, Animated, Easing, Alert } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Font from 'expo-font';
@@ -10,6 +10,7 @@ import { Glass } from '../components/Glass';
 import { Icon } from '../components/Icon';
 import { Segmented, Stepper } from '../components/ui';
 import { colors, lazyStyles } from '../theme';
+import { InkSwitch } from '../components/motion';
 import { tarteelInit, tarteelStart, tarteelPoll, tarteelStop, tarteelCancel } from '../native';
 import { align, firstProblem, hearWords, refWords, scoreOf, byAyah, confidence, AlignResult, Aligned } from '../tarteelAlign';
 import { recordTake, summary as hifzSummary, dueRange, nextNew } from '../hifz';
@@ -545,7 +546,7 @@ export default function TarteelScreen() {
           <Text style={s.setLbl}>لو غلطت في كلمة</Text>
           <Segmented items={[{ id: 'cont', label: 'كمّل وورّيني في الآخر' }, { id: 'strict', label: 'وقّفني عند الغلط' }]} value={strict ? 'strict' : 'cont'} onChange={(m) => { if (rec) return; const v = m === 'strict'; setStrict(v); saveOpts(v, errSound); }} />
           <View style={s.setRow}>
-            <Switch value={errSound} onValueChange={(v) => { setErrSound(v); saveOpts(strict, v); }} trackColor={{ true: colors.primary, false: colors.glass }} />
+            <InkSwitch value={errSound} onChange={(v) => { setErrSound(v); saveOpts(strict, v); }} />
             <Text style={s.setTxt}>صوت تنبيه هادي عند الكلمة الغلط</Text>
           </View>
           <TouchableOpacity activeOpacity={0.8} onPress={() => !rec && setPickSheikh(true)} style={s.pickRow}>

@@ -16,9 +16,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'gate = the permission screen, the guide and the way in without permissions. full = that plus the backup round trip.'
+        description: 'gate = the permission screen, the guide and the way in without permissions. full = that plus the backup round trip. ui = the screens with the new animations (counter, azkar, switches).'
         type: choice
-        options: [gate, full]
+        options: [gate, full, ui]
         default: gate
   # Only the dedicated release-check branch runs this on push, so a red run happens when we
   # are actually shipping and never once per commit while iterating on internal-build.
@@ -29,7 +29,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: apk-e2e
+  # One run per mode: a fresh gate run replaces an old gate run, and the ui pass runs beside it
+  # instead of cancelling it.
+  group: apk-e2e-${{ github.event.inputs.mode || 'push' }}
   cancel-in-progress: true
 
 jobs:
@@ -128,7 +130,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 2400
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: bash scripts/ci/permissions-e2e.sh
+          script: bash scripts/ci/run-e2e.sh
 
       - name: Upload screenshots and logs
         if: always()

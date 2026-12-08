@@ -6,6 +6,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { Screen, Glass } from '../components/Glass';
 import { colors, lazyStyles } from '../theme';
 import { Icon } from '../components/Icon';
+import { RollingNumber } from '../components/motion';
 
 const PHRASES = [
   { id: 'subhan', text: 'سبحان الله', hint: 'تسبيح' },
@@ -115,7 +116,7 @@ export default function TasbihScreen() {
             />
           </Svg>
           <Animated.View style={[s.flash, { opacity: flash }]} pointerEvents="none" />
-          <Text style={s.count} maxFontSizeMultiplier={1.1}>{n}</Text>
+          <RollingNumber value={n} style={s.count} />
           <Text style={s.countSub} maxFontSizeMultiplier={1.1}>
             {goal ? `${inRound} / ${goal}` : `${inRound} / 33`}
           </Text>
