@@ -46,7 +46,7 @@ const S = {
   getAllKeys: () => RealStorage.getAllKeys(),
   clear: () => RealStorage.clear(),
   mergeItem: (k: string, v: string) => RealStorage.mergeItem(k, v),
-  multiMerge: (p: ReadonlyArray<[string, string]>) => RealStorage.multiMerge(p),
+  multiMerge: (p: ReadonlyArray<[string, string]>) => RealStorage.multiMerge(p.map(([k, v]) => [k, v] as [string, string])),
   flushGetRequests: () => RealStorage.flushGetRequests(),
 };
 export default S;
