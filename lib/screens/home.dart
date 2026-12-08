@@ -6,6 +6,7 @@ import '../notifications.dart';
 import '../prayer.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../icons.dart';
 import '../widgets.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -108,14 +109,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: TextStyle(color: t.muted, fontSize: 12, letterSpacing: 1)),
               const SizedBox(height: 10),
               SizedBox(
-                width: 190,
-                height: 190,
+                width: 168,
+                height: 168,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
                     SizedBox(
-                      width: 190,
-                      height: 190,
+                      width: 168,
+                      height: 168,
                       child: CircularProgressIndicator(
                         value: progress,
                         strokeWidth: 9,
@@ -219,7 +220,7 @@ class _HomeScreenState extends State<HomeScreen> {
               color: isNext ? t.primary.withValues(alpha: 0.22) : Colors.transparent,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(_icon(k), size: 19, color: isNext ? t.gold : t.muted),
+            child: AppIcon(_icon(k), size: 19, color: isNext ? t.gold : t.muted),
           ),
           const SizedBox(width: 10),
           Text(
@@ -242,8 +243,7 @@ class _HomeScreenState extends State<HomeScreen> {
             IconButton(
               visualDensity: VisualDensity.compact,
               onPressed: () => _toggleAlert(k),
-              icon: Icon(alertOn ? Icons.notifications_active_outlined : Icons.notifications_off_outlined,
-                  size: 18, color: alertOn ? t.text : t.muted),
+              icon: AppIcon(alertOn ? 'bell' : 'bellOff', size: 19, color: alertOn ? t.text : t.muted),
             ),
             GestureDetector(
               onTap: () => _toggleDone(k),
@@ -256,8 +256,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   border: Border.all(color: isDone ? t.primary : t.glassEdge),
                 ),
                 child: isDone
-                    ? const Icon(Icons.check, size: 15, color: Colors.white)
-                    : (locked ? Icon(Icons.lock_outline, size: 12, color: t.muted) : null),
+                    ? AppIcon('check', size: 15, color: Colors.white, stroke: 2.6)
+                    : (locked ? AppIcon('lock', size: 12, color: t.muted) : null),
               ),
             ),
           ],
@@ -274,12 +274,12 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       );
 
-  IconData _icon(String k) => switch (k) {
-        'fajr' => Icons.nightlight_outlined,
-        'sunrise' => Icons.wb_twilight,
-        'dhuhr' => Icons.wb_sunny_outlined,
-        'asr' => Icons.light_mode_outlined,
-        'maghrib' => Icons.wb_twilight_outlined,
-        _ => Icons.dark_mode_outlined,
+  String _icon(String k) => switch (k) {
+        'fajr' => 'moon',
+        'sunrise' => 'sunrise',
+        'dhuhr' => 'sun',
+        'asr' => 'cloudSun',
+        'maghrib' => 'sunset',
+        _ => 'moon',
       };
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'icons.dart';
 import 'theme.dart';
 
 class AppBackground extends StatelessWidget {
@@ -9,49 +10,18 @@ class AppBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    return Container(
+    return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [t.bgTop, t.bgMid, t.bgBottom],
+          stops: const [0, 0.55, 1],
         ),
       ),
-      child: Stack(
-        children: [
-          Positioned(
-            top: -size.height * 0.25,
-            left: -size.width * 0.4,
-            width: size.width * 1.6,
-            height: size.height * 0.7,
-            child: _glow(t.orb1),
-          ),
-          Positioned(
-            top: size.height * 0.45,
-            left: size.width * 0.05,
-            width: size.width * 1.2,
-            height: size.height * 0.55,
-            child: _glow(t.orb2),
-          ),
-          Positioned(
-            top: size.height * 0.05,
-            left: size.width * 0.15,
-            width: size.width * 1.0,
-            height: size.height * 0.4,
-            child: _glow(t.orb3),
-          ),
-          child,
-        ],
-      ),
+      child: child,
     );
   }
-
-  Widget _glow(Color c) => DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(colors: [c, c.withValues(alpha: 0)]),
-        ),
-      );
 }
 
 class Glass extends StatelessWidget {
@@ -78,40 +48,17 @@ class Glass extends StatelessWidget {
     final body = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: color ?? (strong ? t.glassStrong : t.card),
+        color: color ??
+            Color.alphaBlend(t.text.withValues(alpha: strong ? 0.075 : 0.045), t.bgMid),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: t.glassBorder),
+        border: Border.all(color: t.glassBorder, width: 1),
       ),
-      child: Stack(
-        children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 64,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      (t.light ? Colors.white : Colors.white).withValues(alpha: t.light ? 0.5 : 0.07),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          child,
-        ],
-      ),
+      child: child,
     );
     if (onTap == null) return body;
     return Material(
       color: Colors.transparent,
+      borderRadius: BorderRadius.circular(radius),
       child: InkWell(
         borderRadius: BorderRadius.circular(radius),
         onTap: onTap,
@@ -127,19 +74,20 @@ class Dock extends StatelessWidget {
   final ValueChanged<int> onTap;
   const Dock({super.key, required this.t, required this.index, required this.onTap});
 
+  // نفس شريط النسخة القديمة: أيقونة فوق، اسم صغير تحتها، والعنصر المفتوح في كبسولة بلون الثيم.
   static const _items = [
-    (Icons.mosque_outlined, 'الرئيسية'),
-    (Icons.play_circle_outline, 'القرآن'),
-    (Icons.menu_book_outlined, 'الورد'),
-    (Icons.nights_stay_outlined, 'الأذكار'),
-    (Icons.settings_outlined, 'الإعدادات'),
+    ('mosque', 'الصلوات'),
+    ('book', 'القرآن'),
+    ('flame', 'الورد'),
+    ('heart', 'الأذكار'),
+    ('settings', 'الإعدادات'),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.fromLTRB(ds.pad, 0, ds.pad, ds.gap),
-      height: ds.bar,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       decoration: BoxDecoration(
         color: t.tabBg,
         borderRadius: BorderRadius.circular(ds.radiusPill),
@@ -152,20 +100,28 @@ class Dock extends StatelessWidget {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => onTap(i),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(_items[i].$1, size: 22, color: i == index ? t.primary : t.muted),
-                    const SizedBox(height: 2),
-                    Text(
-                      _items[i].$2,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: i == index ? t.primary : t.muted,
-                        fontWeight: i == index ? FontWeight.w700 : FontWeight.w500,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  decoration: BoxDecoration(
+                    color: i == index ? t.primary.withValues(alpha: 0.16) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppIcon(_items[i].$1,
+                          size: 21, color: i == index ? t.primary : t.muted, stroke: 1.7),
+                      const SizedBox(height: 3),
+                      Text(
+                        _items[i].$2,
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          color: i == index ? t.primary : t.muted,
+                          fontWeight: i == index ? FontWeight.w700 : FontWeight.w500,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
