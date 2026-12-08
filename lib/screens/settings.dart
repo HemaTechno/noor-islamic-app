@@ -35,6 +35,67 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (reschedule) await Notify.reschedule(Store.settings, widget.lat, widget.lon);
   }
 
+  Future<void> _pickMethod(AppTheme t) async {
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: t.bgMid,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: t.glassBorder),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 6),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text('طريقة الحساب',
+                        style: TextStyle(color: t.muted, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+                for (final m in methods)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.pop(ctx, m.key),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              m.value,
+                              style: TextStyle(
+                                color: m.key == Store.settings.method ? t.text : t.muted,
+                                fontSize: 13.5,
+                                fontWeight: m.key == Store.settings.method ? FontWeight.w700 : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          if (m.key == Store.settings.method)
+                            AppIcon('check', size: 15, color: t.primary),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    setState(() => Store.settings.method = chosen);
+    _save();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = widget.t;
@@ -62,7 +123,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     width: 62,
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
-                      color: th.bgMid,
+                      color: Color.alphaBlend(th.primary.withValues(alpha: 0.07), t.bgMid),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: th.id == s.theme ? t.gold : t.glassBorder,
@@ -81,7 +142,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        Text(th.name, style: TextStyle(color: th.text, fontSize: 10)),
+                        Text(th.name,
+                            style: TextStyle(
+                                color: t.text.withValues(alpha: th.id == s.theme ? 0.95 : 0.7),
+                                fontSize: 10,
+                                fontWeight: th.id == s.theme ? FontWeight.w700 : FontWeight.w500)),
                       ],
                     ),
                   ),
@@ -98,24 +163,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Text('طريقة الحساب', style: TextStyle(color: t.muted, fontSize: 12)),
               const SizedBox(height: 6),
-              DropdownButton<String>(
-                value: s.method,
-                isExpanded: true,
-                dropdownColor: t.bgMid,
-                underline: const SizedBox(),
-                style: TextStyle(color: t.text, fontSize: 14),
-                items: [
-                  for (final m in methods)
-                    DropdownMenuItem(value: m.key, child: Text(m.value, style: TextStyle(color: t.text, fontSize: 14))),
-                ],
-                onChanged: (v) {
-                  if (v == null) return;
-                  setState(() => Store.settings.method = v);
-                  _save();
-                },
+              GestureDetector(
+                onTap: () => _pickMethod(t),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          methods.firstWhere((m) => m.key == s.method, orElse: () => methods.first).value,
+                          style: TextStyle(color: t.text, fontSize: 13.5, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      AppIcon('chevL', size: 14, color: t.muted),
+                    ],
+                  ),
+                ),
               ),
               Divider(color: t.glassBorder, height: 20),
-              Text('المذهب · العصر', style: TextStyle(color: t.muted, fontSize: 12)),
+              Text('المذهب في العصر', style: TextStyle(color: t.muted, fontSize: 12)),
               const SizedBox(height: 8),
               Row(
                 children: [

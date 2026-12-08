@@ -134,8 +134,17 @@ class _QuranScreenState extends State<QuranScreen> {
               const SizedBox(height: 8),
               SizedBox(
                 height: 36,
-                child: ListView(
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (rect) => const LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [Colors.transparent, Colors.black, Colors.black],
+                    stops: [0.0, 0.07, 1.0],
+                  ).createShader(rect),
+                  child: ListView(
                   scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsetsDirectional.only(start: 18),
                   children: [
                     for (final r in shown)
                       Padding(
@@ -174,6 +183,7 @@ class _QuranScreenState extends State<QuranScreen> {
                       ),
                     ),
                   ],
+                ),
                 ),
               ),
               const SizedBox(height: 10),
