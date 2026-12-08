@@ -25,7 +25,7 @@ void main() {
     expect(find.text('الصلاة القادمة'), findsOneWidget);
     expect(find.text('الفجر'), findsWidgets);
 
-    for (final label in ['الورد', 'الأذكار', 'الإعدادات', 'الرئيسية']) {
+    for (final label in ['القرآن', 'الورد', 'الأذكار', 'الإعدادات', 'الرئيسية']) {
       await tester.tap(find.text(label).last);
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull, reason: 'tab $label');

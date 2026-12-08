@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'notifications.dart';
 import 'screens/azkar.dart';
 import 'screens/home.dart';
+import 'screens/quran.dart';
 import 'screens/settings.dart';
 import 'screens/wird.dart';
 import 'store.dart';
@@ -120,6 +121,7 @@ class _BaseeraAppState extends State<BaseeraApp> {
     final t = themeById(Store.settings.theme);
     final pages = [
       HomeScreen(t: t, lat: _lat, lon: _lon, sourceNote: _note, onThemeChanged: () => setState(() {})),
+      QuranScreen(t: t, onChanged: () => setState(() {})),
       WirdScreen(t: t, onChanged: () => setState(() {})),
       AzkarScreen(t: t),
       SettingsScreen(

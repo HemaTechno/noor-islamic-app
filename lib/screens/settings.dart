@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../audio.dart';
 import '../notifications.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -176,6 +177,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       setState(() => Store.settings.alertsOn = v);
                       _save();
                     },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: ds.gap),
+        _head(t, 'صوت الأذان'),
+        Glass(
+          t: t,
+          child: Column(
+            children: [
+              for (final e in Audio.adhanSounds.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Icon(s.adhanSound == e.key ? Icons.radio_button_checked : Icons.radio_button_off,
+                          size: 20, color: s.adhanSound == e.key ? t.primary : t.muted),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () {
+                            setState(() => Store.settings.adhanSound = e.key);
+                            _save();
+                          },
+                          child: Text(e.value, style: TextStyle(color: t.text, fontSize: 14)),
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => Audio.playAdhan(e.key),
+                        icon: Icon(Icons.play_circle_outline, size: 22, color: t.gold),
+                      ),
+                    ],
+                  ),
+                ),
+              Divider(color: t.glassBorder, height: 16),
+              Row(
+                children: [
+                  Expanded(child: Text('تجربة صوت الإقامة', style: TextStyle(color: t.text, fontSize: 13))),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Audio.playIqama(),
+                    icon: Icon(Icons.volume_up_outlined, size: 20, color: t.gold),
                   ),
                 ],
               ),

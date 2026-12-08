@@ -46,17 +46,31 @@ class Notify {
     }
   }
 
-  static const _details = NotificationDetails(
+  /// One channel per adhan recording: Android locks a channel's sound when it is first created,
+  /// so choosing another muezzin has to mean another channel.
+  static NotificationDetails _adhanDetails(String sound) => NotificationDetails(
+        android: AndroidNotificationDetails(
+          'adhan_$sound',
+          'الأذان',
+          channelDescription: 'صوت الأذان عند دخول الوقت',
+          importance: Importance.max,
+          priority: Priority.high,
+          playSound: true,
+          sound: RawResourceAndroidNotificationSound(sound),
+          enableVibration: true,
+          category: AndroidNotificationCategory.alarm,
+        ),
+      );
+
+  static const _reminderDetails = NotificationDetails(
     android: AndroidNotificationDetails(
-      'adhan',
-      'الأذان',
-      channelDescription: 'تنبيه بوقت كل صلاة',
-      importance: Importance.max,
+      'reminder',
+      'تنبيهات',
+      channelDescription: 'تنبيه قبل الصلاة',
+      importance: Importance.high,
       priority: Priority.high,
       playSound: true,
-      enableVibration: true,
-      category: AndroidNotificationCategory.alarm,
-      fullScreenIntent: true,
+      category: AndroidNotificationCategory.reminder,
     ),
   );
 
@@ -91,7 +105,7 @@ class Notify {
             title: 'صلاة ${prayerNames[k]}',
             body: 'حان الآن وقت صلاة ${prayerNames[k]}',
             scheduledDate: tz.TZDateTime.from(at, tz.local),
-            notificationDetails: _details,
+            notificationDetails: _adhanDetails(s.adhanSound),
             androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           );
           if (s.preMin > 0) {
@@ -102,7 +116,7 @@ class Notify {
                 title: 'قبل صلاة ${prayerNames[k]}',
                 body: 'فاضل ${ar('${s.preMin}')} دقيقة على صلاة ${prayerNames[k]}',
                 scheduledDate: tz.TZDateTime.from(before, tz.local),
-                notificationDetails: _details,
+                notificationDetails: _adhanDetails(s.adhanSound),
                 androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
               );
             }

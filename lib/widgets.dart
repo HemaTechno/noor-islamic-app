@@ -129,6 +129,7 @@ class Dock extends StatelessWidget {
 
   static const _items = [
     (Icons.mosque_outlined, 'الرئيسية'),
+    (Icons.play_circle_outline, 'القرآن'),
     (Icons.menu_book_outlined, 'الورد'),
     (Icons.nights_stay_outlined, 'الأذكار'),
     (Icons.settings_outlined, 'الإعدادات'),

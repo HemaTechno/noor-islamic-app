@@ -36,6 +36,8 @@ class Settings {
   Map<String, bool> alert;
   bool alertsOn;
   int preMin;
+  String adhanSound;
+  String reciter;
   double? lat;
   double? lon;
   String city;
@@ -48,6 +50,8 @@ class Settings {
     Map<String, bool>? alert,
     this.alertsOn = true,
     this.preMin = 0,
+    this.adhanSound = 'adhan_9',
+    this.reciter = 'ar.alafasy',
     this.lat,
     this.lon,
     this.city = '',
@@ -62,6 +66,8 @@ class Settings {
         'alert': alert,
         'alertsOn': alertsOn,
         'preMin': preMin,
+        'adhanSound': adhanSound,
+        'reciter': reciter,
         'lat': lat,
         'lon': lon,
         'city': city,
@@ -84,6 +90,8 @@ class Settings {
     }
     s.alertsOn = j['alertsOn'] as bool? ?? s.alertsOn;
     s.preMin = (j['preMin'] as num?)?.toInt() ?? 0;
+    s.adhanSound = j['adhanSound'] as String? ?? s.adhanSound;
+    s.reciter = j['reciter'] as String? ?? s.reciter;
     s.lat = (j['lat'] as num?)?.toDouble();
     s.lon = (j['lon'] as num?)?.toDouble();
     s.city = j['city'] as String? ?? '';
