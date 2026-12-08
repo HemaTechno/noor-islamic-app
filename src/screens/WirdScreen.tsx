@@ -6,7 +6,7 @@ import { Screen, Glass } from '../components/Glass';
 import { Title, useTopPad } from '../components/ui';
 import { colors, lazyStyles } from '../theme';
 import { Icon } from '../components/Icon';
-import { Wird, Group, loadWird, saveWird, addPages, todayKey, createGroup, joinGroup, fetchGroup, markRead, leaveGroup, flushPending, normalizeCode } from '../wird';
+import { Wird, Group, loadWird, saveWird, addPages, todayKey, createGroup, joinGroup, fetchGroup, markRead, leaveGroup, flushPending, normalizeCode, setGroupLimit } from '../wird';
 
 export default function WirdScreen() {
   const topPad = useTopPad();
@@ -107,6 +107,19 @@ export default function WirdScreen() {
     setBusy(false);
   };
 
+  const changeLimit = async (delta: number) => {
+    if (!w.group || !group) return;
+    const next = Math.max(5, Math.min(25, (group.maxMembers || 10) + delta));
+    if (next === group.maxMembers) return;
+    setGroup({ ...group, maxMembers: next });
+    try {
+      const g = await setGroupLimit(w.group.code, w.group.memberId, next);
+      setGroup(g);
+    } catch {
+      setErr('مش عارف أعدّل الحد، اتأكد من النت');
+    }
+  };
+
   const doLeave = async () => {
     if (!w.group) return;
     try {
@@ -200,6 +213,16 @@ export default function WirdScreen() {
                 <Text style={s.gStreakTxt}>المجموعة متواصلة {group.streak.toLocaleString('ar-EG')} يوم</Text>
               </View>
             )}
+            {group?.isOwner && (
+              <View style={s.limitRow}>
+                <Text style={s.limitLbl}>حد الأعضاء</Text>
+                <View style={s.stepper}>
+                  <TouchableOpacity onPress={() => changeLimit(-1)} style={s.stepBtn} activeOpacity={0.7}><Text style={s.stepTxt}>−</Text></TouchableOpacity>
+                  <Text style={s.limitVal}>{(group.maxMembers || 10).toLocaleString('ar-EG')}</Text>
+                  <TouchableOpacity onPress={() => changeLimit(1)} style={s.stepBtn} activeOpacity={0.7}><Text style={s.stepTxt}>+</Text></TouchableOpacity>
+                </View>
+              </View>
+            )}
             {myTurn && <Text style={s.turnMe}>الدور النهاردة عليك</Text>}
             {group?.turn && !myTurn && <Text style={s.hint}>الدور النهاردة على {group.turn.name}</Text>}
             {!group && <ActivityIndicator color={colors.gold} style={{ marginTop: 10 }} />}
@@ -253,6 +276,12 @@ const s = lazyStyles(() => StyleSheet.create({
   copyBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder },
   gStreak: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, marginTop: 8 },
   gStreakTxt: { color: colors.gold, fontSize: 12.5 },
+  limitRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
+  limitLbl: { color: colors.muted, fontSize: 12.5 },
+  stepper: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4 },
+  stepBtn: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
+  stepTxt: { color: colors.gold, fontSize: 18, fontWeight: '700' },
+  limitVal: { color: colors.text, fontSize: 14, fontWeight: '600', minWidth: 22, textAlign: 'center' },
   hint: { color: colors.muted, fontSize: 12, textAlign: 'right', marginTop: 6 },
   turnMe: { color: colors.primary, fontSize: 14, textAlign: 'right', marginTop: 8, fontWeight: '600' },
   member: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.glassBorder, marginTop: 10 },

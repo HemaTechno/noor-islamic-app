@@ -12,6 +12,7 @@ export type Group = {
   today: string;
   streak: number; // days in a row the whole group finished
   maxMembers?: number;
+  isOwner?: boolean;
   turn: { id: string; name: string } | null;
   members: { id: string; name: string; streak: number; readToday: boolean; last: string | null }[];
 };
@@ -123,6 +124,10 @@ export const fetchGroup = (code: string, memberId: string) =>
 
 export const markRead = (code: string, memberId: string, date = todayKey()) =>
   call(`/g/${encodeURIComponent(code)}/read`, { method: 'POST', body: JSON.stringify({ memberId, date }) }) as Promise<Group>;
+
+// Only the group owner can move this, and the server clamps it to 5..25 and enforces it.
+export const setGroupLimit = (code: string, memberId: string, maxMembers: number) =>
+  call(`/g/${encodeURIComponent(code)}/limit`, { method: 'POST', body: JSON.stringify({ memberId, maxMembers }) }) as Promise<Group>;
 
 export const leaveGroup = (code: string, memberId: string) =>
   call(`/g/${encodeURIComponent(code)}/leave`, { method: 'POST', body: JSON.stringify({ memberId }) }) as Promise<Group>;
