@@ -22,11 +22,13 @@ function isLauncherFilter(filter) {
 }
 
 module.exports = function withLauncherIcons(config) {
+  // the generated source manifest carries no package attribute (AGP adds it at merge time),
+  // so the namespace has to come from the app config
+  const pkg = (config.android && config.android.package) || 'com.hematechno.baseera';
   return withAndroidManifest(config, (cfg) => {
     const manifest = cfg.modResults.manifest;
-    const pkg = manifest.$ && manifest.$.package;
     const app = manifest.application && manifest.application[0];
-    if (!app || !pkg) return cfg;
+    if (!app) return cfg;
 
     // 1. the launcher entry must not stay on MainActivity, or the phone shows two icons
     for (const activity of app.activity || []) {
