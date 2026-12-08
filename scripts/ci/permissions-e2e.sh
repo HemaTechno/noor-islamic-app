@@ -63,10 +63,28 @@ launch() {
 alive() { adb shell pidof "$PKG" >/dev/null 2>&1; }
 
 # ---------------------------------------------------------------- clean install
+# On software emulation "boot completed" arrives long before the package service answers.
+# Wait until the system really is ready, and retry the install, instead of failing on the first broken pipe.
+log "waiting for the system services"
+ready=0
+for i in $(seq 1 60); do
+  if adb shell pm path android 2>/dev/null | grep -q package: && adb shell cmd package list packages >/dev/null 2>&1 \
+     && [ "$(adb shell getprop init.svc.bootanim 2>/dev/null | tr -d '\r')" = "stopped" ]; then ready=1; break; fi
+  sleep 15
+done
+[ "$ready" = 1 ] && log "system services answer" || log "WARN: system services never answered cleanly, trying anyway"
+sleep 30
+
 log "uninstalling any previous copy so the install is clean"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 log "installing $APK"
-adb install "$APK" || fail "apk did not install"
+inst=0
+for i in $(seq 1 12); do
+  if adb install "$APK"; then inst=1; break; fi
+  log "install attempt $i failed, waiting"
+  sleep 30
+done
+[ "$inst" = 1 ] || fail "apk did not install"
 adb logcat -c
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
@@ -315,7 +333,9 @@ log "uninstalling the app"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb shell pm list packages | grep -q "$PKG" && fail "the package is still installed after uninstall"
 log "reinstalling"
-adb install "$APK" || fail "the apk did not install again"
+inst=0
+for i in $(seq 1 12); do adb install "$APK" && { inst=1; break; }; sleep 20; done
+[ "$inst" = 1 ] || fail "the apk did not install again"
 adb logcat -c
 grant_all
 launch
