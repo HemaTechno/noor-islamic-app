@@ -13,10 +13,10 @@ import { PRAYER_KEYS, PrayerKey } from '../settings';
 import { THEMES, colors, lazyStyles } from '../theme';
 
 const ICONS = [
-  { id: 'IconDefault', name: 'بصيرة', sub: 'أخضر غامق وكريمي' },
-  { id: 'IconNavy', name: 'كحلي', sub: 'كحلي ونعناعي' },
-  { id: 'IconBlack', name: 'أسود', sub: 'أسود وذهبي' },
-  { id: 'IconCream', name: 'كريمي', sub: 'كريمي وأخضر' },
+  { id: 'IconDefault', name: 'بصيرة', sub: 'أخضر غامق وكريمي', thumb: require('../../assets/icons/thumb_a.png') },
+  { id: 'IconNavy', name: 'كحلي', sub: 'كحلي ونعناعي', thumb: require('../../assets/icons/thumb_b.png') },
+  { id: 'IconBlack', name: 'أسود', sub: 'أسود وذهبي', thumb: require('../../assets/icons/thumb_c.png') },
+  { id: 'IconCream', name: 'كريمي', sub: 'كريمي وأخضر', thumb: require('../../assets/icons/thumb_d.png') },
 ];
 import { METHODS, PRAYER_NAMES } from '../prayer';
 import { SOUNDS, reschedule, DEFAULT_ADHAN } from '../notifications';
@@ -266,7 +266,13 @@ export default function SettingsScreen() {
           <View style={[s.wrap, { justifyContent: 'center' }]}>
             {THEMES.map((t) => (
               <TouchableOpacity key={t.id} onPress={() => commit((x) => { x.theme = t.id; })} style={[s.theme, { borderColor: st.theme === t.id ? colors.text : 'transparent' }]}>
-                <View style={[s.themeDot, { backgroundColor: t.bgMid, borderColor: t.primary }]}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: t.primary }} /></View>
+                <View style={[s.themeThumb, { backgroundColor: t.bgMid, borderColor: t.glassBorder }]}>
+                  <View style={{ height: 14, backgroundColor: t.bgTop }} />
+                  <View style={{ position: 'absolute', top: 18, left: 8, right: 8, height: 9, borderRadius: 4, backgroundColor: t.card }} />
+                  <View style={{ position: 'absolute', top: 31, left: 8, width: 26, height: 6, borderRadius: 3, backgroundColor: t.primary }} />
+                  <View style={{ position: 'absolute', top: 31, right: 8, width: 12, height: 6, borderRadius: 3, backgroundColor: t.gold }} />
+                  <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 8, backgroundColor: t.tabBg }} />
+                </View>
                 <Text style={{ color: colors.text, fontSize: 12, marginTop: 4 }}>{t.name}</Text>
               </TouchableOpacity>
             ))}
@@ -304,6 +310,7 @@ export default function SettingsScreen() {
                 <View style={[s.shapeDot, on && { backgroundColor: colors.primary, borderColor: colors.primary }]}>
                   {on ? <Icon name="check" size={11} color="#0B1512" stroke={3} /> : null}
                 </View>
+                <Image source={ic.thumb} style={{ width: 48, height: 48, marginLeft: 10 }} />
                 <View style={{ flex: 1, alignItems: 'flex-end' }}>
                   <Text style={s.shapeName}>{ic.name}</Text>
                   <Text style={s.shapeSub}>{ic.sub}</Text>
@@ -658,7 +665,8 @@ const s = lazyStyles(() => StyleSheet.create({
   shapeDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.4, borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center' },
   shapeName: { color: colors.text, fontSize: 14.5, fontWeight: '600' },
   shapeSub: { color: colors.muted, fontSize: 11.5, marginTop: 2, textAlign: 'right' },
-  theme: { alignItems: 'center', padding: 6, borderRadius: 14, borderWidth: 2, width: 74 },
+  theme: { alignItems: 'center', padding: 6, borderRadius: 14, borderWidth: 2, width: 82 },
+  themeThumb: { width: 64, height: 46, borderRadius: 10, borderWidth: 1, overflow: 'hidden' },
   themeDot: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   preview: { position: 'absolute', top: 0, left: 0, right: 0, height: 120 },
   addSound: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, alignSelf: 'flex-end', marginTop: 12, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
