@@ -6,6 +6,7 @@ import 'location.dart';
 import 'notifications.dart';
 import 'screens/guide.dart';
 import 'screens/pending.dart';
+import 'screens/prayer.dart';
 import 'screens/reminders.dart';
 import 'screens/tools.dart';
 import 'settings.dart';
@@ -149,7 +150,7 @@ class _BaseeraAppState extends State<BaseeraApp> {
       case 'settings':
         return PendingScreen(t: t, title: 'الإعدادات');
       default:
-        return PendingScreen(t: t, title: 'الصلوات');
+        return PrayerScreen(t: t);
     }
   }
 

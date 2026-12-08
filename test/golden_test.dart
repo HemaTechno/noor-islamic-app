@@ -61,5 +61,11 @@ void main() {
     await tester.tap(find.text('الصلاة ﷺ').last);
     await tester.pump(const Duration(milliseconds: 400));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/4b_salawat.png'));
+
+    for (final entry in {'4c_tasbih': 'السبحة', '4d_audio': 'ذكر صوتي'}.entries) {
+      await tester.tap(find.text(entry.value).last);
+      await tester.pump(const Duration(milliseconds: 400));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${entry.key}.png'));
+    }
   });
 }

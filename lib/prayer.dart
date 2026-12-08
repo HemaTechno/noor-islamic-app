@@ -150,3 +150,65 @@ NextPrayer nextPrayer(PrayerDay today, DateTime now, PrayerDay? yesterday, Praye
   final fajr = tomorrow?.fajr ?? today.fajr.add(const Duration(days: 1));
   return NextPrayer('fajr', fajr, today.isha);
 }
+
+// ── streak (same maths as main's streakStats) ────────────────────────────────
+class StreakWeek {
+  final String label;
+  final int count;
+  final bool full, today;
+  const StreakWeek(this.label, this.count, this.full, this.today);
+}
+
+class StreakStats {
+  final int cur, best, doneToday;
+  final List<StreakWeek> week;
+  const StreakStats(this.cur, this.best, this.doneToday, this.week);
+}
+
+const fardKeys = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+
+String dkOf(DateTime d) => '${d.year}-${d.month}-${d.day}';
+
+StreakStats streakStats(Map<String, bool> done, DateTime now) {
+  final counts = <String, int>{};
+  done.forEach((key, v) {
+    final m = RegExp(r'^(\d+)-(\d+)-(\d+)-(.+)$').firstMatch(key);
+    if (m == null || m.group(4) == 'sunrise') return;
+    final dk = '${m.group(1)}-${m.group(2)}-${m.group(3)}';
+    counts[dk] = (counts[dk] ?? 0) + (v ? 1 : 0);
+  });
+  final full = counts.entries.where((e) => e.value >= fardKeys.length).map((e) => e.key).toSet();
+  DateTime toDate(String dk) {
+    final p = dk.split('-').map(int.parse).toList();
+    return DateTime(p[0], p[1], p[2]);
+  }
+
+  String step(String dk, int n) => dkOf(toDate(dk).add(Duration(days: n)));
+
+  var cur = 0;
+  var cursor = dkOf(now);
+  if (!full.contains(cursor)) cursor = step(cursor, -1);
+  while (full.contains(cursor)) {
+    cur++;
+    cursor = step(cursor, -1);
+  }
+  var best = 0;
+  for (final dk in full) {
+    if (full.contains(step(dk, -1))) continue;
+    var n = 0;
+    var x = dk;
+    while (full.contains(x)) {
+      n++;
+      x = step(x, 1);
+    }
+    if (n > best) best = n;
+  }
+  const labels = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+  final week = <StreakWeek>[];
+  for (var i = 6; i >= 0; i--) {
+    final d = DateTime(now.year, now.month, now.day).subtract(Duration(days: i));
+    final dk = dkOf(d);
+    week.add(StreakWeek(labels[d.weekday - 1], counts[dk] ?? 0, full.contains(dk), i == 0));
+  }
+  return StreakStats(cur, best > cur ? best : cur, counts[dkOf(now)] ?? 0, week);
+}
