@@ -1,0 +1,521 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../icons.dart';
+import '../quran_full.dart';
+import '../theme.dart';
+import '../util.dart';
+import '../widgets.dart';
+
+const _tabs = <({String id, String label, String icon})>[
+  (id: 'mushaf', label: 'المصحف', icon: 'book'),
+  (id: 'list', label: 'السور', icon: 'list'),
+];
+
+/// القرآن — المصحف صفحة صفحة، وقايمة السور.
+class QuranTab extends StatefulWidget {
+  final AppTheme t;
+  const QuranTab({super.key, required this.t});
+
+  @override
+  State<QuranTab> createState() => _QuranTabState();
+}
+
+class _QuranTabState extends State<QuranTab> {
+  String _mode = 'mushaf';
+  bool _ready = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    Quran.load().then((_) {
+      if (mounted) setState(() => _ready = true);
+    }).catchError((Object e) {
+      if (mounted) setState(() => _error = '$e');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('مش قادر يفتح نص القرآن على الجهاز ده.\n$_error',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: t.muted, fontSize: 13, height: 1.7)),
+        ),
+      );
+    }
+    if (!_ready) return Center(child: CircularProgressIndicator(color: t.gold, strokeWidth: 2.4));
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: _mode == 'list' ? SurahList(t: t) : Mushaf(t: t),
+        ),
+        Sidebar(
+          items: _tabs,
+          value: _mode,
+          onChange: (v) => setState(() => _mode = v),
+          t: t,
+        ),
+      ],
+    );
+  }
+}
+
+// ── المصحف ──────────────────────────────────────────────────────────────────
+class Mushaf extends StatefulWidget {
+  final AppTheme t;
+  const Mushaf({super.key, required this.t});
+
+  @override
+  State<Mushaf> createState() => _MushafState();
+}
+
+class _MushafState extends State<Mushaf> {
+  late final PageController _pc;
+  int _page = 1;
+  double _size = 26;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pc = PageController(initialPage: 0);
+    _boot();
+  }
+
+  Future<void> _boot() async {
+    final prefs = await SharedPreferences.getInstance();
+    final p = prefs.getInt('mushaf-page') ?? 1;
+    final s = prefs.getDouble('mushaf-size') ?? 26;
+    if (!mounted) return;
+    setState(() {
+      _page = p.clamp(1, 604);
+      _size = s.clamp(18, 40);
+      _loaded = true;
+    });
+    // jump after the first frame, once the controller has clients
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_pc.hasClients) _pc.jumpToPage(_page - 1);
+    });
+  }
+
+  void _go(int p) {
+    final n = p.clamp(1, 604);
+    if (!_pc.hasClients) return;
+    _pc.animateToPage(n - 1,
+        duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
+  }
+
+  void _resize(double d) {
+    HapticFeedback.selectionClick();
+    final n = (_size + d).clamp(18.0, 40.0);
+    setState(() => _size = n);
+    SharedPreferences.getInstance().then((p) => p.setDouble('mushaf-size', n));
+  }
+
+  @override
+  void dispose() {
+    _pc.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    if (!_loaded) return const SizedBox();
+    return Column(
+      children: [
+        SizedBox(height: topPad(context) + ds.bar + 26),
+        Expanded(
+          child: PageView.builder(
+            controller: _pc,
+            itemCount: 604,
+            reverse: true,
+            onPageChanged: (i) {
+              final n = i + 1;
+              setState(() => _page = n);
+              SharedPreferences.getInstance().then((p) => p.setInt('mushaf-page', n));
+            },
+            itemBuilder: (_, i) => _MushafPage(page: i + 1, size: _size, t: t),
+          ),
+        ),
+        _controls(t),
+      ],
+    );
+  }
+
+  Widget _controls(AppTheme t) {
+    Widget btn(String icon, VoidCallback tap, {double size = 18}) => GestureDetector(
+          onTap: tap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: t.tabBg,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: t.glassBorder),
+            ),
+            child: AppIcon(icon, size: size, color: t.text),
+          ),
+        );
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(14, 6, 14, 100),
+      child: Row(
+        children: [
+          btn('menu', () => _openIndex(t)),
+          const SizedBox(width: 8),
+          btn('plus', () => _resize(2)),
+          const SizedBox(width: 8),
+          btn('minus', () => _resize(-2)),
+          const Spacer(),
+          btn('chevR', () => _go(_page - 1)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text('${ar('$_page')} / ${ar('604')}',
+                textDirection: TextDirection.ltr,
+                style: TextStyle(color: t.text, fontSize: 15)),
+          ),
+          btn('chevL', () => _go(_page + 1)),
+        ],
+      ),
+    );
+  }
+
+  void _openIndex(AppTheme t) {
+    HapticFeedback.selectionClick();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: t.bgMid,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (c) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SizedBox(
+          height: MediaQuery.of(c).size.height * 0.8,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('اختر سورة',
+                    style: TextStyle(color: t.text, fontSize: 20, fontWeight: FontWeight.w600)),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  itemCount: Quran.surahs.length,
+                  separatorBuilder: (_, __) =>
+                      Container(height: 1, color: t.glassBorder.withValues(alpha: 0.5)),
+                  itemBuilder: (_, i) {
+                    final s = Quran.surahs[i];
+                    return InkWell(
+                      onTap: () {
+                        Navigator.pop(c);
+                        _go(Quran.firstPage[s.n] ?? 1);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Row(
+                          children: [
+                            Text(ar('${s.n}. ${s.shortName}'),
+                                style: TextStyle(color: t.text, fontSize: 17)),
+                            const Spacer(),
+                            Text(ar('${Quran.firstPage[s.n] ?? 1}'),
+                                style: TextStyle(color: t.muted, fontSize: 14)),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MushafPage extends StatelessWidget {
+  final int page;
+  final double size;
+  final AppTheme t;
+  const _MushafPage({required this.page, required this.size, required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    final items = page < Quran.pages.length ? Quran.pages[page] : const <({Surah s, int a})>[];
+    final ink = t.light ? const Color(0xFF1B1A14) : const Color(0xFFEFE9D6);
+    final juz = items.isEmpty ? 0 : (items.first.a < items.first.s.juz.length
+        ? items.first.s.juz[items.first.a]
+        : 0);
+
+    final blocks = <({Surah? header, String text})>[];
+    var cur = StringBuffer();
+    for (final it in items) {
+      if (it.a == 0) {
+        if (cur.isNotEmpty) {
+          blocks.add((header: null, text: cur.toString()));
+          cur = StringBuffer();
+        }
+        blocks.add((header: it.s, text: ''));
+      }
+      final text = it.s.ayahs[it.a].replaceAll('\ufeff', '').trim();
+      cur.write('$text\u00A0\uFD3F${ar('${it.a + 1}')}\uFD3E ');
+    }
+    if (cur.isNotEmpty) blocks.add((header: null, text: cur.toString()));
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 4, 22, 6),
+          child: Row(
+            children: [
+              Text(items.isEmpty ? '' : items.first.s.shortName,
+                  style: TextStyle(color: t.gold, fontSize: 15)),
+              const Spacer(),
+              Text(juz > 0 ? 'الجزء ${ar('$juz')}' : '',
+                  style: TextStyle(color: t.gold, fontSize: 15)),
+            ],
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            primary: false,
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final b in blocks)
+                  if (b.header != null)
+                    Container(
+                      margin: const EdgeInsets.symmetric(vertical: 10),
+                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: t.gold.withValues(alpha: 0.09),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: t.gold.withValues(alpha: 0.6)),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(b.header!.name,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  fontFamily: 'AmiriQuran', color: t.gold, fontSize: 24)),
+                          if (b.header!.n != 1 && b.header!.n != 9)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(basmala,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                      fontFamily: 'AmiriQuran', color: ink, fontSize: 21)),
+                            ),
+                        ],
+                      ),
+                    )
+                  else
+                    Text(
+                      b.text,
+                      textAlign: TextAlign.justify,
+                      textDirection: TextDirection.rtl,
+                      style: TextStyle(
+                        fontFamily: 'AmiriQuran',
+                        color: ink,
+                        fontSize: size,
+                        height: 2.35,
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── السور ───────────────────────────────────────────────────────────────────
+class SurahList extends StatefulWidget {
+  final AppTheme t;
+  const SurahList({super.key, required this.t});
+
+  @override
+  State<SurahList> createState() => _SurahListState();
+}
+
+class _SurahListState extends State<SurahList> {
+  ({int n, int a})? _mark;
+  Surah? _open;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      final raw = p.getString('quran-mark');
+      if (raw == null || !mounted) return;
+      try {
+        final j = jsonDecode(raw);
+        setState(() => _mark = (n: j['n'] as int, a: j['a'] as int));
+      } catch (_) {}
+    });
+  }
+
+  Future<void> _save(int n, int a) async {
+    HapticFeedback.mediumImpact();
+    setState(() => _mark = (n: n, a: a));
+    final p = await SharedPreferences.getInstance();
+    await p.setString('quran-mark', jsonEncode({'n': n, 'a': a}));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    if (_open != null) return _reader(t, _open!);
+    return ListView(
+      primary: false,
+      padding: EdgeInsets.fromLTRB(16, topPad(context) + ds.bar + 30, 16, 150),
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('القرآن الكريم',
+                style: TextStyle(color: t.gold, fontSize: 26, fontWeight: FontWeight.w700)),
+            const SizedBox(width: 10),
+            AppIcon('book', size: 22, color: t.gold),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (_mark != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Glass(
+              t: t,
+              onTap: () => setState(() => _open = Quran.surahs[_mark!.n - 1]),
+              child: Text(
+                'متابعة القراءة: ${Quran.surahs[_mark!.n - 1].shortName} آية ${ar('${_mark!.a + 1}')}',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: t.text, fontSize: 16),
+              ),
+            ),
+          ),
+        for (final s in Quran.surahs)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Glass(
+              t: t,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              onTap: () => setState(() => _open = s),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: t.glass,
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: t.glassBorder),
+                    ),
+                    child: Text(ar('${s.n}'),
+                        style: TextStyle(
+                          color: t.gold,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        )),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(s.shortName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: t.text, fontSize: 18)),
+                  ),
+                  Text('${ar('${s.ayahs.length}')} آية',
+                      style: TextStyle(color: t.muted, fontSize: 12.5)),
+                  const SizedBox(width: 6),
+                  AppIcon('chevL', size: 15, color: t.muted),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _reader(AppTheme t, Surah s) {
+    return Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, topPad(context) + ds.bar + 26, 16, 6),
+          child: Row(
+            children: [
+              GestureDetector(
+                onTap: () => setState(() => _open = null),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppIcon('chevR', size: 18, color: t.gold),
+                    const SizedBox(width: 4),
+                    Text('رجوع', style: TextStyle(color: t.gold, fontSize: 15)),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              Text(s.shortName,
+                  style: TextStyle(color: t.gold, fontSize: 22, fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            primary: false,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 150),
+            itemCount: s.ayahs.length + 1,
+            itemBuilder: (_, i) {
+              if (i == 0) {
+                if (s.n == 1 || s.n == 9) return const SizedBox(height: 6);
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(basmala,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontFamily: 'AmiriQuran', color: t.gold, fontSize: 26)),
+                );
+              }
+              final a = i - 1;
+              final marked = _mark?.n == s.n && _mark?.a == a;
+              return GestureDetector(
+                onLongPress: () => _save(s.n, a),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    '${s.ayahs[a]} ﴿${ar('${a + 1}')}﴾',
+                    textAlign: TextAlign.right,
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(
+                      fontFamily: 'AmiriQuran',
+                      color: marked ? t.gold : t.text,
+                      fontSize: 27,
+                      height: 2,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}

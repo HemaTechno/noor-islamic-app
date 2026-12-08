@@ -1,0 +1,59 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
+/// The whole Quran, bundled at build time (scripts/fetch-quran.mjs), so reading works offline.
+class Surah {
+  final int n;
+  final String name;
+  final String en;
+  final List<String> ayahs;
+  final List<int> pages;
+  final List<int> juz;
+  const Surah({
+    required this.n,
+    required this.name,
+    required this.en,
+    required this.ayahs,
+    required this.pages,
+    required this.juz,
+  });
+
+  String get shortName => name.replaceFirst('سُورَةُ ', '');
+}
+
+const basmala = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
+
+class Quran {
+  static List<Surah> surahs = const [];
+  static List<List<({Surah s, int a})>> pages = const [];
+  static Map<int, int> firstPage = const {};
+  static bool ready = false;
+
+  static Future<void> load() async {
+    if (ready) return;
+    final raw = await rootBundle.loadString('assets/quran.json');
+    final list = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+    surahs = [
+      for (final j in list)
+        Surah(
+          n: j['n'] as int,
+          name: j['name'] as String,
+          en: j['en'] as String? ?? '',
+          ayahs: (j['ayahs'] as List).cast<String>(),
+          pages: ((j['pages'] as List?) ?? const []).cast<int>(),
+          juz: ((j['juz'] as List?) ?? const []).cast<int>(),
+        ),
+    ];
+    final p = List.generate(605, (_) => <({Surah s, int a})>[]);
+    for (final s in surahs) {
+      for (var a = 0; a < s.ayahs.length; a++) {
+        final page = a < s.pages.length ? s.pages[a] : 0;
+        if (page > 0 && page < p.length) p[page].add((s: s, a: a));
+      }
+    }
+    pages = p;
+    firstPage = {for (final s in surahs) s.n: (s.pages.isNotEmpty ? s.pages.first : 1)};
+    ready = true;
+  }
+}

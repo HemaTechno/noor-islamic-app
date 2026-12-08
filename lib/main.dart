@@ -8,6 +8,7 @@ import 'screens/guide.dart';
 import 'screens/pending.dart';
 import 'screens/azkar.dart';
 import 'screens/prayer.dart';
+import 'screens/quran.dart';
 import 'screens/settings_view.dart';
 import 'screens/reminders.dart';
 import 'screens/tools.dart';
@@ -146,7 +147,7 @@ class _BaseeraAppState extends State<BaseeraApp> {
               _tab = 0;
             }));
       case 'quran':
-        return PendingScreen(t: t, title: 'القرآن');
+        return QuranTab(t: t);
       case 'azkar':
         return AzkarScreen(t: t);
       case 'settings':
