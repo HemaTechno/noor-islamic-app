@@ -42,7 +42,7 @@ shot() { adb exec-out screencap -p >"$OUT/$1.png"; }
 
 # wait_until <text> <seconds> <name> - polls the UI dump for a string
 wait_until() {
-  local text=$1 secs=$2 name=$3 t=0
+  local text=$1 secs=$(( $2 * ${E2E_SCALE:-1} )) name=$3 t=0
   while [ "$t" -lt "$secs" ]; do
     if ui_dump "$name" | grep -qF "$text"; then
       log "found \"$text\" after ${t}s"
