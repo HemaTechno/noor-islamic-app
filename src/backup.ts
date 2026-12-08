@@ -10,7 +10,9 @@ import { hasSavedData } from './settings';
 const ARMED = 'backup-armed-v1';
 const PRE_RESTORE = 'restore-pre-v1';
 const PRE_MIGRATION = 'settings-pre-migration-v1';
-const SKIP = (k: string) => k === ARMED || k === PRE_RESTORE || k === PRE_MIGRATION || k.startsWith('onboard-') || k.startsWith('perms-') || k.startsWith('cache') || k.includes('-cache');
+// wird-group-v1 is the group member token: it must never leave the phone in a backup,
+// and a restored file must never be able to bring someone else's group session in.
+const SKIP = (k: string) => k === 'wird-group-v1' || k === ARMED || k === PRE_RESTORE || k === PRE_MIGRATION || k.startsWith('onboard-') || k.startsWith('perms-') || k.startsWith('cache') || k.includes('-cache');
 
 export async function collectBackup(): Promise<string> {
   const keys = (await AsyncStorage.getAllKeys()).filter((k) => !SKIP(k));

@@ -25,6 +25,10 @@ export type Wird = {
 };
 
 const KEY = 'wird-v1';
+// The group session is a credential: it is what proves this phone is that member.
+// It lives under its own key, which the backup skips, so a shared backup file can
+// never carry someone's group identity to another phone.
+export const GROUP_KEY = 'wird-group-v1';
 
 export const emptyWird: Wird = { target: 4, time: '21:00', days: {}, streak: 0, best: 0, group: null, pending: [] };
 
@@ -52,10 +56,10 @@ export function streakOf(days: Record<string, number>, target: number) {
 
 export async function loadWird(): Promise<Wird> {
   try {
-    const raw = await AsyncStorage.getItem(KEY);
-    if (!raw) return { ...emptyWird };
-    const w = JSON.parse(raw) as Wird;
-    return { ...emptyWird, ...w };
+    const [raw, gRaw] = await Promise.all([AsyncStorage.getItem(KEY), AsyncStorage.getItem(GROUP_KEY)]);
+    const w = raw ? (JSON.parse(raw) as Wird) : ({} as Wird);
+    const group = gRaw ? JSON.parse(gRaw) : null;
+    return { ...emptyWird, ...w, group };
   } catch {
     return { ...emptyWird };
   }
@@ -64,7 +68,10 @@ export async function loadWird(): Promise<Wird> {
 export async function saveWird(w: Wird): Promise<Wird> {
   const streak = streakOf(w.days, w.target);
   const next = { ...w, streak, best: Math.max(w.best || 0, streak) };
-  await AsyncStorage.setItem(KEY, JSON.stringify(next));
+  const { group, ...personal } = next;
+  await AsyncStorage.setItem(KEY, JSON.stringify(personal));
+  if (group) await AsyncStorage.setItem(GROUP_KEY, JSON.stringify(group));
+  else await AsyncStorage.removeItem(GROUP_KEY);
   return next;
 }
 
