@@ -4,6 +4,7 @@ import { colors, lazyStyles } from '../theme';
 import { Icon } from './Icon';
 import { readBackupFile, restartApp } from '../native';
 import { setBackupPass, tryAutoRestore } from '../backup';
+import { useOverlaySlot } from './overlay';
 
 /**
  * «عندك نسخة احتياطية» — the one question a reinstall is allowed to ask.
@@ -32,7 +33,8 @@ export function RestorePrompt() {
     return () => clearTimeout(t);
   }, []);
 
-  if (!checked || !show) return null;
+  const slot = useOverlaySlot('restore', checked && show);
+  if (!checked || !show || !slot) return null;
 
   const restore = async () => {
     if (pass.length < 8) { setErr('الباسكي ٨ حروف على الأقل'); return; }

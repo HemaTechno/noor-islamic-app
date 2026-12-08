@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, AppState, Modal, ScrollView, ActivityIndicator } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import * as Location from 'expo-location';
 import { Icon, IconName } from './Icon';
@@ -9,17 +10,30 @@ import { tryAutoRestore } from '../backup';
 import { reschedule } from '../notifications';
 import { refreshWidgets } from '../native';
 import { showAutostartGuide } from '../autostartGuide';
+import { useOverlaySlot } from './overlay';
 
 /**
  * Blocking permission gate.
  *
- * The app does not reach its screens until every permission it actually needs is granted.
- * There is no skip and no "بعدين": Android will not deliver the adhan, the reminders or the
- * widget updates without these, so a half-granted app is a broken app that looks fine.
+ * The app does not reach its screens until the permissions it needs are granted, because Android
+ * will not deliver the adhan, the reminders or the widget updates without them.
+ *
+ * Two rules this screen has to keep on every phone:
+ *  - nothing here may hang or do nothing. Every native ask has a deadline, and every tap ends in
+ *    something the person can see: the system dialog, the app's own page in the phone settings, or
+ *    a line on screen saying what is still closed and how to open it by hand.
+ *  - there is always a way in. If the phone refuses to grant a permission from inside the app, the
+ *    person can go in with the missing ones spelled out, and fix them later from the settings row.
  *
  * The state is read fresh every time the app comes to the foreground, so a permission that is
  * revoked later brings the gate straight back instead of failing silently in the background.
  */
+
+/** Set once the person chose to go in with permissions still closed. */
+const BYPASS = 'gate-bypass-v1';
+/** No native call on this screen is allowed to hang the button. */
+const within = <T,>(p: Promise<T>, ms: number, fallback: T): Promise<T> =>
+  Promise.race([p.catch(() => fallback), new Promise<T>((res) => { setTimeout(() => res(fallback), ms); })]);
 
 /** Settings can bring this screen back on demand. */
 let forced = false;
@@ -30,16 +44,10 @@ export function openPermissionsScreen() { forced = true; subs.forEach((f) => f()
 async function readFlags() {
   let notifOk = false; let notifAsk = true;
   let locOk = false; let locAsk = true;
-  try {
-    const p = await Notifications.getPermissionsAsync();
-    notifOk = !!p.granted;
-    notifAsk = (p as any).canAskAgain !== false;
-  } catch {}
-  try {
-    const p = await Location.getForegroundPermissionsAsync();
-    locOk = !!p.granted;
-    locAsk = (p as any).canAskAgain !== false;
-  } catch {}
+  const np: any = await within(Notifications.getPermissionsAsync() as any, 6000, null);
+  if (np) { notifOk = !!np.granted; notifAsk = np.canAskAgain !== false; }
+  const lp: any = await within(Location.getForegroundPermissionsAsync() as any, 6000, null);
+  if (lp) { locOk = !!lp.granted; locAsk = lp.canAskAgain !== false; }
   let exact = false; let battery = false; let dnd = false;
   try { exact = canScheduleExact(); } catch {}
   try { battery = isIgnoringBattery(); } catch {}
@@ -75,12 +83,19 @@ type Row = {
   openLabel: string;
 };
 
+const MANUAL = 'إعدادات الموبايل › التطبيقات › بصيرة';
+
 export function PermissionsGate() {
   const [rows, setRows] = useState<Row[]>([]);
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [manual, setManual] = useState(false);
+  const [note, setNote] = useState('');
+  const [confirm, setConfirm] = useState(false);
+  const [bypassed, setBypassed] = useState(false);
   const restoring = useRef(false);
+
+  useEffect(() => { AsyncStorage.getItem(BYPASS).then((v) => setBypassed(v === '1')).catch(() => {}); }, []);
 
   const build = useCallback(async () => {
     const { notifOk, notifAsk, locOk, locAsk, exact, battery, dnd } = await readFlags();
@@ -116,6 +131,7 @@ export function PermissionsGate() {
     ];
     setRows(next);
     setChecked(true);
+    return next;
   }, []);
 
   const check = useCallback(async () => {
@@ -135,10 +151,11 @@ export function PermissionsGate() {
   const missing = required.filter((r) => !r.ok);
   const allOk = checked && required.length > 0 && missing.length === 0;
 
-  // Everything granted: the gate is gone for good, and the backup restore can run once.
   // Until the first read comes back the app stays behind the gate: it must never be possible to
   // reach the screens before we know the state of every permission.
-  const visible = !checked || !allOk || manual;
+  const visible = !checked || manual || (!allOk && !bypassed);
+  const slot = useOverlaySlot('gate', visible);
+
   useEffect(() => {
     if (!allOk || restoring.current) return;
     restoring.current = true;
@@ -150,23 +167,77 @@ export function PermissionsGate() {
     try { tryAutoRestore(true); } catch {}
   }, [allOk]);
 
+  /** Opens the phone's page for this permission and says so on screen, because the native call
+   *  swallows its own errors and a tap that shows nothing is the bug we are fixing. */
+  const openFeedback = (r: Row) => {
+    try { r.open(); } catch {
+      setNote('مش عارفين نفتح الصفحة من التطبيق. افتحها بنفسك: ' + MANUAL);
+      return;
+    }
+    setNote('لو الصفحة مفتحتش، افتحها بنفسك: ' + MANUAL);
+  };
+
+  const stillLine = (still: Row[]) => 'لسه محتاج: ' + still.map((r) => r.title).join('، ');
+
+  /** Asks for one permission; if the system refuses to show its dialog, goes to the settings page. */
+  const askRow = async (r: Row): Promise<Row[]> => {
+    if (!r.ask) { openFeedback(r); return missing; }
+    setNote('بنطلب الإذن من النظام…');
+    const ok = await within(r.ask(), 20000, false);
+    const next = await build();
+    const still = next.filter((x) => !x.ok);
+    if (!still.length) { setNote(''); return still; }
+    if (!ok) {
+      openFeedback(r);
+      setNote('النظام مردّش يظهر نافذة الإذن، فتحنالك إعدادات الموبايل. ' + stillLine(still));
+      return still;
+    }
+    setNote(stillLine(still));
+    return still;
+  };
+
   const askAll = async () => {
     if (busy) return;
+    setConfirm(false);
     setBusy(true);
+    setNote('بنطلب الإذن من النظام…');
+    const refused: Row[] = [];
     for (const r of missing) {
       if (!r.ask) continue;
-      await r.ask();
+      const ok = await within(r.ask(), 20000, false);
+      if (!ok) refused.push(r);
     }
+    const next = await build();
     setBusy(false);
-    await build();
+    const still = next.filter((r) => !r.ok);
+    if (!still.length) { setNote(''); return; }
+    if (refused.length) {
+      // The system refused to show its own dialog (EMUI does this): go straight to the app's page in
+      // the phone settings instead of leaving the button with nothing to show for itself.
+      openFeedback(refused[0]);
+      setNote('النظام مردّش يظهر نافذة الإذن، فتحنالك إعدادات الموبايل. ' + stillLine(still));
+      return;
+    }
+    setNote(stillLine(still));
   };
 
-  const openFirstMissing = () => {
-    const r = missing.find((x) => !x.ask);
-    if (r) r.open();
+  const pressRow = async (r: Row) => {
+    if (busy) return;
+    setConfirm(false);
+    setBusy(true);
+    await askRow(r);
+    setBusy(false);
   };
 
-  if (!visible) return null;
+  const enterAnyway = () => {
+    AsyncStorage.setItem(BYPASS, '1').catch(() => {});
+    setBypassed(true);
+    setConfirm(false);
+    setManual(false);
+    setNote('');
+  };
+
+  if (!slot) return null;
 
   if (!checked) return (
     <Modal visible transparent={false} animationType="fade" onRequestClose={() => {}}>
@@ -178,19 +249,29 @@ export function PermissionsGate() {
   );
 
   const askable = missing.some((r) => !!r.ask);
-  const toSettings = missing.filter((r) => !r.ask);
-  const primary = askable ? askAll : openFirstMissing;
-  const primaryLabel = busy ? 'ثانية…' : askable ? 'سماح للكل' : toSettings.length === 1 ? `افتح ${toSettings[0].openLabel}` : 'افتح الإعدادات';
+  const primary = () => {
+    if (busy) return;
+    if (askable) { askAll(); return; }
+    const r = missing.find((x) => !x.ask);
+    if (r) openFeedback(r); else setNote('كله مفتوح.');
+  };
+  const primaryLabel = busy ? 'ثانية…' : askable ? 'سماح للكل' : missing.length === 1 ? `افتح ${missing[0].openLabel}` : 'افتح الإعدادات';
+
+  const back = () => {
+    if (confirm) { setConfirm(false); return; }
+    if (manual) { setManual(false); return; }
+    if (missing.length) { setConfirm(true); }
+  };
 
   return (
-    <Modal visible transparent={false} animationType="fade" onRequestClose={() => {}}>
+    <Modal visible transparent={false} animationType="fade" onRequestClose={back}>
       <View style={s.root}>
         <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
           <View style={s.badge}><Icon name="bell" size={30} color={colors.gold} /></View>
           <Text style={s.title}>صلاحيات بصيرة</Text>
           <Text style={s.body}>
-            التطبيق مش بيفتح غير لما الصلاحيات دي كلها تبقى مفتوحة. من غيرها الأذان والمواقيت مش بيشتغلوا صح،
-            وإحنا مش عايزين تطبيق شكله شغال وهو مش شغال.
+            من غير الصلاحيات دي الأذان والمواقيت مش بيشتغلوا صح، وإحنا مش عايزين تطبيق شكله شغال وهو مش شغال.
+            كل صلاحية ليها زرار لوحدها، ولو النظام رفض يفتحها بنفتحلك صفحتها في إعدادات الموبايل.
           </Text>
 
           {required.map((r) => (
@@ -205,7 +286,7 @@ export function PermissionsGate() {
               {r.ok ? (
                 <Text style={s.doneTag}>تم</Text>
               ) : (
-                <TouchableOpacity activeOpacity={0.8} onPress={() => { if (r.ask) { r.ask().then(() => build()); } else { r.open(); } }} style={s.optBtn}>
+                <TouchableOpacity activeOpacity={0.8} disabled={busy} onPress={() => { pressRow(r); }} style={s.optBtn}>
                   <Text style={s.optTxt}>{r.ask ? 'سماح' : 'افتح'}</Text>
                 </TouchableOpacity>
               )}
@@ -218,8 +299,10 @@ export function PermissionsGate() {
             </TouchableOpacity>
           )}
 
+          {!!note && <Text style={s.status}>{note}</Text>}
+
           {!allOk && (
-            <TouchableOpacity style={s.check} activeOpacity={0.7} onPress={() => { build(); }}>
+            <TouchableOpacity style={s.check} activeOpacity={0.7} onPress={() => { build(); setNote(''); }}>
               <Text style={s.checkTxt}>رجعت من الإعدادات؟ دوس هنا للتأكيد</Text>
             </TouchableOpacity>
           )}
@@ -230,13 +313,37 @@ export function PermissionsGate() {
             </TouchableOpacity>
           )}
 
+          {!allOk && !confirm && (
+            <TouchableOpacity style={s.soft} activeOpacity={0.8} onPress={() => { setConfirm(true); setNote(''); }}>
+              <Text style={s.softTxt}>مش قادر تفتحها؟ ادخل من غيرها</Text>
+            </TouchableOpacity>
+          )}
+
+          {!allOk && confirm && (
+            <View style={s.warn}>
+              <Text style={s.warnTitle}>لو دخلت من غيرها، ده اللي مش هيشتغل:</Text>
+              {missing.map((r) => (
+                <Text key={r.id} style={s.warnRow}>• {r.title}: {r.why}</Text>
+              ))}
+              <Text style={s.warnRow}>تقدر تفتحها بعدين من الإعدادات › صلاحيات بصيرة.</Text>
+              <View style={s.warnBtns}>
+                <TouchableOpacity style={[s.done, s.warnBtn]} activeOpacity={0.85} onPress={() => { setConfirm(false); }}>
+                  <Text style={s.doneTxt}>رجوع</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[s.done, s.warnBtn, s.warnBtnGhost]} activeOpacity={0.85} onPress={enterAnyway}>
+                  <Text style={[s.doneTxt, { color: colors.gold }]}>ادخل كده</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
           <View style={s.extra}>
             <TouchableOpacity style={s.extraRow} activeOpacity={0.8} onPress={showAutostartGuide}>
               <Icon name="repeat" size={16} color={colors.muted} />
               <Text style={s.extraTxt}>دليل التشغيل التلقائي (شاومي، أوبو، فيفو، هواوي)</Text>
             </TouchableOpacity>
             <Text style={s.note}>
-              التشغيل التلقائي مش إلزامي، ومفيش طريقة نقراه بيها، فبنوريك الخطوات بس. باقي الصلاحيات فوق لازم تتفتح.
+              التشغيل التلقائي مش إلزامي، ومفيش طريقة نقراه بيها، فبنوريك الخطوات بس.
             </Text>
           </View>
         </ScrollView>
@@ -263,8 +370,17 @@ const s = lazyStyles(() => StyleSheet.create({
   optTxt: { color: colors.gold, fontSize: 13.5, fontWeight: '700', textDecorationLine: 'underline' },
   done: { marginTop: 8, backgroundColor: colors.gold, paddingVertical: 15, borderRadius: 18, alignItems: 'center' },
   doneTxt: { color: colors.bgTop, fontSize: 16, fontWeight: '700' },
+  status: { color: colors.gold, fontSize: 12.5, lineHeight: 20, textAlign: 'center', marginTop: 10, writingDirection: 'rtl' },
   check: { alignItems: 'center', paddingVertical: 13 },
   checkTxt: { color: colors.muted, fontSize: 13, textDecorationLine: 'underline' },
+  soft: { alignItems: 'center', paddingVertical: 12, marginTop: 2 },
+  softTxt: { color: colors.muted, fontSize: 13, textDecorationLine: 'underline' },
+  warn: { marginTop: 10, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.gold + '55', borderRadius: 18, padding: 14 },
+  warnTitle: { color: colors.text, fontSize: 14.5, fontWeight: '700', textAlign: 'right', marginBottom: 8 },
+  warnRow: { color: colors.muted, fontSize: 12, lineHeight: 20, textAlign: 'right', writingDirection: 'rtl', marginBottom: 4 },
+  warnBtns: { flexDirection: 'row-reverse', gap: 10, marginTop: 8 },
+  warnBtn: { flex: 1, marginTop: 0 },
+  warnBtnGhost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.gold },
   extra: { marginTop: 18, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.glassBorder },
   extraRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 6 },
   extraTxt: { color: colors.muted, fontSize: 12.5 },

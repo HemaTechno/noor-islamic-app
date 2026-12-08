@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Modal, TouchableOpacity, ScrollView, StyleSheet, Linking, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, Modal, TouchableOpacity, ScrollView, StyleSheet, Linking, ActivityIndicator, Alert, BackHandler } from 'react-native';
 import { Glass } from './Glass';
 import { colors, lazyStyles } from '../theme';
 import { Banner, Announcement, DEFAULT_WELCOME, RemoteConfig, cachedConfig, refreshConfig, notifyNew, markSeen, seenIds, welcomeSeenId, setWelcomeSeen, welcomeEverSeen, setWelcomeEverSeen } from '../remote';
 import { Icon, hasIcon } from './Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { installedVersionCode } from '../update';
+import { useOverlaySlot } from './overlay';
 
 export function useRemote() {
   const [cfg, setCfg] = useState<RemoteConfig>({});
@@ -81,21 +82,32 @@ export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
     later();
   };
 
+  // The welcome card is a plain overlay in the app's own window, not a second dialog: a Modal
+  // stacked on another Modal is what left «ابدأ» dead over the permission gate on the phone.
+  const welcomeSlot = useOverlaySlot('welcome', showWelcome);
+  const updSlot = useOverlaySlot('update', upd && !showWelcome);
+  const dismissWelcome = () => { setWelcomeEverSeen(); setWelcomeSeen(welcome.id).catch(() => {}); setShowWelcome(false); };
+  useEffect(() => {
+    if (!showWelcome) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { dismissWelcome(); return true; });
+    return () => { sub.remove(); };
+  }, [showWelcome]);
+
   return (
     <>
-      <Modal visible={showWelcome} transparent animationType="fade" onRequestClose={() => {}}>
-        <View style={s.wrap}>
+      {welcomeSlot && (
+        <View style={s.cover}>
           <Glass strong style={[s.dlg, { backgroundColor: colors.bgMid }]}>
             <View style={{ alignItems: 'center' }}><Icon name="mosque" size={46} color={colors.gold} /></View>
             <Text style={s.dTitle}>{welcome.title}</Text>
             <Text style={s.dBody}>{welcome.body}</Text>
-            <TouchableOpacity style={s.dBtn} onPress={() => { setWelcomeEverSeen(); setWelcomeSeen(welcome.id); setShowWelcome(false); }}>
+            <TouchableOpacity style={s.dBtn} onPress={dismissWelcome}>
               <Text style={s.dBtnTxt}>{welcome.button || 'ابدأ'}</Text>
             </TouchableOpacity>
           </Glass>
         </View>
-      </Modal>
-      <Modal visible={upd && !showWelcome} transparent animationType="fade" onRequestClose={forced ? () => {} : later}>
+      )}
+      <Modal visible={updSlot} transparent animationType="fade" onRequestClose={forced ? () => {} : later}>
         <View style={s.wrap}>
           <Glass strong style={[s.dlg, { backgroundColor: colors.bgMid }]}>
             <View style={{ alignItems: 'center' }}><Icon name="download" size={42} color={colors.gold} /></View>
@@ -139,6 +151,7 @@ const s = lazyStyles(() => StyleSheet.create({
   bText: { fontSize: 13, textAlign: 'right', marginTop: 2, opacity: 0.92 },
   bLink: { fontSize: 12, textAlign: 'right', marginTop: 6, fontWeight: '700' },
   wrap: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', padding: 24 },
+  cover: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', padding: 24, zIndex: 40, elevation: 40 },
   dlg: { padding: 22 },
   dTitle: { color: colors.text, fontSize: 22, fontWeight: '700', textAlign: 'center', marginVertical: 8 },
   dBody: { color: colors.muted, fontSize: 15, lineHeight: 26, textAlign: 'right' },

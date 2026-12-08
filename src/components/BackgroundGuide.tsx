@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, AppState, Modal, ScrollView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Icon } from './Icon';
+import { useOverlaySlot } from './overlay';
 import { colors, lazyStyles } from '../theme';
 import { canScheduleExact, hasDndAccess, isIgnoringBattery, openBatterySettings, openExactAlarmSettings, openNotificationSettings, openAppDetails, openAutostartSettings, openDndSettings } from '../native';
 
@@ -41,7 +42,8 @@ export function BackgroundGuide() {
     return () => { subs.delete(f); sub.remove(); clearInterval(t); clearInterval(t2); };
   }, [check]);
 
-  if (!show) return null;
+  const slot = useOverlaySlot('guide', show);
+  if (!show || !slot) return null;
   const mark = (id: string) => { const on = !marked[id]; setMarked((m) => ({ ...m, [id]: on })); AsyncStorage.setItem('bg-m-' + id, on ? '1' : '0').catch(() => {}); };
   const steps: Step[] = [
     { id: 'battery', title: '١. السماح بالتشغيل في الخلفية', sub: 'هتظهر رسالة: اختار «سماح». ده بيمنع النظام إنه يوقف بصيرة وقت الأذان.', btn: 'افتح', act: () => openBatterySettings(), ok: isIgnoringBattery() },
