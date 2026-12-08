@@ -100,7 +100,7 @@ function Dock({ state, descriptors, navigation }: any) {
 const ds = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   pill: { flexDirection: 'row-reverse', width: '92%', maxWidth: 440, height: 60, padding: 5, borderRadius: 28, borderWidth: 1, elevation: 12 },
-  glow: { position: 'absolute', top: 5, right: 5, height: 50, borderRadius: 23, borderWidth: 1 },
+  glow: { position: 'absolute', top: 0, right: 0, height: 50, borderRadius: 23, borderWidth: 1 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 23, borderWidth: 1, borderColor: 'transparent' },
   badge: { position: 'absolute', top: 7, right: 13, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.gold },
 });

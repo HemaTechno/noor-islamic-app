@@ -123,7 +123,7 @@ export function InkSwitch({ value, onChange, disabled, width = 52, height = 32, 
               transform: [{ scale: spill.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1.7] }) }],
             }}
           />
-          <Animated.View style={{ position: 'absolute', left: pad, top: pad, width: T, height: T, borderRadius: T / 2, backgroundColor: '#FFFFFF', transform: [{ translateX: tx }] }} />
+          <Animated.View style={{ position: 'absolute', left: pad + travel, top: pad, width: T, height: T, borderRadius: T / 2, backgroundColor: '#FFFFFF', transform: [{ translateX: tx }] }} />
         </Animated.View>
       </View>
     </Animated.View>
