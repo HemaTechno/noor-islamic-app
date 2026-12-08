@@ -120,6 +120,7 @@ function buildEvents(c: Coords, s: Settings, fardDone: number, doneMap: Record<s
     if (r.sleep.on) push(at(day, r.sleep.hour, r.sleep.minute), 'أذكار النوم', 'لا تنسَ أذكار النوم قبل أن تنام', 'default', 0, 'Azkar');
     if (r.kahf.on && dow === 5) push(at(day, r.kahf.hour, r.kahf.minute), 'يوم الجمعة', 'لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ', 'default', 0, 'Quran');
     if (r.khatma.on) push(at(day, r.khatma.hour, r.khatma.minute), 'وردك من القرآن', 'حان وقت وردك اليومي من القرآن الكريم', 'default', 0, 'Quran');
+    if (r.wird && r.wird.on) push(at(day, r.wird.hour, r.wird.minute), 'ورد البصيرة', 'حان وقت وردك النهاردة. افتح التطبيق واقرأ وردك، ولو في مجموعة شوف ورد أصحابك.', 'default', 0, 'Tools');
     if (r.sunnahFast.on && (dow === 0 || dow === 3)) push(at(day, 20, 0), 'صيام سنّة', dow === 0 ? 'غداً الاثنين، يُستحب صيامه' : 'غداً الخميس، يُستحب صيامه', 'default', 0, 'Reminders');
     if (d < 4 && r.salawat.on) {
       let i = 0;

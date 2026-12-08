@@ -7,7 +7,7 @@ import { useSettings } from '../useSettings';
 import { Reminders } from '../settings';
 import { colors, lazyStyles } from '../theme';
 
-type TimeKey = 'morning' | 'evening' | 'sleep' | 'kahf' | 'khatma';
+type TimeKey = 'morning' | 'evening' | 'sleep' | 'kahf' | 'khatma' | 'wird';
 
 export default function RemindersScreen() {
   const topPad = useTopPad();
@@ -53,6 +53,7 @@ export default function RemindersScreen() {
         {timed('sleep', 'moon', 'أذكار النوم', 'كل يوم')}
         {timed('khatma', 'book', 'الورد اليومي من القرآن', 'كل يوم')}
         {timed('kahf', 'mosque', 'سورة الكهف', 'كل يوم جمعة')}
+        {timed('wird', 'heart', 'ورد البصيرة اليومي', 'كل يوم')}
 
         <Section icon="leaf">السنن</Section>
         <Card>

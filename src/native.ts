@@ -35,6 +35,8 @@ type Native = {
   downloadClear(): boolean;
   downloadCancelled(): boolean;
   downloadResetCancel(): boolean;
+  setAppIcon(variant: string): boolean;
+  getAppIcon(): string;
   saveBackup(json: string): boolean;
   readBackup(): string;
   hasStorageAccess(): boolean;

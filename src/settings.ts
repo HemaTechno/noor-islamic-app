@@ -13,6 +13,7 @@ export type Reminders = {
   sleep: { on: boolean; hour: number; minute: number };
   kahf: { on: boolean; hour: number; minute: number };
   khatma: { on: boolean; hour: number; minute: number };
+  wird: { on: boolean; hour: number; minute: number };
   istighfar: { on: boolean; everyMin: number };
   sunnahFast: { on: boolean };
 };
@@ -87,6 +88,7 @@ export const DEFAULTS: Settings = {
     sleep: { on: false, hour: 22, minute: 30 },
     kahf: { on: true, hour: 10, minute: 0 },
     khatma: { on: false, hour: 20, minute: 0 },
+    wird: { on: true, hour: 21, minute: 0 },
     istighfar: { on: false, everyMin: 120 },
     sunnahFast: { on: true },
   },
