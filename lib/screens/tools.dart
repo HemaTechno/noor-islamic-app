@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import '../widgets.dart';
+import 'dhikr_audio.dart';
 import 'pending.dart';
 import 'salawat.dart';
+import 'tasbih.dart';
 
 /// أدوات — the same five tools in the same pill bar as the old app.
 class ToolsScreen extends StatefulWidget {
@@ -40,8 +42,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   child: switch (_tab) {
                 'salawat' => SalawatView(t: t),
                 'qibla' => PendingScreen(t: t, title: 'القبلة'),
-                'tasbih' => PendingScreen(t: t, title: 'السبحة'),
-                'audio' => PendingScreen(t: t, title: 'ذكر صوتي'),
+                'tasbih' => TasbihView(t: t),
+                'audio' => DhikrAudioView(t: t),
                     _ => PendingScreen(t: t, title: 'الحديث'),
                   },
                 ),

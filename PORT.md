@@ -37,11 +37,16 @@ widgets + route from notification), installPing, doneSync, ota/remote, autostart
 - [x] 0.4.0 shipped (5 tabs) — superseded by this port, but the theme/icons/motion/golden harness carry over.
 - [x] Golden harness loads DejaVu too, so Latin letters and parentheses render in renders
       (test/golden_test.dart). Keep main's exact Arabic copy, parentheses included.
-- [ ] settings model → lib/settings.dart (all of main's Settings type + DEFAULTS + mirror/quarantine keys)
-- [ ] 7-tab shell (Dock with 7 items) + Screen/Title/Section/Chip/Segmented/Stepper/ToggleRow/Sidebar
+- [x] settings model → lib/settings.dart (all of main's Settings type + DEFAULTS + mirror/quarantine keys)
+- [x] 7-tab shell (Dock with 7 items) + AppTitle/Section/Chip2/Segmented/AppStepper/ToggleRow/Sidebar/Glass/AppBackground
+- [x] fonts: main's own IBM Plex Sans Arabic (UIReg/UIBold) + AmiriQuran/Ruqaa/Amiri, set as the app-wide
+      DefaultTextStyle family (Text outside a Material has no theme font, that is what produced tofu).
+- [x] reminders screen (all rows), guide screen (7 steps verbatim), salawat ring counter, tasbih (6 phrases),
+      dhikr audio (his own dhikr_1..3 recordings, assembled from assets/b64)
 - [ ] Prayer: 5 home shapes, iqama countdown, pre-alert, lock question, nudge, prayer-done map + streak
-- [ ] Azkar + dhikr audio
-- [ ] Tools: hadith, qibla, tasbih, salawat, dhikr audio
+- [ ] Azkar list + detail
+- [ ] Tools: hadith (6 books JSON, needs scripts/fetch-hadith.mjs output), qibla (sensors_plus + Kaaba paint)
+- [x] Tools: tasbih, salawat, dhikr audio
 - [ ] Reminders
 - [ ] Quran: list, mushaf, audio (19 reciters), tarteel
 - [ ] Wird + groups (server https://baseera-ward.hematechno-baseera.workers.dev)
@@ -61,3 +66,13 @@ CI: .github/workflows/flutter-apk.yml (~6 min). Download artifact, check cert
 11D38B2CDE1BBD1342B1F9DAE21F528AC251E382C73CC5C77F0B8A63D724315E + versionCode,
 create tag on the full sha, POST release, upload asset to uploads.github.com, confirm anonymous 200.
 Never attach the APK; link only. Report to main in short Egyptian Arabic.
+
+## Traps found while porting (read before writing more screens)
+- RN `lineHeight` is pixels; Flutter `TextStyle.height` is a MULTIPLE of fontSize. Convert (px / fontSize).
+- Scrollables must pass `primary: false`, otherwise every screen shares the PrimaryScrollController and a
+  screen opens already scrolled (this is why content appeared at the bottom).
+- Any full-size overlay (flash, glow) must be wrapped in IgnorePointer or it swallows taps.
+- `Stack` inside `Glass` shrank the content; the sheen is now a CustomPaint behind the padded child.
+- Bidi: a string like "٠ / ٣٣" needs `textDirection: TextDirection.ltr` or it flips.
+- Text with no Material ancestor uses the root DefaultTextStyle (no font family) — the app sets it once in
+  MaterialApp.builder.

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
@@ -551,4 +552,156 @@ class _SheenPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SheenPainter old) => old.color != color;
+}
+
+/// The big ring counter used by السبحة and الصلاة على النبي: tap to count,
+/// long press to reset, a gold arc that fills the round, and a soft flash on a full round.
+class RingCounter extends StatefulWidget {
+  final AppTheme t;
+  final int count;
+  final int target;
+  final int inRound;
+  final double progress;
+  final String? sub;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final double size;
+  const RingCounter({
+    super.key,
+    required this.t,
+    required this.count,
+    required this.progress,
+    required this.onTap,
+    required this.onLongPress,
+    this.target = 0,
+    this.inRound = 0,
+    this.sub,
+    this.size = 258,
+  });
+
+  @override
+  State<RingCounter> createState() => _RingCounterState();
+}
+
+class _RingCounterState extends State<RingCounter> with SingleTickerProviderStateMixin {
+  double _scale = 1;
+  late final AnimationController _flash =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 640));
+
+  void _down() {
+    setState(() => _scale = 0.94);
+    Future.delayed(const Duration(milliseconds: 70), () {
+      if (mounted) setState(() => _scale = 1);
+    });
+  }
+
+  @override
+  void dispose() {
+    _flash.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    final size = widget.size;
+    return Center(
+      child: AnimatedScale(
+        scale: _scale,
+        duration: const Duration(milliseconds: 90),
+        curve: Curves.easeOut,
+        child: GestureDetector(
+          onTap: () {
+            _down();
+            widget.onTap();
+            if (widget.target > 0 && (widget.count + 1) % widget.target == 0) {
+              _flash.forward(from: 0);
+            }
+          },
+          onLongPress: widget.onLongPress,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(painter: _RingPainter(t: t, progress: widget.progress, radius: size / 2 - 11)),
+                ),
+                AnimatedBuilder(
+                  animation: _flash,
+                  builder: (context, _) {
+                    final v = _flash.isAnimating
+                        ? ((1 - (_flash.value - 0.2).abs() * 1.6).clamp(0.0, 1.0) * 0.35).toDouble()
+                        : 0.0;
+                    return IgnorePointer(
+                      child: Container(
+                        width: size,
+                        height: size,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: t.gold.withValues(alpha: v)),
+                      ),
+                    );
+                  },
+                ),
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      ar(widget.count),
+                      style: TextStyle(
+                        color: t.text,
+                        fontSize: 78,
+                        fontWeight: FontWeight.w200,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    if (widget.sub != null)
+                      Text(widget.sub!,
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                              color: t.muted, fontSize: 14, fontFeatures: const [FontFeature.tabularFigures()])),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  final AppTheme t;
+  final double progress;
+  final double radius;
+  _RingPainter({required this.t, required this.progress, required this.radius});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    canvas.drawCircle(
+      c,
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 10
+        ..color = t.glassBorder,
+    );
+    canvas.drawArc(
+      Rect.fromCircle(center: c, radius: radius),
+      -math.pi / 2,
+      2 * math.pi * progress.clamp(0.0, 1.0),
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 10
+        ..strokeCap = StrokeCap.round
+        ..color = t.gold,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingPainter old) =>
+      old.progress != progress || old.t.id != t.id || old.radius != radius;
 }

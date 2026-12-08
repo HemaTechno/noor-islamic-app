@@ -26,6 +26,12 @@ class Audio {
     await player.play(AssetSource('sounds/iqama_1.mp3'));
   }
 
+  /// A short dhikr clip from the owner's own recordings (dhikr_1..3).
+  static Future<void> playDhikr(String clip) async {
+    await stop();
+    await player.play(AssetSource('sounds/\$clip.mp3'));
+  }
+
   static Future<void> playUrl(String url) async {
     await stop();
     await player.play(UrlSource(url));
