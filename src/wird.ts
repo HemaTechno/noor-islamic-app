@@ -94,15 +94,18 @@ async function call(path: string, init?: RequestInit) {
   return data;
 }
 
-// Codes are «بصيرة» + digits. Typed however a person types them: with Arabic-Indic
-// digits, with spaces, or without the word. Old six-character codes still pass through.
+// Invite codes are Latin letters and digits only (BSR + three digits): easy to type on any
+// keyboard and to read out loud. Someone may still type «بصيرة742», Arabic-Indic digits or
+// lowercase, so the input is normalised here and the code is never shown in Arabic digits.
 export function normalizeCode(raw: string): string {
   const s = String(raw || '')
     .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
     .replace(/[\s-]+/g, '')
-    .trim();
-  const m = s.match(/^(?:بصيرة)?(\d{3,6})$/);
-  return m ? 'بصيرة' + m[1] : s.toUpperCase();
+    .trim()
+    .toUpperCase();
+  const m = s.match(/^(?:بصيرة|BSR)?(\d{3,6})$/);
+  return m ? 'BSR' + m[1] : s;
 }
 
 export const createGroup = (groupName: string, memberName: string) =>

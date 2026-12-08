@@ -189,7 +189,7 @@ export default function WirdScreen() {
             </Glass>
             <Glass style={s.card}>
               <Text style={s.cardTitle}>ادخل بكود</Text>
-              <TextInput value={code} onChangeText={setCode} placeholder="كود المجموعة" placeholderTextColor={colors.muted} style={s.input} textAlign="right" autoCapitalize="characters" />
+              <TextInput value={code} onChangeText={setCode} placeholder="كود المجموعة (BSR123)" placeholderTextColor={colors.muted} style={s.input} textAlign="right" autoCapitalize="characters" />
               <TouchableOpacity style={[s.primaryBtn, s.ghostBtn]} onPress={doJoin} disabled={busy}>
                 <Text style={s.primaryTxt}>ادخل</Text>
               </TouchableOpacity>
@@ -201,7 +201,7 @@ export default function WirdScreen() {
           <Glass style={s.card}>
             <View style={s.row}>
               <Text style={s.cardTitle}>كود المجموعة</Text>
-              <Text style={s.code}>{w.group.code.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])}</Text>
+              <Text style={s.code}>{w.group.code}</Text>
               <TouchableOpacity onPress={() => { Clipboard.setStringAsync(w.group!.code); Haptics.selectionAsync(); }} style={s.copyBtn} activeOpacity={0.7}>
                 <Icon name="copy" size={15} color={colors.gold} />
               </TouchableOpacity>
