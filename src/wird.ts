@@ -13,14 +13,35 @@ export type Group = {
   streak: number; // days in a row the whole group finished
   maxMembers?: number;
   isOwner?: boolean;
+  goal?: WardGoal | null;
+  share?: number; // pages each member reads today; frozen for the day by the server
+  shareNote?: string | null;
+  progress?: number; // pages the group has read toward the goal
+  goalMet?: boolean;
+  goalMetAt?: string | null;
+  daysLeft?: number | null;
+  events?: { type: 'streak_broke' | 'goal_met'; date: string; by?: string; from?: number; to?: number; early?: boolean }[];
   turn: { id: string; name: string } | null;
   members: { id: string; name: string; streak: number; readToday: boolean; last: string | null }[];
 };
+
+export type WardGoal = { type: 'khatma' | 'juz' | 'pages'; amount: number; days: number; totalPages?: number };
+
+export const KHATMA_PAGES = 604;
+export const PAGES_PER_JUZ = 20;
+export const goalPages = (g: WardGoal) => (g.type === 'khatma' ? KHATMA_PAGES : g.type === 'juz' ? g.amount * PAGES_PER_JUZ : g.amount);
+// Same arithmetic as the server (it is the one that counts): total pages, split across the members, over the days.
+export const sharePerMember = (g: WardGoal, members: number) => Math.max(1, Math.ceil(goalPages(g) / Math.max(1, g.days) / Math.max(1, members)));
+export const goalLabel = (g: WardGoal) =>
+  g.type === 'khatma' ? `ختمة كاملة في ${g.days.toLocaleString('ar-EG')} يوم` : g.type === 'juz' ? `${g.amount.toLocaleString('ar-EG')} جزء في ${g.days.toLocaleString('ar-EG')} يوم` : `${g.amount.toLocaleString('ar-EG')} صفحة في ${g.days.toLocaleString('ar-EG')} يوم`;
+
+export type GroupPreview = { code: string; name: string; goal: WardGoal | null; members: number; maxMembers: number; share: number; shareIfYouJoin: number; goalMet: boolean };
 
 export type Wird = {
   target: number; // pages a day
   time: string; // 'HH:MM' reminder
   days: Record<string, number>; // date -> pages read
+  goals?: Record<string, number>; // date -> the share that applied that day (a group goal changes it only at the daily reset)
   streak: number;
   best: number;
   group: { code: string; memberId: string; name: string; lastSync: number } | null;
@@ -46,11 +67,13 @@ const shift = (day: string, n: number) => {
   return iso(d);
 };
 
-export function streakOf(days: Record<string, number>, target: number) {
+export function streakOf(days: Record<string, number>, target: number, goals?: Record<string, number>) {
+  const need = (d: string) => (goals && goals[d] != null ? goals[d] : target);
+  const ok = (d: string) => (days[d] || 0) >= need(d) && (days[d] || 0) > 0;
   const t = todayKey();
-  let cursor = (days[t] || 0) >= target ? t : shift(t, -1);
+  let cursor = ok(t) ? t : shift(t, -1);
   let n = 0;
-  while ((days[cursor] || 0) >= target) {
+  while (ok(cursor)) {
     n++;
     cursor = shift(cursor, -1);
   }
@@ -69,7 +92,7 @@ export async function loadWird(): Promise<Wird> {
 }
 
 export async function saveWird(w: Wird): Promise<Wird> {
-  const streak = streakOf(w.days, w.target);
+  const streak = streakOf(w.days, w.target, w.goals);
   const next = { ...w, streak, best: Math.max(w.best || 0, streak) };
   const { group, ...personal } = next;
   await AsyncStorage.setItem(KEY, JSON.stringify(personal));
@@ -108,8 +131,8 @@ export function normalizeCode(raw: string): string {
   return m ? 'BSR' + m[1] : s;
 }
 
-export const createGroup = (groupName: string, memberName: string) =>
-  call('/g', { method: 'POST', body: JSON.stringify({ name: groupName, member: memberName }) }) as Promise<{
+export const createGroup = (groupName: string, memberName: string, goal?: WardGoal) =>
+  call('/g', { method: 'POST', body: JSON.stringify({ name: groupName, member: memberName, goal }) }) as Promise<{
     code: string;
     memberId: string;
     group: Group;
@@ -122,8 +145,16 @@ export const joinGroup = (code: string, memberName: string) =>
     group: Group;
   }>;
 
+// What the person sees BEFORE joining: the goal and their daily share, so no number is a surprise.
+export const previewGroup = (code: string) =>
+  call(`/g/${encodeURIComponent(code)}/preview`, { method: 'POST', body: '{}' }) as Promise<GroupPreview>;
+
 export const fetchGroup = (code: string, memberId: string) =>
   call(`/g/${encodeURIComponent(code)}?m=${encodeURIComponent(memberId)}`) as Promise<Group>;
+
+// Undo: the member un-marks today. The server recalculates both streaks and tells the group if a streak broke.
+export const markUnread = (code: string, memberId: string) =>
+  call(`/g/${encodeURIComponent(code)}/unread`, { method: 'POST', body: JSON.stringify({ memberId }) }) as Promise<Group>;
 
 export const markRead = (code: string, memberId: string, date = todayKey()) =>
   call(`/g/${encodeURIComponent(code)}/read`, { method: 'POST', body: JSON.stringify({ memberId, date }) }) as Promise<Group>;

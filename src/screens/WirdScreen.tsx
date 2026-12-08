@@ -6,7 +6,7 @@ import { Screen, Glass } from '../components/Glass';
 import { Title, useTopPad } from '../components/ui';
 import { colors, lazyStyles } from '../theme';
 import { Icon } from '../components/Icon';
-import { Wird, Group, loadWird, saveWird, addPages, todayKey, createGroup, joinGroup, fetchGroup, markRead, leaveGroup, flushPending, normalizeCode, setGroupLimit } from '../wird';
+import { Wird, Group, loadWird, saveWird, addPages, todayKey, createGroup, joinGroup, fetchGroup, markRead, leaveGroup, flushPending, normalizeCode, setGroupLimit, markUnread, previewGroup, sharePerMember, goalLabel, goalPages, WardGoal, GroupPreview } from '../wird';
 
 export default function WirdScreen() {
   const topPad = useTopPad();
@@ -17,10 +17,23 @@ export default function WirdScreen() {
   const [gName, setGName] = useState('ورد العيلة');
   const [me, setMe] = useState('أنا');
   const [code, setCode] = useState('');
+  const [gType, setGType] = useState<'khatma' | 'juz' | 'pages'>('khatma');
+  const [gAmount, setGAmount] = useState(1);
+  const [gDays, setGDays] = useState(30);
+  const [preview, setPreview] = useState<GroupPreview | null>(null);
 
   useEffect(() => {
     loadWird().then(setW);
   }, []);
+
+  useEffect(() => {
+    // Before joining: show the goal and the daily share for the code that was typed, so nobody is surprised by a number.
+    const c = normalizeCode(code);
+    if (!/^BSR\d{3,6}$/.test(c)) { setPreview(null); return; }
+    let live = true;
+    const t = setTimeout(() => { previewGroup(c).then((p) => { if (live) setPreview(p); }).catch(() => { if (live) setPreview(null); }); }, 400);
+    return () => { live = false; clearTimeout(t); };
+  }, [code]);
 
   useEffect(() => {
     // after a restore the group comes back without its token: nothing to sync until the
@@ -38,7 +51,10 @@ export default function WirdScreen() {
       setGroup(g);
       setErr('');
       if (w?.group) {
-        const next = await saveWird({ ...pushed, group: { ...w.group, lastSync: Date.now() } });
+        // the share for today is frozen by the server; keep it per day so the personal streak
+        // is judged against what was asked of him that day, not against a later number
+        const goals = g.goal && g.share != null ? { ...(pushed.goals || {}), [todayKey()]: g.share } : pushed.goals;
+        const next = await saveWird({ ...pushed, goals, group: { ...w.group, lastSync: Date.now() } });
         setW(next);
       }
     } catch {
@@ -57,16 +73,20 @@ export default function WirdScreen() {
   }
 
   const needsRejoin = !!w.group && !w.group.memberId;
+  const inGoal = !!group?.goal && group.share != null;
+  const target = inGoal ? (group!.goalMet ? 0 : group!.share!) : w.target;
   const done = w.days[todayKey()] || 0;
-  const pct = Math.min(100, Math.round((done / Math.max(1, w.target)) * 100));
-  const finished = done >= w.target;
+  const pct = target <= 0 ? 100 : Math.min(100, Math.round((done / Math.max(1, target)) * 100));
+  const finished = target <= 0 || done >= target;
   const myTurn = group?.turn?.id && w.group?.memberId === group.turn.id;
 
   const bump = async (n: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const wasFinished = finished && done > 0;
     const next = await addPages(w, n);
     setW(next);
-    if (next.days[todayKey()] >= next.target && w.group) {
+    const pagesNow = next.days[todayKey()] || 0;
+    if (pagesNow >= target && target > 0 && w.group?.memberId) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       try {
         const g = await markRead(w.group.code, w.group.memberId);
@@ -75,14 +95,23 @@ export default function WirdScreen() {
         const queued = await saveWird({ ...next, pending: [...(next.pending || []), todayKey()] });
         setW(queued);
       }
+    } else if (wasFinished && pagesNow < target && w.group?.memberId) {
+      // Undo: it goes back to not done. The server recalculates both streaks and the group is told if one broke.
+      try {
+        const g = await markUnread(w.group.code, w.group.memberId);
+        setGroup(g);
+      } catch {
+        setErr('مش عارف أبلّغ المجموعة بالتراجع، اتأكد من النت وجرّب تاني');
+      }
     }
   };
 
+  const goalDraft: WardGoal = { type: gType, amount: gType === 'khatma' ? 1 : gAmount, days: gDays };
   const doCreate = async () => {
     setBusy(true);
     setErr('');
     try {
-      const r = await createGroup(gName.trim() || 'ورد', me.trim() || 'أنا');
+      const r = await createGroup(gName.trim() || 'ورد', me.trim() || 'أنا', goalDraft);
       const next = await saveWird({ ...w, group: { code: r.code, memberId: r.memberId, name: gName.trim(), lastSync: Date.now() } });
       setW(next);
       setGroup(r.group);
@@ -141,7 +170,7 @@ export default function WirdScreen() {
         {/* today */}
         <Glass style={s.today}>
           <View style={s.row}>
-            <Text style={s.todayNum}>{done} / {w.target}</Text>
+            <Text style={s.todayNum}>{done} / {target}</Text>
             <Text style={s.todayLbl}>صفحات النهاردة</Text>
           </View>
           <View style={s.track}>
@@ -156,7 +185,7 @@ export default function WirdScreen() {
           {finished && (
             <View style={s.doneRow}>
               <Icon name="checkCircle" size={16} color={colors.primary} />
-              <Text style={s.doneTxt}>ورد النهاردة خلص</Text>
+              <Text style={s.doneTxt}>{group?.goalMet ? 'الهدف خلص، مفيش صفحات مطلوبة تاني' : 'ورد النهاردة خلص'}</Text>
             </View>
           )}
         </Glass>
@@ -186,6 +215,35 @@ export default function WirdScreen() {
               <Text style={s.cardTitle}>اعمل مجموعة</Text>
               <TextInput value={gName} onChangeText={setGName} placeholder="اسم المجموعة" placeholderTextColor={colors.muted} style={s.input} textAlign="right" />
               <TextInput value={me} onChangeText={setMe} placeholder="اسمك" placeholderTextColor={colors.muted} style={s.input} textAlign="right" />
+              <Text style={s.hint}>هدف المجموعة</Text>
+              <View style={s.btns}>
+                {([['khatma', 'ختمة'], ['juz', 'أجزاء'], ['pages', 'صفحات']] as const).map(([k, l]) => (
+                  <TouchableOpacity key={k} style={[s.chip, gType !== k && s.chipGhost]} onPress={() => { setGType(k); setGAmount(k === 'juz' ? 5 : k === 'pages' ? 20 : 1); }}>
+                    <Text style={s.chipTxt}>{l}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              {gType !== 'khatma' && (
+                <View style={s.limitRow}>
+                  <Text style={s.limitLbl}>{gType === 'juz' ? 'عدد الأجزاء' : 'عدد الصفحات'}</Text>
+                  <View style={s.stepper}>
+                    <TouchableOpacity onPress={() => setGAmount(Math.max(1, gAmount - (gType === 'pages' ? 5 : 1)))} style={s.stepBtn}><Text style={s.stepTxt}>−</Text></TouchableOpacity>
+                    <Text style={s.limitVal}>{gAmount.toLocaleString('ar-EG')}</Text>
+                    <TouchableOpacity onPress={() => setGAmount(Math.min(gType === 'juz' ? 30 : 604, gAmount + (gType === 'pages' ? 5 : 1)))} style={s.stepBtn}><Text style={s.stepTxt}>+</Text></TouchableOpacity>
+                  </View>
+                </View>
+              )}
+              <View style={s.limitRow}>
+                <Text style={s.limitLbl}>في كام يوم</Text>
+                <View style={s.stepper}>
+                  <TouchableOpacity onPress={() => setGDays(Math.max(1, gDays - (gDays > 14 ? 5 : 1)))} style={s.stepBtn}><Text style={s.stepTxt}>−</Text></TouchableOpacity>
+                  <Text style={s.limitVal}>{gDays.toLocaleString('ar-EG')}</Text>
+                  <TouchableOpacity onPress={() => setGDays(Math.min(365, gDays + (gDays >= 14 ? 5 : 1)))} style={s.stepBtn}><Text style={s.stepTxt}>+</Text></TouchableOpacity>
+                </View>
+              </View>
+              <Text style={s.hint}>
+                {goalLabel(goalDraft)}. لو انتوا واحد، نصيبك {sharePerMember(goalDraft, 1).toLocaleString('ar-EG')} صفحة في اليوم، ويتقسّم على الأعضاء كل ما حد يدخل.
+              </Text>
               <TouchableOpacity style={s.primaryBtn} onPress={doCreate} disabled={busy}>
                 <Text style={s.primaryTxt}>{busy ? '...' : 'اعمل المجموعة'}</Text>
               </TouchableOpacity>
@@ -193,6 +251,16 @@ export default function WirdScreen() {
             <Glass style={s.card}>
               <Text style={s.cardTitle}>ادخل بكود</Text>
               <TextInput value={code} onChangeText={setCode} placeholder="كود المجموعة (BSR123)" placeholderTextColor={colors.muted} style={s.input} textAlign="right" autoCapitalize="characters" />
+              {preview && (
+                <View style={{ marginTop: 10 }}>
+                  <Text style={s.cardTitle}>{preview.name}</Text>
+                  <Text style={s.hint}>
+                    {preview.goal ? goalLabel(preview.goal) + '. ' : ''}
+                    نصيبك النهاردة {preview.share.toLocaleString('ar-EG')} صفحة
+                    {preview.goal && preview.shareIfYouJoin !== preview.share ? `، ومن بكرة تقريبًا ${preview.shareIfYouJoin.toLocaleString('ar-EG')} لما تدخل.` : '.'}
+                  </Text>
+                </View>
+              )}
               <TouchableOpacity style={[s.primaryBtn, s.ghostBtn]} onPress={() => doJoin()} disabled={busy}>
                 <Text style={s.primaryTxt}>ادخل</Text>
               </TouchableOpacity>
@@ -223,6 +291,28 @@ export default function WirdScreen() {
               </TouchableOpacity>
             </View>
             <Text style={s.hint}>ابعت الكود ده لأصحابك يدخلوا بيه</Text>
+            {!!group?.goal && (
+              <View style={{ marginTop: 8 }}>
+                <Text style={s.hint}>{goalLabel(group.goal)}</Text>
+                <Text style={s.hint}>
+                  {group.goalMet ? 'الهدف خلص' : `نصيبك النهاردة ${(group.share || 0).toLocaleString('ar-EG')} صفحة. ${group.shareNote || ''}`}
+                </Text>
+                <Text style={s.hint}>
+                  المجموعة قرت {(group.progress || 0).toLocaleString('ar-EG')} من {goalPages(group.goal).toLocaleString('ar-EG')} صفحة
+                  {group.daysLeft != null && !group.goalMet ? `، فاضل ${group.daysLeft.toLocaleString('ar-EG')} يوم` : ''}
+                </Text>
+                {group.goalMet && (
+                  <Text style={s.turnMe}>
+                    {(group.events || []).some((e) => e.type === 'goal_met' && e.early) ? 'خلصتوا قبل الميعاد. مفيش صفحات هتتوزع تاني.' : 'خلصتوا الهدف. مفيش صفحات هتتوزع تاني.'}
+                  </Text>
+                )}
+              </View>
+            )}
+            {(group?.events || []).filter((e) => e.type === 'streak_broke' && e.date === group?.today).map((e, i) => (
+              <Text key={i} style={[s.hint, { color: '#E2765E' }]}>
+                سلسلة المجموعة اتقطعت: {e.by} رجّع ورد النهاردة، وكانت {(e.from || 0).toLocaleString('ar-EG')} يوم.
+              </Text>
+            ))}
             {!!group?.streak && (
               <View style={s.gStreak}>
                 <Icon name="flame" size={13} color={colors.gold} />
