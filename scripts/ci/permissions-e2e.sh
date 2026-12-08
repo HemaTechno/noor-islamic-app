@@ -2,15 +2,22 @@
 # Clean-install permission flow on a real Android system image (emulator).
 #
 # Proves, without a phone in hand:
-#   1. a fresh install lands on «صلاحيات بصيرة» and cannot reach the app screens first
+#   1. a fresh install lands on «صلاحيات بصيرة» and the app screens are not reachable yet
 #   2. the screen lists all five permissions
 #   3. denying one brings the screen back
 #   4. granting all five lets the app through
-#   5. nothing crashes along the way
+#   5. the «مرشد» tab opens, steps forward and is skippable
+#   6. «دخلني على التطبيق» opens the app with a permission still closed (the way in that must never be dead)
+#   7. nothing crashes along the way
+#   8. in full mode, the passkey backup round trip (uninstall, reinstall, restore)
 #
 # Exits non-zero on the first broken expectation, and always leaves screenshots,
 # the UI dumps and the logcat in e2e-out/ for the job artifact.
 set -uo pipefail
+
+# gate = the permission screen, the guide, and the way in without a permission (fast).
+# full = all of that plus the passkey backup round trip (slow, needs the ward server).
+E2E_MODE=${E2E_MODE:-gate}
 
 PKG=com.hematechno.baseera
 APK=${APK:-Baseera-x86_64.apk}
@@ -135,12 +142,25 @@ adb shell cmd notification allow_dnd "$PKG" >/dev/null 2>&1 || log "allow_dnd re
 
 launch
 if ! wait_until "$HOME" 90 after-grant; then
-  shot 03-after-grant-blocked
-  ui_dump 03-after-grant-blocked-ui || true
-  fail "the app stayed behind the gate after every permission was granted"
+  # The welcome card can be sitting on top of the app here. It has to close on one tap.
+  if wait_until 'أهلاً بك في بصيرة' 30 after-grant-welcome; then
+    log "the welcome card is up; one tap has to close it"
+    shot 03-welcome
+    tap_text 'ابدأ' || fail "the welcome card is on screen but «ابدأ» cannot be tapped"
+    sleep 2
+    if ui_dump after-welcome | grep -qF 'أهلاً بك في بصيرة'; then
+      fail "the welcome card did not close after tapping its button"
+    fi
+    log "PASS: the welcome card closed on one tap"
+    wait_until "$HOME" 60 after-grant-home || fail "the app did not come through after closing the welcome card"
+  else
+    shot 03-after-grant-blocked
+    ui_dump 03-after-grant-blocked-ui || true
+    fail "the app stayed behind the gate after every permission was granted"
+  fi
 fi
 shot 03-after-grant
-if cat "$OUT/after-grant.xml" | grep -qF "$GATE"; then
+if cat "$OUT/after-grant.xml" 2>/dev/null | grep -qF "$GATE"; then
   fail "the permission screen is still on top after every permission was granted"
 fi
 log "the app went through once everything was granted"
@@ -172,6 +192,59 @@ if tap_text 'ابدأ'; then
 else
   log "no welcome card on this launch (already seen), skipping its tap"
 fi
+
+# ------------------------------------------------------ 5c. the guide tab
+# The «مرشد» tab: it opens, it steps forward, and it can be skipped back into the app.
+log "the guide tab"
+tap_text 'مرشد' || fail "no «مرشد» tab in the dock"
+wait_until 'مرشد بصيرة' 60 guide-open || fail "the «مرشد» tab did not open the guide"
+shot 05-guide-1
+ui_dump guide-1 >/dev/null
+grep -qF 'المواقيت والأذان' "$OUT/guide-1.xml" || fail "the first guide step is not the prayer times step"
+tap_text 'التالي' || fail "the guide has no «التالي» button"
+wait_until 'المصحف' 40 guide-2 || fail "the guide did not move to its second step"
+shot 05-guide-2
+tap_text 'تخطي' || fail "the guide has no «تخطي» button"
+sleep 3
+alive || fail "the app died when the guide was skipped"
+wait_until "$HOME" 60 guide-exit || fail "skipping the guide did not return to the app"
+log "PASS: the guide opens, steps forward, and is skippable"
+
+# ----------------------------- 5d. a way into the app without any permission
+# This is the screen that froze on the phone. Whatever the permissions do, the button that goes in
+# has to answer, and the app behind it has to be reachable.
+log "the way in with a permission still closed"
+adb shell pm revoke "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+launch
+wait_until "$GATE" 60 gate-again || fail "revoking notifications did not bring the permission screen back"
+tap_text 'دخلني على التطبيق' || fail "the permission screen has no «دخلني على التطبيق» button"
+wait_until "$HOME" 60 in-without-permissions || fail "tapping «دخلني على التطبيق» did not open the app"
+if ui_dump in-without-permissions | grep -qF "$GATE"; then
+  fail "the permission screen stayed on top after «دخلني على التطبيق»"
+fi
+alive || fail "the app died after going in without the permissions"
+shot 05-in-without-permissions
+log "PASS: the app is reachable with a permission still closed"
+
+dump_logs
+if grep -q "FATAL EXCEPTION" "$OUT/logcat.txt"; then
+  grep -A 30 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -60
+  fail "the app threw a fatal exception during the gate and guide flow"
+fi
+if grep -qE "ReactNativeJS.*(TypeError|undefined is not|is not a function)" "$OUT/logcat.txt"; then
+  grep -E "ReactNativeJS.*(TypeError|undefined is not|is not a function)" "$OUT/logcat.txt" | head -20
+  fail "a JavaScript error was logged during the gate and guide flow"
+fi
+
+if [ "$E2E_MODE" != "full" ]; then
+  log "PASS (gate mode): clean install -> gate -> deny -> grant -> app -> guide -> skip -> in without a permission"
+  exit 0
+fi
+
+log "putting the permissions back before the backup flow"
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+launch
+wait_until "$HOME" 90 before-backup || fail "the app did not start for the backup flow"
 
 # ---------------------------------------------------------- 6. backup round trip
 # What he tries first: set a passkey, delete the app, install it again, type the passkey, and see

@@ -14,6 +14,12 @@ name: Permissions E2E (Android emulator)
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'gate = the permission screen, the guide and the way in without permissions. full = that plus the backup round trip.'
+        type: choice
+        options: [gate, full]
+        default: gate
   # Only the dedicated release-check branch runs this on push, so a red run happens when we
   # are actually shipping and never once per commit while iterating on internal-build.
   push:
@@ -110,6 +116,8 @@ jobs:
         env:
           ANDROID_I_WANT_MY_TCG: 'yes'
           E2E_SCALE: '6'
+          # A manual dispatch picks the mode; a push on release-check runs everything.
+          E2E_MODE: ${{ inputs.mode || 'full' }}
         with:
           api-level: 34
           target: google_apis
