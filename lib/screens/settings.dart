@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../audio.dart';
+import '../backup.dart';
 import '../notifications.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -248,6 +249,64 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 icon: Icon(Icons.my_location, size: 16, color: t.primary),
                 label: Text('تحديث الموقع', style: TextStyle(color: t.primary, fontSize: 13)),
                 style: OutlinedButton.styleFrom(side: BorderSide(color: t.glassBorder)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: ds.gap),
+        _head(t, 'النسخ الاحتياطي'),
+        Glass(
+          t: t,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('نسخة صغيرة فيها الإعدادات والورد وسجل الصلوات.',
+                  style: TextStyle(color: t.muted, fontSize: 11, height: 1.7)),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        try {
+                          await Backup.share();
+                        } catch (_) {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('مش قادر أعمل النسخة', style: TextStyle(color: t.text))),
+                          );
+                        }
+                      },
+                      icon: Icon(Icons.upload_file, size: 16, color: t.primary),
+                      label: Text('تصدير', style: TextStyle(color: t.primary, fontSize: 13)),
+                      style: OutlinedButton.styleFrom(side: BorderSide(color: t.glassBorder)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        try {
+                          final n = await Backup.pickAndRestore();
+                          if (!mounted || n < 0) return;
+                          setState(() {});
+                          widget.onThemeChanged();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('تم استرجاع النسخة', style: TextStyle(color: t.text))),
+                          );
+                        } catch (e) {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('الملف مش نسخة من بصيرة', style: TextStyle(color: t.text))),
+                          );
+                        }
+                      },
+                      icon: Icon(Icons.download_for_offline_outlined, size: 16, color: t.gold),
+                      label: Text('استرجاع', style: TextStyle(color: t.gold, fontSize: 13)),
+                      style: OutlinedButton.styleFrom(side: BorderSide(color: t.glassBorder)),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
