@@ -60,6 +60,33 @@ for n in t.iter('node'):
             x1,y1,x2,y2=map(int,m.groups()); print((x1+x2)//2,(y1+y2)//2); break
 PY2
 )
+  if grep -q "com.android.permissioncontroller" "$OUT/last.xml" 2>/dev/null; then
+    # The gate asked Android for a runtime permission. That dialog is the gate working, not a
+    # failure: answer it so the flow can go on. The gate's own behaviour is still asserted below.
+    xy=$(python3 - "$OUT/last.xml" <<'PY2'
+import re,sys,xml.etree.ElementTree as ET
+want=('WHILE USING THE APP','While using the app','Allow','ALLOW','ONLY THIS TIME','Only this time')
+try:
+    t=ET.parse(sys.argv[1])
+except Exception:
+    print(''); raise SystemExit
+best={}
+for n in t.iter('node'):
+    tx=(n.get('text') or '').strip()
+    if tx in want:
+        m=re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
+        if m:
+            x1,y1,x2,y2=map(int,m.groups()); best[want.index(tx)]=((x1+x2)//2,(y1+y2)//2)
+if best:
+    k=sorted(best)[0]; print(*best[k])
+PY2
+)
+    if [ -n "$xy" ]; then
+      log "answering the system permission dialog"
+      adb shell input tap $xy >/dev/null 2>&1
+      sleep 3
+    fi
+  fi
   if [ -n "$xy" ]; then
     log "a system dialog is on top, tapping «Wait»"
     adb shell input tap $xy >/dev/null 2>&1
