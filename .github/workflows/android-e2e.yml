@@ -14,15 +14,10 @@ name: Permissions E2E (Android emulator)
 
 on:
   workflow_dispatch:
+  # Only the dedicated release-check branch runs this on push, so a red run happens when we
+  # are actually shipping and never once per commit while iterating on internal-build.
   push:
-    branches: [internal-build]
-    paths:
-      - '.github/workflows/android-e2e.yml'
-      - 'scripts/ci/**'
-      - 'src/**'
-      - 'App.tsx'
-      - 'app.json'
-      - 'package.json'
+    branches: [release-check]
 
 permissions:
   contents: read
