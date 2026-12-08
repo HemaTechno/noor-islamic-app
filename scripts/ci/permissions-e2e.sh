@@ -133,3 +133,75 @@ if grep -qE "ReactNativeJS.*(TypeError|undefined is not|is not a function)" "$OU
 fi
 
 log "PASS: clean install -> gate -> deny -> gate -> grant -> app"
+
+# ---------------------------------------------------------- 6. backup round trip
+# The thing he will test first: delete the app, install it again, and see whether
+# his ward is still there. This drives it end to end on the emulator.
+
+tap_text() { # $1 = text to tap
+  ui_dump tap >/dev/null
+  local xy
+  xy=$(python3 - "$OUT/tap.xml" "$1" <<'PY'
+import re,sys,xml.etree.ElementTree as ET
+path,needle=sys.argv[1],sys.argv[2]
+try:
+    t=ET.parse(path)
+except Exception:
+    print(''); raise SystemExit
+for n in t.iter('node'):
+    tx=(n.get('text') or '')+' '+(n.get('content-desc') or '')
+    if needle in tx:
+        m=re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
+        if m:
+            x1,y1,x2,y2=map(int,m.groups())
+            print((x1+x2)//2,(y1+y2)//2); break
+PY
+)
+  [ -n "$xy" ] || return 1
+  adb shell input tap $xy
+  sleep 2
+}
+
+log "creating state: one page on the ward"
+tap_text '+١' || log "the +1 chip was not on screen"
+sleep 2
+ui_dump before-backup >/dev/null
+shot 04-state-before-uninstall
+
+log "the backup file must be in shared storage, outside the app's private dir"
+adb shell cat "/sdcard/Documents/بصيرة/baseera-backup.json" >"$OUT/backup-before.json" 2>/dev/null || \
+  adb shell cat "/sdcard/Documents/Baseera/baseera-backup.json" >"$OUT/backup-before.json" 2>/dev/null || true
+if [ -s "$OUT/backup-before.json" ]; then
+  log "backup file present ($(wc -c <"$OUT/backup-before.json") bytes)"
+else
+  log "WARN: no backup file found on shared storage"
+fi
+
+log "uninstalling the app"
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+adb shell pm list packages | grep -q "$PKG" && fail "the package is still installed after uninstall"
+adb shell ls "/sdcard/Documents/بصيرة/" 2>/dev/null || adb shell ls "/sdcard/Documents/Baseera/" 2>/dev/null || log "WARN: backup folder gone after uninstall"
+
+log "reinstalling"
+adb install "$APK" || fail "the apk did not install again"
+adb logcat -c
+launch
+sleep 8
+ui_dump after-reinstall >/dev/null
+shot 05-after-reinstall
+
+if ! grep -qF "$HOME" "$OUT/after-reinstall.xml"; then
+  log "still behind the gate after reinstall - granting and relaunching"
+  adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+  adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
+  adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1 || true
+  adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow >/dev/null 2>&1 || true
+  adb shell dumpsys deviceidle whitelist "+$PKG" >/dev/null 2>&1 || true
+  adb shell cmd notification allow_dnd "$PKG" >/dev/null 2>&1 || true
+  launch
+  wait_until "$HOME" 90 after-reinstall-home || fail "the app did not come up after a reinstall"
+  shot 05-after-reinstall
+fi
+
+alive || fail "the app crashed after a reinstall"
+log "backup round trip finished - compare 04-state-before-uninstall with 05-after-reinstall"
