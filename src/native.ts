@@ -39,6 +39,11 @@ type Native = {
   getAppIcon(): string;
   saveBackup(json: string, pass: string): boolean;
   readBackup(pass: string): string;
+  rememberPass(pass: string): boolean;
+  recallPass(): string;
+  forgetPass(): boolean;
+  sealLocal(plain: string): string;
+  openLocal(blob: string): string;
   hasStorageAccess(): boolean;
   openNotificationSettings(): void;
   openAppDetails(): void;
