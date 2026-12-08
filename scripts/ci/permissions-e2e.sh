@@ -135,10 +135,19 @@ fi
 log "PASS: clean install -> gate -> deny -> gate -> grant -> app"
 
 # ---------------------------------------------------------- 6. backup round trip
-# The thing he will test first: delete the app, install it again, and see whether
-# his ward is still there. This drives it end to end on the emulator.
+# What he tries first: set a passkey, delete the app, install it again, type the passkey, and see
+# his ward and the group come back. Every step below asserts; screenshots are only evidence.
 
-tap_text() { # $1 = text to tap
+PASS_OK='Passkey-2026-ok'
+PASS_BAD='Wrong-passkey-1'
+
+read -r SW SH < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr 'x' ' ')
+SW=${SW:-1080}; SH=${SH:-2400}
+
+scroll_down() { adb shell input swipe $((SW/2)) $((SH*7/10)) $((SW/2)) $((SH*3/10)) 350; sleep 1; }
+scroll_up()   { adb shell input swipe $((SW/2)) $((SH*3/10)) $((SW/2)) $((SH*8/10)) 350; sleep 1; adb shell input swipe $((SW/2)) $((SH*3/10)) $((SW/2)) $((SH*8/10)) 350; sleep 1; }
+
+tap_text() { # $1 = text to tap (matches text or content-desc)
   ui_dump tap >/dev/null
   local xy
   xy=$(python3 - "$OUT/tap.xml" "$1" <<'PY'
@@ -162,46 +171,206 @@ PY
   sleep 2
 }
 
-log "creating state: one page on the ward"
-tap_text '+١' || log "the +1 chip was not on screen"
-sleep 2
-ui_dump before-backup >/dev/null
-shot 04-state-before-uninstall
+# tap_text_scroll <text>: look for it, scrolling down up to 6 times
+tap_scroll() {
+  local i
+  for i in 0 1 2 3 4 5 6; do
+    tap_text "$1" && return 0
+    scroll_down
+  done
+  return 1
+}
 
-log "the backup file must be in shared storage, outside the app's private dir"
-adb shell cat "/sdcard/Documents/بصيرة/baseera-backup.json" >"$OUT/backup-before.json" 2>/dev/null || \
-  adb shell cat "/sdcard/Documents/Baseera/baseera-backup.json" >"$OUT/backup-before.json" 2>/dev/null || true
-if [ -s "$OUT/backup-before.json" ]; then
-  log "backup file present ($(wc -c <"$OUT/backup-before.json") bytes)"
-else
-  log "WARN: no backup file found on shared storage"
-fi
+# tap_edit <hint>: taps the first EditText whose text/hint is exactly the placeholder (labels with the same words are ignored)
+tap_edit() {
+  ui_dump edit >/dev/null
+  local xy
+  xy=$(python3 - "$OUT/edit.xml" "$1" <<'PY'
+import re,sys,xml.etree.ElementTree as ET
+path,needle=sys.argv[1],sys.argv[2]
+try: t=ET.parse(path)
+except Exception:
+    print(''); raise SystemExit
+for n in t.iter('node'):
+    if 'EditText' not in (n.get('class') or ''): continue
+    if needle in ((n.get('text') or '')+' '+(n.get('hint') or '')+' '+(n.get('content-desc') or '')):
+        m=re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
+        if m:
+            x1,y1,x2,y2=map(int,m.groups()); print((x1+x2)//2,(y1+y2)//2); break
+PY
+)
+  [ -n "$xy" ] || return 1
+  adb shell input tap $xy
+  sleep 1
+}
 
-log "uninstalling the app"
-adb uninstall "$PKG" >/dev/null 2>&1 || true
-adb shell pm list packages | grep -q "$PKG" && fail "the package is still installed after uninstall"
-adb shell ls "/sdcard/Documents/بصيرة/" 2>/dev/null || adb shell ls "/sdcard/Documents/Baseera/" 2>/dev/null || log "WARN: backup folder gone after uninstall"
+# type_into <placeholder> <value>: scrolls to the field if needed, taps it and types ASCII
+type_into() {
+  local i
+  for i in 0 1 2 3 4 5 6; do
+    if tap_edit "$1"; then
+      adb shell input text "$2"; sleep 1
+      adb shell input keyevent 4 >/dev/null 2>&1 || true
+      sleep 1
+      return 0
+    fi
+    scroll_down
+  done
+  return 1
+}
 
-log "reinstalling"
-adb install "$APK" || fail "the apk did not install again"
-adb logcat -c
-launch
-sleep 8
-ui_dump after-reinstall >/dev/null
-shot 05-after-reinstall
+# page_has <text> [scrolls]: true if the text shows up on the current screen or while scrolling down
+page_has() {
+  local i
+  for i in 0 1 2 3 4 5; do
+    ui_dump page >/dev/null
+    grep -qF "$1" "$OUT/page.xml" && return 0
+    scroll_down
+  done
+  return 1
+}
 
-if ! grep -qF "$HOME" "$OUT/after-reinstall.xml"; then
-  log "still behind the gate after reinstall - granting and relaunching"
+# value_after <label>: the number shown right before a label like «يوم متواصل» in the UI dump
+ward_snapshot() { # $1 = name  -> writes $OUT/$1.snap with "done/target", streak and the group code
+  scroll_up
+  ui_dump "$1-top" >/dev/null
+  python3 - "$OUT/$1-top.xml" >"$OUT/$1.snap" <<'PY'
+import re,sys,xml.etree.ElementTree as ET
+t=ET.parse(sys.argv[1]); texts=[(n.get('text') or '').strip() for n in t.iter('node')]
+texts=[x for x in texts if x]
+prog=next((x for x in texts if re.fullmatch(r'\d+\s*/\s*\d+',x)),'')
+streak=''
+for i,x in enumerate(texts):
+    if x=='يوم متواصل' and i>0: streak=texts[i-1]
+    if x=='يوم متواصل' and i+1<len(texts) and not streak: streak=texts[i+1]
+print('progress='+prog.replace(' ',''))
+print('streak='+streak)
+PY
+  cat "$OUT/$1.snap"
+}
+
+go_to_ward() {
+  tap_text 'القرآن' || return 1
+  sleep 2
+  tap_text 'الورد اليومي' || return 1
+  sleep 2
+}
+
+grant_all() {
   adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
   adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
   adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1 || true
   adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow >/dev/null 2>&1 || true
   adb shell dumpsys deviceidle whitelist "+$PKG" >/dev/null 2>&1 || true
   adb shell cmd notification allow_dnd "$PKG" >/dev/null 2>&1 || true
-  launch
-  wait_until "$HOME" 90 after-reinstall-home || fail "the app did not come up after a reinstall"
-  shot 05-after-reinstall
-fi
+}
 
-alive || fail "the app crashed after a reinstall"
-log "backup round trip finished - compare 04-state-before-uninstall with 05-after-reinstall"
+log "ward: finish today's pages"
+go_to_ward || fail "could not open the daily ward screen (القرآن > الورد اليومي)"
+shot 04a-ward-open
+for i in 1 2 3; do tap_text '+٥' || fail "the +٥ chip is not on the ward screen"; done
+sleep 2
+
+log "ward: create a group"
+type_into 'اسم المجموعة' 'E2E-Group' || fail "no group-name field"
+type_into 'اسمك' 'Tester' || fail "no name field"
+tap_scroll 'اعمل المجموعة' || fail "no create-group button"
+sleep 6
+page_has 'E2E-Group' || fail "the group card did not appear after creating a group (is the ward server reachable?)"
+ui_dump group-card >/dev/null
+GROUP_CODE=$(grep -oE 'BSR[0-9]{3,6}' "$OUT/group-card.xml" | head -1)
+[ -n "$GROUP_CODE" ] || fail "the group has no code on its card"
+log "group code $GROUP_CODE"
+
+ward_snapshot before >/dev/null
+BEFORE_PROGRESS=$(grep '^progress=' "$OUT/before.snap" | cut -d= -f2)
+BEFORE_STREAK=$(grep '^streak=' "$OUT/before.snap" | cut -d= -f2)
+log "before: progress=$BEFORE_PROGRESS streak=$BEFORE_STREAK"
+[ -n "$BEFORE_PROGRESS" ] || fail "could not read today's progress from the ward screen"
+[ -n "$BEFORE_STREAK" ] || fail "could not read the streak from the ward screen"
+shot 04-state-before-uninstall
+
+log "settings: set the passkey and write the backup"
+tap_text 'الإعدادات' || fail "no settings tab"
+sleep 2
+type_into 'الباسكي' "$PASS_OK" || fail "no passkey field in settings"
+type_into 'تأكيد الباسكي' "$PASS_OK" || fail "no passkey confirmation field"
+tap_scroll 'احفظ الباسكي واعمل نسخة' || fail "no save-passkey button"
+sleep 4
+page_has 'اتحفظت نسختك' || { shot 04b-backup-not-saved; fail "the app did not confirm that the backup was saved"; }
+tap_text 'تمام' || true
+shot 04c-backup-saved
+
+BK=$(adb shell find /sdcard/Documents -name 'baseera-backup*' 2>/dev/null | tr -d '\r' | head -1)
+[ -n "$BK" ] || fail "no backup file in shared Documents after the app said it saved"
+adb shell cat "$BK" >"$OUT/backup-before.json" 2>/dev/null
+[ -s "$OUT/backup-before.json" ] || fail "the backup file is empty"
+log "backup file $(wc -c <"$OUT/backup-before.json") bytes"
+if grep -qa 'E2E-Group' "$OUT/backup-before.json" || grep -qa "$GROUP_CODE" "$OUT/backup-before.json"; then
+  fail "the backup file contains readable data: it is not sealed"
+fi
+log "the backup file is sealed (no group name or code in clear)"
+
+log "uninstalling the app"
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+adb shell pm list packages | grep -q "$PKG" && fail "the package is still installed after uninstall"
+log "reinstalling"
+adb install "$APK" || fail "the apk did not install again"
+adb logcat -c
+grant_all
+launch
+
+wait_until 'عندك نسخة احتياطية' 90 restore-card || { shot 05-no-restore-card; fail "after a reinstall the restore card did not appear (backup file not found by the new install)"; }
+shot 05-restore-card
+log "the restore card is up"
+
+log "wrong passkey must not restore anything"
+type_into 'الباسكي' "$PASS_BAD" || fail "no passkey field on the restore card"
+tap_text 'استرجاع' || fail "no restore button"
+wait_until 'الباسكي غلط' 30 wrong-pass || fail "a wrong passkey was not rejected with «الباسكي غلط»"
+grep -qF 'عندك نسخة احتياطية' "$OUT/wrong-pass.xml" || fail "the restore card closed after a wrong passkey"
+shot 06-wrong-passkey
+log "wrong passkey rejected, card still up"
+
+log "right passkey restores"
+adb shell input keyevent KEYCODE_CTRL_LEFT KEYCODE_A >/dev/null 2>&1 || true
+for i in $(seq 1 20); do adb shell input keyevent 67; done
+type_into 'الباسكي' "$PASS_OK" || fail "no passkey field to retype"
+tap_text 'استرجاع' || fail "no restore button (second try)"
+sleep 12
+ui_dump after-restore >/dev/null
+if grep -qF 'عندك نسخة احتياطية' "$OUT/after-restore.xml"; then
+  shot 07-restore-failed
+  fail "the right passkey did not restore the backup"
+fi
+alive || { launch; sleep 8; }
+wait_until "$HOME" 90 after-restore-home || fail "the app did not come back after the restore"
+
+go_to_ward || fail "could not open the ward screen after the restore"
+ward_snapshot after >/dev/null
+AFTER_PROGRESS=$(grep '^progress=' "$OUT/after.snap" | cut -d= -f2)
+AFTER_STREAK=$(grep '^streak=' "$OUT/after.snap" | cut -d= -f2)
+log "after: progress=$AFTER_PROGRESS streak=$AFTER_STREAK"
+shot 08-after-restore
+[ "$AFTER_PROGRESS" = "$BEFORE_PROGRESS" ] || fail "today's pages changed across the restore: $BEFORE_PROGRESS -> $AFTER_PROGRESS"
+[ "$AFTER_STREAK" = "$BEFORE_STREAK" ] || fail "the streak changed across the restore: $BEFORE_STREAK -> $AFTER_STREAK"
+log "pages and streak are identical before and after"
+
+page_has 'العضوية محتاجة لمسة واحدة' || { shot 09-no-rejoin; fail "the group card is not in the one-tap rejoin state after the restore"; }
+ui_dump rejoin >/dev/null
+grep -qF "$GROUP_CODE" "$OUT/rejoin.xml" || fail "the group card shows a different code than $GROUP_CODE"
+grep -qF 'ادخل تاني بالكود' "$OUT/rejoin.xml" || fail "the rejoin button is missing"
+log "the group card says one tap rejoins, with the same code"
+
+tap_text 'ادخل تاني بالكود' || fail "could not tap the rejoin button"
+sleep 6
+page_has 'E2E-Group' || fail "the group did not load after rejoining"
+if page_has 'ادخل تاني بالكود'; then fail "still asking to rejoin after tapping"; fi
+shot 10-rejoined
+
+dump_logs
+if grep -q "FATAL EXCEPTION" "$OUT/logcat.txt"; then
+  grep -A 30 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -60
+  fail "the app threw a fatal exception during the backup flow"
+fi
+log "PASS: passkey backup -> uninstall -> reinstall -> wrong passkey rejected -> right passkey restores pages, streak and group card"
