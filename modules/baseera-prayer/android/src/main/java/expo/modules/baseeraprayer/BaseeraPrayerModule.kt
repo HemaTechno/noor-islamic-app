@@ -329,17 +329,20 @@ class BaseeraPrayerModule : Module() {
     // Kept for the life of the module: loading the AndroidKeyStore and asking the keymaster for the
     // key are Binder round-trips, and on some phones (Huawei's keymaster) each one costs a lot.
     var localKeyCache: javax.crypto.SecretKey? = null
-    fun localKey(): javax.crypto.SecretKey {
-      localKeyCache?.let { return it }
+    val localKeyLock = Any()
+    // Synchronized: sealing now runs off the JS thread, and two calls that both found no key would
+    // generate two keys and leave everything sealed with the first one unreadable.
+    fun localKey(): javax.crypto.SecretKey = synchronized(localKeyLock) {
+      localKeyCache?.let { return@synchronized it }
       val ks = java.security.KeyStore.getInstance("AndroidKeyStore"); ks.load(null)
-      (ks.getKey("baseera_local_data", null) as? javax.crypto.SecretKey)?.let { localKeyCache = it; return it }
+      (ks.getKey("baseera_local_data", null) as? javax.crypto.SecretKey)?.let { localKeyCache = it; return@synchronized it }
       val g = javax.crypto.KeyGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
       g.init(android.security.keystore.KeyGenParameterSpec.Builder("baseera_local_data",
         android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
         .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
         .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
         .setKeySize(256).build())
-      val k = g.generateKey(); localKeyCache = k; return k
+      val k = g.generateKey(); localKeyCache = k; k
     }
     // Async on purpose: these run off the JS thread. As synchronous functions they blocked the JS
     // thread on every single AsyncStorage read and write, and the whole app stopped answering taps.
