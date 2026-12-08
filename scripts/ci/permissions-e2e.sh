@@ -103,6 +103,13 @@ for row in 'الإشعارات' 'الموقع' 'المنبهات الدقيقة'
 done
 log "all five rows are on the screen"
 
+# The bug this guards against: the welcome card used to be a second dialog on top of this screen,
+# and taps on it never reached the app. The two must never be on screen at the same time.
+if echo "$FIRST_UI" | grep -qF 'أهلاً بك في بصيرة'; then
+  fail "the welcome card is on screen together with the permission gate (two dialogs at once)"
+fi
+log "no second dialog on top of the gate"
+
 # --------------------------------------- 2. the app must not be usable yet
 if echo "$FIRST_UI" | grep -qF "$HOME"; then
   fail "the home screen is reachable before the permissions are granted"
@@ -151,6 +158,20 @@ if grep -qE "ReactNativeJS.*(TypeError|undefined is not|is not a function)" "$OU
 fi
 
 log "PASS: clean install -> gate -> deny -> gate -> grant -> app"
+
+# ------------------------------------- 5b. the welcome card closes on one tap
+# The gate is behind us, so the welcome card is what the person sees. One tap must close it: a card
+# whose button does nothing is the thing that blocked the phone.
+shot 04-after-gate
+if tap_text 'ابدأ'; then
+  sleep 2
+  if ui_dump 04b-after-welcome | grep -qF 'ابدأ'; then
+    fail "the welcome card did not close after tapping its button"
+  fi
+  log "PASS: the welcome card closed on one tap"
+else
+  log "no welcome card on this launch (already seen), skipping its tap"
+fi
 
 # ---------------------------------------------------------- 6. backup round trip
 # What he tries first: set a passkey, delete the app, install it again, type the passkey, and see
