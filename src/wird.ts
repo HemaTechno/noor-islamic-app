@@ -10,6 +10,8 @@ export type Group = {
   code: string;
   name: string;
   today: string;
+  streak: number; // days in a row the whole group finished
+  maxMembers?: number;
   turn: { id: string; name: string } | null;
   members: { id: string; name: string; streak: number; readToday: boolean; last: string | null }[];
 };
@@ -91,6 +93,17 @@ async function call(path: string, init?: RequestInit) {
   return data;
 }
 
+// Codes are «بصيرة» + digits. Typed however a person types them: with Arabic-Indic
+// digits, with spaces, or without the word. Old six-character codes still pass through.
+export function normalizeCode(raw: string): string {
+  const s = String(raw || '')
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\s-]+/g, '')
+    .trim();
+  const m = s.match(/^(?:بصيرة)?(\d{3,6})$/);
+  return m ? 'بصيرة' + m[1] : s.toUpperCase();
+}
+
 export const createGroup = (groupName: string, memberName: string) =>
   call('/g', { method: 'POST', body: JSON.stringify({ name: groupName, member: memberName }) }) as Promise<{
     code: string;
@@ -99,20 +112,20 @@ export const createGroup = (groupName: string, memberName: string) =>
   }>;
 
 export const joinGroup = (code: string, memberName: string) =>
-  call(`/g/${code}/join`, { method: 'POST', body: JSON.stringify({ name: memberName }) }) as Promise<{
+  call(`/g/${encodeURIComponent(code)}/join`, { method: 'POST', body: JSON.stringify({ name: memberName }) }) as Promise<{
     code: string;
     memberId: string;
     group: Group;
   }>;
 
 export const fetchGroup = (code: string, memberId: string) =>
-  call(`/g/${code}?m=${encodeURIComponent(memberId)}`) as Promise<Group>;
+  call(`/g/${encodeURIComponent(code)}?m=${encodeURIComponent(memberId)}`) as Promise<Group>;
 
 export const markRead = (code: string, memberId: string, date = todayKey()) =>
-  call(`/g/${code}/read`, { method: 'POST', body: JSON.stringify({ memberId, date }) }) as Promise<Group>;
+  call(`/g/${encodeURIComponent(code)}/read`, { method: 'POST', body: JSON.stringify({ memberId, date }) }) as Promise<Group>;
 
 export const leaveGroup = (code: string, memberId: string) =>
-  call(`/g/${code}/leave`, { method: 'POST', body: JSON.stringify({ memberId }) }) as Promise<Group>;
+  call(`/g/${encodeURIComponent(code)}/leave`, { method: 'POST', body: JSON.stringify({ memberId }) }) as Promise<Group>;
 
 // Replays reads that happened while the phone had no network.
 export async function flushPending(w: Wird): Promise<Wird> {

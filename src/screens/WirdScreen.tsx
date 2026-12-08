@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import * as Clipboard from 'expo-clipboard';
 import { Screen, Glass } from '../components/Glass';
 import { Title, useTopPad } from '../components/ui';
 import { colors, lazyStyles } from '../theme';
 import { Icon } from '../components/Icon';
-import { Wird, Group, loadWird, saveWird, addPages, todayKey, createGroup, joinGroup, fetchGroup, markRead, leaveGroup, flushPending } from '../wird';
+import { Wird, Group, loadWird, saveWird, addPages, todayKey, createGroup, joinGroup, fetchGroup, markRead, leaveGroup, flushPending, normalizeCode } from '../wird';
 
 export default function WirdScreen() {
   const topPad = useTopPad();
@@ -89,17 +90,19 @@ export default function WirdScreen() {
   };
 
   const doJoin = async () => {
-    if (code.trim().length < 4) return;
+    const c = normalizeCode(code);
+    if (c.length < 4) { setErr('اكتب كود المجموعة'); return; }
     setBusy(true);
     setErr('');
     try {
-      const r = await joinGroup(code.trim().toUpperCase(), me.trim() || 'أنا');
+      const r = await joinGroup(c, me.trim() || 'أنا');
       const next = await saveWird({ ...w, group: { code: r.code, memberId: r.memberId, name: r.group.name, lastSync: Date.now() } });
       setW(next);
       setGroup(r.group);
       setCode('');
     } catch (e: any) {
-      setErr(e?.message === 'not_found' ? 'الكود غلط' : 'مش عارف أدخل المجموعة');
+      const m = e?.message;
+      setErr(m === 'not_found' ? 'الكود غلط' : m === 'group_full' ? 'المجموعة كاملة' : 'مش عارف أدخل المجموعة');
     }
     setBusy(false);
   };
@@ -184,10 +187,19 @@ export default function WirdScreen() {
         {w.group && (
           <Glass style={s.card}>
             <View style={s.row}>
-              <Text style={s.code}>{w.group.code}</Text>
               <Text style={s.cardTitle}>كود المجموعة</Text>
+              <Text style={s.code}>{w.group.code.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])}</Text>
+              <TouchableOpacity onPress={() => { Clipboard.setStringAsync(w.group!.code); Haptics.selectionAsync(); }} style={s.copyBtn} activeOpacity={0.7}>
+                <Icon name="copy" size={15} color={colors.gold} />
+              </TouchableOpacity>
             </View>
             <Text style={s.hint}>ابعت الكود ده لأصحابك يدخلوا بيه</Text>
+            {!!group?.streak && (
+              <View style={s.gStreak}>
+                <Icon name="flame" size={13} color={colors.gold} />
+                <Text style={s.gStreakTxt}>المجموعة متواصلة {group.streak.toLocaleString('ar-EG')} يوم</Text>
+              </View>
+            )}
             {myTurn && <Text style={s.turnMe}>الدور النهاردة عليك</Text>}
             {group?.turn && !myTurn && <Text style={s.hint}>الدور النهاردة على {group.turn.name}</Text>}
             {!group && <ActivityIndicator color={colors.gold} style={{ marginTop: 10 }} />}
@@ -238,6 +250,9 @@ const s = lazyStyles(() => StyleSheet.create({
   ghostBtn: { backgroundColor: colors.gold + '22', borderColor: colors.gold + '66' },
   primaryTxt: { color: colors.text, fontSize: 15, fontWeight: '600' },
   code: { color: colors.gold, fontSize: 22, fontWeight: '700', letterSpacing: 4 },
+  copyBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder },
+  gStreak: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, marginTop: 8 },
+  gStreakTxt: { color: colors.gold, fontSize: 12.5 },
   hint: { color: colors.muted, fontSize: 12, textAlign: 'right', marginTop: 6 },
   turnMe: { color: colors.primary, fontSize: 14, textAlign: 'right', marginTop: 8, fontWeight: '600' },
   member: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.glassBorder, marginTop: 10 },

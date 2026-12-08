@@ -26,6 +26,43 @@ let forced = false;
 const subs = new Set<() => void>();
 export function openPermissionsScreen() { forced = true; subs.forEach((f) => f()); }
 
+/** The five checks, read once, shared by the gate and the settings row. */
+async function readFlags() {
+  let notifOk = false; let notifAsk = true;
+  let locOk = false; let locAsk = true;
+  try {
+    const p = await Notifications.getPermissionsAsync();
+    notifOk = !!p.granted;
+    notifAsk = (p as any).canAskAgain !== false;
+  } catch {}
+  try {
+    const p = await Location.getForegroundPermissionsAsync();
+    locOk = !!p.granted;
+    locAsk = (p as any).canAskAgain !== false;
+  } catch {}
+  let exact = false; let battery = false; let dnd = false;
+  try { exact = canScheduleExact(); } catch {}
+  try { battery = isIgnoringBattery(); } catch {}
+  try { dnd = hasDndAccess(); } catch {}
+  return { notifOk, notifAsk, locOk, locAsk, exact, battery, dnd };
+}
+
+export type PermStatus = { ok: number; total: number; missing: string[] };
+
+/** What the settings row shows: how many of the five are open, and the first one that is not. */
+export async function permissionStatus(): Promise<PermStatus> {
+  const f = await readFlags();
+  const rows: [string, boolean][] = [
+    ['الإشعارات', f.notifOk],
+    ['الموقع', f.locOk],
+    ['المنبهات الدقيقة', f.exact],
+    ['تشغيل في الخلفية', f.battery],
+    ['عدم الإزعاج', f.dnd],
+  ];
+  const missing = rows.filter(([, ok]) => !ok).map(([t]) => t);
+  return { ok: rows.length - missing.length, total: rows.length, missing };
+}
+
 type Row = {
   id: string;
   title: string;
@@ -46,22 +83,7 @@ export function PermissionsGate() {
   const restoring = useRef(false);
 
   const build = useCallback(async () => {
-    let notifOk = false; let notifAsk = true;
-    let locOk = false; let locAsk = true;
-    try {
-      const p = await Notifications.getPermissionsAsync();
-      notifOk = !!p.granted;
-      notifAsk = (p as any).canAskAgain !== false;
-    } catch {}
-    try {
-      const p = await Location.getForegroundPermissionsAsync();
-      locOk = !!p.granted;
-      locAsk = (p as any).canAskAgain !== false;
-    } catch {}
-    let exact = false; let battery = false; let dnd = false;
-    try { exact = canScheduleExact(); } catch {}
-    try { battery = isIgnoringBattery(); } catch {}
-    try { dnd = hasDndAccess(); } catch {}
+    const { notifOk, notifAsk, locOk, locAsk, exact, battery, dnd } = await readFlags();
 
     const next: Row[] = [
       {

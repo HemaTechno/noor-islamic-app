@@ -27,7 +27,7 @@ import { saveNow, restoreFromPicker, exportToFile } from '../backup';
 import { showAutostartGuide } from '../autostartGuide';
 import { AppStats, cachedStats, fetchStats } from '../installPing';
 import { openBackgroundGuide } from '../components/BackgroundGuide';
-import { openPermissionsScreen } from '../components/PermissionsGate';
+import { openPermissionsScreen, permissionStatus, PermStatus } from '../components/PermissionsGate';
 import { HOME_SHAPES } from './home/Shapes';
 import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock, hasStorageAccess, openStorageSettings, pinWidget, alarmVolume, openSoundSettings, widgetLog, clearWidgetLog, getAppIcon, setAppIcon } from '../native';
 import type { WidgetLogData } from '../native';
@@ -93,6 +93,14 @@ export default function SettingsScreen() {
   const [diag, setDiag] = useState<WidgetLogData | null>(null);
   const [diagOpen, setDiagOpen] = useState(false);
   const [appIcon, setAppIconState] = useState(getAppIcon());
+  const [perm, setPerm] = useState<PermStatus | null>(null);
+  useEffect(() => {
+    const read = () => { permissionStatus().then(setPerm).catch(() => {}); };
+    read();
+    const sub = AppState.addEventListener('change', (v) => { if (v === 'active') read(); });
+    return () => sub.remove();
+  }, []);
+  const arNum = (n: number) => n.toLocaleString('ar-EG');
   const openDiag = () => { setDiag(widgetLog()); setDiagOpen(true); };
   const diagText = () => {
     const d: WidgetLogData = diag || { fails: [], oks: {} };
@@ -406,6 +414,24 @@ export default function SettingsScreen() {
         </>)}
 
         {tab === 'alerts' && (<>
+        <Section icon="checkCircle">الصلاحيات</Section>
+        <Card>
+          <TouchableOpacity onPress={openPermissionsScreen} activeOpacity={0.8} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 12 }}>
+            <Icon name="checkCircle" size={22} color={colors.gold} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.text, fontSize: 15.5, fontWeight: '600', textAlign: 'right' }}>صلاحيات بصيرة</Text>
+              <Text style={{ color: colors.muted, fontSize: 12.5, marginTop: 4, textAlign: 'right', lineHeight: 19 }}>
+                {!perm
+                  ? 'بنجهّز الحالة…'
+                  : perm.ok === perm.total
+                    ? 'ممنوحة كلها'
+                    : `${arNum(perm.ok)} من ${arNum(perm.total)} مفتوحة · ${perm.missing[0]} ناقصة`}
+              </Text>
+            </View>
+            <Icon name="chevL" size={16} color={colors.muted} />
+          </TouchableOpacity>
+        </Card>
+
         <Section icon="volume">التنبيهات والأذان</Section>
         <Card>
           <ToggleRow label="تنبيهات الأذان" value={st.alertsOn} onChange={(v) => commit((x) => { x.alertsOn = v; })} />
