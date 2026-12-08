@@ -29,45 +29,60 @@ fail() {
 ui_dump() { # $1 = name
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml "$OUT/$1.xml" >/dev/null 2>&1
+  cp "$OUT/$1.xml" "$OUT/last.xml" 2>/dev/null
   cat "$OUT/$1.xml" 2>/dev/null
 }
 
 shot() { adb exec-out screencap -p >"$OUT/$1.png"; }
 
-# A software-emulated runner keeps throwing system dialogs ("System UI isn't responding")
-# on top of whatever is being tested. One of those used to eat a whole run: the dump showed
-# only the dialog and every wait timed out. Dismiss a system dialog and carry on; a dialog
-# that names بصيرة itself is the app hanging, and that must still fail the run.
-dismiss_system_dialog() {
-  local x
-  adb shell uiautomator dump /sdcard/anr.xml >/dev/null 2>&1
-  x=$(adb shell cat /sdcard/anr.xml 2>/dev/null)
-  case "$x" in
-    *"isn't responding"*|*"Not responding"*|*"not responding"*)
-      case "$x" in
-        *بصيرة*|*baseera*)
-          log "FAIL: the app itself is not responding"
-          return 1 ;;
-      esac
-      log "a system dialog is on top, dismissing it"
-      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
-      sleep 3
-      ;;
-  esac
+# A software-emulated runner keeps throwing system dialogs ("Process system isn't responding")
+# on top of whatever is being tested, and one of those ate a whole run: the dump showed only the
+# dialog and every wait timed out. Dismiss a system dialog and carry on. A dialog that names
+# بصيرة itself is the app hanging, and that must still fail the run.
+# Works on the dump that ui_dump already pulled ($OUT/last.xml), so it costs no extra dump.
+dismiss_if_dialog() {
+  local xy
+  grep -q "responding" "$OUT/last.xml" 2>/dev/null || return 0
+  if grep -q "بصيرة" "$OUT/last.xml" 2>/dev/null || grep -q "com.hematechno" "$OUT/last.xml" 2>/dev/null; then
+    log "FAIL: the app itself is not responding"
+    return 1
+  fi
+  xy=$(python3 - "$OUT/last.xml" <<'PY2'
+import re,sys,xml.etree.ElementTree as ET
+try:
+    t=ET.parse(sys.argv[1])
+except Exception:
+    print(''); raise SystemExit
+for n in t.iter('node'):
+    if (n.get('text') or '') in ('Wait','انتظار'):
+        m=re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
+        if m:
+            x1,y1,x2,y2=map(int,m.groups()); print((x1+x2)//2,(y1+y2)//2); break
+PY2
+)
+  if [ -n "$xy" ]; then
+    log "a system dialog is on top, tapping «Wait»"
+    adb shell input tap $xy >/dev/null 2>&1
+  else
+    log "a system dialog is on top, sending BACK"
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
+  fi
+  sleep 4
   return 0
 }
 
 
 wait_until() { # <text> <seconds> <name>
-  local text=$1 secs=$(( $2 * ${E2E_SCALE:-1} )) name=$3 t=0
-  while [ "$t" -lt "$secs" ]; do
-    dismiss_system_dialog || return 1
+  local text=$1 secs=$(( $2 * ${E2E_SCALE:-1} )) name=$3 t0=$SECONDS
+  # Wall clock, not loop ticks: one dump can take 40s on software emulation, and counting ticks
+  # turned a 9-minute budget into an hour.
+  while [ $((SECONDS - t0)) -lt "$secs" ]; do
     if ui_dump "$name" | grep -qF "$text"; then
-      log "found \"$text\" after ${t}s"
+      log "found \"$text\" after $((SECONDS - t0))s"
       return 0
     fi
+    dismiss_if_dialog || return 1
     sleep 3
-    t=$((t + 3))
   done
   return 1
 }
