@@ -989,7 +989,8 @@ object Core {
       Triple(AllWidgetProvider::class.java, R.layout.baseera_widget_all, 0),
     )
     for ((cls, layout, kind) in defs) {
-      val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls))
+      // A provider that is no longer in the manifest has no ids and must not throw here.
+      val ids = try { mgr.getAppWidgetIds(ComponentName(ctx, cls)) } catch (e: Throwable) { IntArray(0) }
       if (ids.isEmpty()) continue
       val rv = render(ctx, layout, kind, data, list, iq)
       if (cls == AllWidgetProvider::class.java) ExtraWidgets.fillAll(ctx, rv)

@@ -40,20 +40,9 @@ const PRAYER_ROWS: { k: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'; l: string
   { k: 'fajr', l: 'الفجر' }, { k: 'dhuhr', l: 'الظهر' }, { k: 'asr', l: 'العصر' }, { k: 'maghrib', l: 'المغرب' }, { k: 'isha', l: 'العشاء' },
 ];
 const WIDGETS: { id: string; name: string; desc: string }[] = [
-  { id: 'PrayerCardWidgetProvider', name: 'بطاقة المواقيت', desc: 'الشكل الجديد: الصلاة القادمة كبيرة، التاريخ على اليمين، والصلوات تحت' },
-  { id: 'PrayerWidgetProvider', name: 'المواقيت', desc: 'الصلاة القادمة والعدّاد ومواقيت اليوم' },
-  { id: 'DayWidgetProvider', name: 'اسم اليوم', desc: 'اسم اليوم بالخط الكبير والتاريخ الهجري والمواقيت' },
-  { id: 'CountdownWidgetProvider', name: 'العد التنازلي', desc: 'عدّاد حي للصلاة القادمة مع المواقيت' },
-  { id: 'DayBigWidgetProvider', name: 'اسم اليوم كبير', desc: 'اسم اليوم لوحده بخط كبير يملأ الويدجت' },
-  { id: 'DayMarkWidgetProvider', name: 'اليوم والعدّاد', desc: 'اسم اليوم فوق عدّاد كبير شفاف' },
-  { id: 'RamadanWidgetProvider', name: 'رمضان', desc: 'عدّاد الإمساك والإفطار مع مواقيت اليوم' },
-  { id: 'CompactWidgetProvider', name: 'شريط مصغّر', desc: 'سطر واحد: الصلاة القادمة ووقتها' },
-  { id: 'MiniWidgetProvider', name: 'مربّع صغير', desc: 'الصلاة القادمة فقط' },
-  { id: 'AllWidgetProvider', name: 'بصيرة الشاملة', desc: 'المواقيت والسلسلة ومشغّل القرآن' },
-  { id: 'QuranWidgetProvider', name: 'القرآن', desc: 'مشغّل القرآن: السورة والقارئ والتالي' },
-  { id: 'AyahWidgetProvider', name: 'آية اليوم', desc: 'آية تتغير كل يوم' },
-  { id: 'DhikrWidgetProvider', name: 'ذكر اليوم', desc: 'ذكر قصير يتغير بضغطة' },
-  { id: 'StreakWidgetProvider', name: 'السلسلة', desc: 'أيام الصلاة المتتالية' },
+  { id: 'PrayerWidgetProvider', name: 'الصلاة', desc: 'الصلاة القادمة والعدّاد وحالة الإقامة' },
+  { id: 'QuranWidgetProvider', name: 'القرآن', desc: 'مشغّل التلاوة: السورة والقارئ والتقدّم والتشغيل' },
+  { id: 'AllWidgetProvider', name: 'الشاملة', desc: 'الوقت والمواقيت والورد في كارت واحد' },
 ];
 
 type Tab = 'look' | 'widget' | 'alerts' | 'times' | 'more';
