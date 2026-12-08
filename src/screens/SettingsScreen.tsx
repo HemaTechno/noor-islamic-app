@@ -464,6 +464,9 @@ export default function SettingsScreen() {
           <SoundChips keys={['fajr']} current={st.sound.fajr} />
           <Text style={s.lbl}>صوت أذان باقي الصلوات</Text>
           <SoundChips keys={['dhuhr', 'asr', 'maghrib', 'isha']} current={st.sound.dhuhr} />
+          <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'right', marginTop: 4 }}>
+            الافتراضي: الشيخ ياسر الدوسري. اللي تختاره بيتحفظ مع إعداداتك وبييجي معاك في النسخة الاحتياطية.
+          </Text>
           <TouchableOpacity onPress={addSound} style={s.addSound}>
             <Icon name="plus" size={18} color={colors.text} />
             <Text style={{ color: colors.text, fontSize: 14 }}>إضافة أذان من الجوال (ملف صوت)</Text>

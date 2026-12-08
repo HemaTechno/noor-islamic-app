@@ -200,7 +200,10 @@ class BaseeraPrayerModule : Module() {
     Function("downloadCancelled") { Core.dlCancel }
     Function("downloadResetCancel") { Core.dlCancel = false; true }
 
-    fun docsDir(): java.io.File = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "Baseera")
+    // The folder is «بصيرة» in shared Documents, so it survives an uninstall and the person can
+// find it in their file manager. Installs made before the rename still read from «Baseera».
+    fun docsDir(): java.io.File = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "بصيرة")
+    fun docsDirOld(): java.io.File = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "Baseera")
     fun storageOk(): Boolean = if (Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager()
       else ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
@@ -247,14 +250,14 @@ class BaseeraPrayerModule : Module() {
         if (Build.VERSION.SDK_INT >= 29) {
           val col = android.provider.MediaStore.Files.getContentUri("external")
           var uri: Uri? = null
-          cr.query(col, arrayOf(android.provider.MediaStore.MediaColumns._ID), "${android.provider.MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?", arrayOf("baseera-backup.json", "Documents/Baseera%"), null)?.use {
+          cr.query(col, arrayOf(android.provider.MediaStore.MediaColumns._ID), "${android.provider.MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?", arrayOf("baseera-backup.json", "Documents/بصيرة%"), null)?.use {
             if (it.moveToFirst()) uri = android.content.ContentUris.withAppendedId(col, it.getLong(0))
           }
           if (uri == null) {
             val v = android.content.ContentValues()
             v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "baseera-backup.json")
             v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/json")
-            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Documents/Baseera")
+            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Documents/بصيرة")
             uri = cr.insert(col, v)
           }
           val u = uri ?: return@Function false
@@ -273,13 +276,17 @@ class BaseeraPrayerModule : Module() {
       try {
         val f = java.io.File(docsDir(), "baseera-backup.json")
         if (f.exists() && f.canRead()) out = f.readText()
+        if (out.isEmpty()) {
+          val old = java.io.File(docsDirOld(), "baseera-backup.json")
+          if (old.exists() && old.canRead()) out = old.readText()
+        }
       } catch (e: Throwable) {}
       if (out.isEmpty() && Build.VERSION.SDK_INT >= 29) {
         try {
           val cr = ctx.contentResolver
           val col = android.provider.MediaStore.Files.getContentUri("external")
           var uri: Uri? = null
-          cr.query(col, arrayOf(android.provider.MediaStore.MediaColumns._ID), "${android.provider.MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?", arrayOf("baseera-backup.json", "Documents/Baseera%"), null)?.use {
+          cr.query(col, arrayOf(android.provider.MediaStore.MediaColumns._ID), "${android.provider.MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?", arrayOf("baseera-backup.json", "Documents/بصيرة%"), null)?.use {
             if (it.moveToFirst()) uri = android.content.ContentUris.withAppendedId(col, it.getLong(0))
           }
           val u = uri

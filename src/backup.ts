@@ -14,11 +14,27 @@ const PRE_MIGRATION = 'settings-pre-migration-v1';
 // and a restored file must never be able to bring someone else's group session in.
 const SKIP = (k: string) => k === 'wird-group-v1' || k === ARMED || k === PRE_RESTORE || k === PRE_MIGRATION || k.startsWith('onboard-') || k.startsWith('perms-') || k.startsWith('cache') || k.includes('-cache');
 
+// The ward record holds the group membership token inside it, so skipping the separate
+// session key is not enough: the token is stripped here, every time, and only the code and
+// the name travel. After a restore the group comes back as "membership needs one tap".
+function stripCredentials(data: Record<string, string>) {
+  try {
+    const raw = data['wird-v1'];
+    if (!raw) return;
+    const w = JSON.parse(raw);
+    if (w && w.group) {
+      w.group = { code: w.group.code || '', name: w.group.name || '', memberId: '', lastSync: 0 };
+    }
+    data['wird-v1'] = JSON.stringify(w);
+  } catch {}
+}
+
 export async function collectBackup(): Promise<string> {
   const keys = (await AsyncStorage.getAllKeys()).filter((k) => !SKIP(k));
   const pairs = await AsyncStorage.multiGet(keys);
   const data: Record<string, string> = {};
   for (const [k, v] of pairs) if (v != null && v.length < 400000) data[k] = v;
+  stripCredentials(data);
   return JSON.stringify({ app: 'baseera', v: 1, ts: Date.now(), data });
 }
 
@@ -96,7 +112,9 @@ export async function tryAutoRestore(askPicker = true): Promise<boolean> {
     if (armed && saved) { startKeepFresh(); return false; }
     const txt = readBackupFile();
     if (txt && (await applyBackup(txt))) {
-      showDialog({ title: 'رجّعنا إعداداتك', body: 'لقينا النسخة الاحتياطية ورجّعنا كل حاجة (الإعدادات، الإقامة، الاستريك، التسبيح).', buttons: [{ text: 'تمام', style: 'primary', onPress: () => restartApp() }] });
+      // Restore is silent on purpose: the person deleted the app and expects their data back,
+      // not a question. The state is applied and the screens read it on the next render.
+      startKeepFresh();
       return true;
     }
     if (!txt) {
@@ -105,18 +123,9 @@ export async function tryAutoRestore(askPicker = true): Promise<boolean> {
       startKeepFresh();
       return false;
     }
-    if (!askPicker) return false;
+    // Nothing found: stay quiet and keep looking on the next launch. The manual picker
+    // stays available from settings, but a fresh install is never asked a question.
     startKeepFresh();
-    showDialog({
-      title: 'مالقيناش نسخة احتياطية',
-      body: hasStorageAccess()
-        ? 'مفيش ملف baseera-backup.json في Documents/Baseera. لو عندك ملف في مكان تاني اختاره بإيدك.'
-        : 'عشان نلاقي نسختك لوحدنا لازم تسمح لبصيرة بالوصول للملفات (من الإعدادات > النسخ الاحتياطي). أو اختار الملف بإيدك.',
-      buttons: [
-        { text: 'اختار الملف', style: 'primary', onPress: () => { restoreFromPicker(); } },
-        { text: 'ابدأ جديد', style: 'ghost', onPress: () => { AsyncStorage.setItem(ARMED, '1').catch(() => {}); } },
-      ],
-    });
   } catch {}
   return false;
 }

@@ -66,7 +66,7 @@ export const DEFAULTS: Settings = {
   adjust: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
   alert: { fajr: true, sunrise: false, dhuhr: true, asr: true, maghrib: true, isha: true },
   sound: { fajr: 'adhan_9', sunrise: 'default', dhuhr: 'adhan_9', asr: 'adhan_9', maghrib: 'adhan_9', isha: 'adhan_9' },
-  iqamaSound: false,
+  iqamaSound: true, // on by default: a fresh install plays the iqama without turning anything on
   preMin: 0,
   iqamaMin: 0,
   iqamaOn: true,

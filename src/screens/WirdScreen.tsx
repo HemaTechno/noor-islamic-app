@@ -23,9 +23,11 @@ export default function WirdScreen() {
   }, []);
 
   useEffect(() => {
-    if (!w?.group) return;
+    // after a restore the group comes back without its token: nothing to sync until the
+    // person taps "ادخل تاني بالكود"
+    if (!w?.group?.memberId) return;
     sync(w.group.code);
-  }, [w?.group?.code]);
+  }, [w?.group?.code, w?.group?.memberId]);
 
   const sync = async (c: string) => {
     if (!w?.group) return;
@@ -54,6 +56,7 @@ export default function WirdScreen() {
     );
   }
 
+  const needsRejoin = !!w.group && !w.group.memberId;
   const done = w.days[todayKey()] || 0;
   const pct = Math.min(100, Math.round((done / Math.max(1, w.target)) * 100));
   const finished = done >= w.target;
@@ -89,8 +92,8 @@ export default function WirdScreen() {
     setBusy(false);
   };
 
-  const doJoin = async () => {
-    const c = normalizeCode(code);
+  const doJoin = async (override?: string) => {
+    const c = normalizeCode(override || code);
     if (c.length < 4) { setErr('اكتب كود المجموعة'); return; }
     setBusy(true);
     setErr('');
@@ -197,7 +200,20 @@ export default function WirdScreen() {
           </>
         )}
 
-        {w.group && (
+        {w.group && needsRejoin && (
+          <Glass style={s.card}>
+            <View style={s.row}>
+              <Text style={s.cardTitle}>{w.group.name || 'المجموعة'}</Text>
+              <Text style={s.code}>{w.group.code}</Text>
+            </View>
+            <Text style={s.hint}>العضوية محتاجة لمسة واحدة بس. وردك وسلسلتك وسلسلة المجموعة محفوظين على السيرفر ومش ضايعين.</Text>
+            <TouchableOpacity style={s.primaryBtn} onPress={() => doJoin(w.group!.code)} disabled={busy}>
+              <Text style={s.primaryTxt}>{busy ? '...' : 'ادخل تاني بالكود'}</Text>
+            </TouchableOpacity>
+          </Glass>
+        )}
+
+        {w.group && !needsRejoin && (
           <Glass style={s.card}>
             <View style={s.row}>
               <Text style={s.cardTitle}>كود المجموعة</Text>
