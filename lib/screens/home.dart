@@ -179,7 +179,10 @@ class _HomeScreenState extends State<HomeScreen> {
       ((left.inMinutes % 60), 'دقيقة'),
       ((left.inSeconds % 60), 'ثانية'),
     ];
-    return Row(
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+      mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         for (var i = 0; i < cells.length; i++) ...[
@@ -195,6 +198,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: 6),
         ],
       ],
+      ),
     );
   }
 

@@ -29,6 +29,9 @@ jobs:
       - name: analyze
         run: flutter analyze --no-fatal-infos
 
+      - name: test
+        run: flutter test
+
       - name: signing
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
