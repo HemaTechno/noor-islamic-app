@@ -109,6 +109,10 @@ export const readBackupFile = (pass: string): string => { try { return mod ? mod
 export const rememberPass = (p: string): boolean => { try { return !!mod?.rememberPass(p); } catch { return false; } };
 export const recallPass = (): string => { try { return mod?.recallPass() || ''; } catch { return ''; } };
 export const forgetPass = () => { try { mod?.forgetPass(); } catch {} };
+/** '' = the native side could not seal (or the module is missing) */
+export const sealLocal = (plain: string): string => { try { return mod ? mod.sealLocal(plain) || '' : ''; } catch { return ''; } };
+/** 'ok:' + text on success, '' when the blob cannot be opened */
+export const openLocal = (blob: string): string => { try { return mod ? mod.openLocal(blob) || '' : ''; } catch { return ''; } };
 export const hasStorageAccess = (): boolean => { try { return !!mod?.hasStorageAccess(); } catch { return false; } };
 export const openStorageSettings = () => { try { mod?.openStorageSettings(); } catch {} };
 export const openNotificationSettings = () => { try { mod?.openNotificationSettings(); } catch {} };

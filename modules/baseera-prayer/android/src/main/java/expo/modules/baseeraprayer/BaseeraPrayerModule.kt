@@ -324,6 +324,36 @@ class BaseeraPrayerModule : Module() {
       try { ctx.getSharedPreferences("baseera_bk", android.content.Context.MODE_PRIVATE).edit().remove("p").commit() } catch (e: Throwable) { false }
     }
 
+    // ---- local data at rest: AES-256-GCM with a non-exportable Android Keystore key -----------
+    // Every AsyncStorage value is sealed as "bsr1:" + base64(iv + ciphertext). The key never leaves the Keystore.
+    fun localKey(): javax.crypto.SecretKey {
+      val ks = java.security.KeyStore.getInstance("AndroidKeyStore"); ks.load(null)
+      (ks.getKey("baseera_local_data", null) as? javax.crypto.SecretKey)?.let { return it }
+      val g = javax.crypto.KeyGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+      g.init(android.security.keystore.KeyGenParameterSpec.Builder("baseera_local_data",
+        android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+        .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+        .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+        .setKeySize(256).build())
+      return g.generateKey()
+    }
+    Function("sealLocal") { plain: String ->
+      try {
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.ENCRYPT_MODE, localKey())
+        val ct = c.doFinal(plain.toByteArray(Charsets.UTF_8))
+        "bsr1:" + android.util.Base64.encodeToString(c.iv + ct, android.util.Base64.NO_WRAP)
+      } catch (e: Throwable) { "" }
+    }
+    Function("openLocal") { blob: String ->
+      try {
+        val raw = android.util.Base64.decode(blob.removePrefix("bsr1:"), android.util.Base64.NO_WRAP)
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.DECRYPT_MODE, localKey(), javax.crypto.spec.GCMParameterSpec(128, raw.copyOfRange(0, 12)))
+        "ok:" + String(c.doFinal(raw.copyOfRange(12, raw.size)), Charsets.UTF_8)
+      } catch (e: Throwable) { "" }
+    }
+
     Function("saveBackup") { plain: String, pass: String ->
       if (pass.isEmpty()) return@Function false
       val json = try {

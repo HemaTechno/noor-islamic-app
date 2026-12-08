@@ -20,6 +20,7 @@ import { PermissionsGate } from './src/components/PermissionsGate';
 import { RestorePrompt } from './src/components/RestorePrompt';
 import { BackgroundGuide } from './src/components/BackgroundGuide';
 import { initBackup } from './src/backup';
+import { migrateLocalData } from './src/secureStorage';
 import { initDoneSync } from './src/doneSync';
 import * as Font from 'expo-font';
 import { pingInstallOnce } from './src/installPing';
@@ -85,7 +86,7 @@ const ds = StyleSheet.create({
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 23, borderWidth: 1, borderColor: 'transparent' },
 });
 
-function BackupInit() { React.useEffect(() => { initDoneSync(); const t = setTimeout(() => { initBackup(); }, 1500); return () => clearTimeout(t); }, []); return null; }
+function BackupInit() { React.useEffect(() => { initDoneSync(); const t = setTimeout(() => { initBackup(); }, 1500); const m = setTimeout(() => { migrateLocalData(); }, 7000); return () => { clearTimeout(t); clearTimeout(m); }; }, []); return null; }
 
 function InstallPing() { React.useEffect(() => { const t = setTimeout(() => { pingInstallOnce(); }, 5000); return () => clearTimeout(t); }, []); return null; }
 
