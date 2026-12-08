@@ -16,6 +16,8 @@ export type Group = {
   goal?: WardGoal | null;
   share?: number; // pages each member reads today; frozen for the day by the server
   shareNote?: string | null;
+  shareFrom?: number | null; // set when today's share differs from yesterday's: the card says so
+  membersChangedToday?: boolean; // members joined or left since today's share was frozen: it changes from tomorrow
   progress?: number; // pages the group has read toward the goal
   goalMet?: boolean;
   goalMetAt?: string | null;

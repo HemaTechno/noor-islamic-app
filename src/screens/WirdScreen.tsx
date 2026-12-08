@@ -297,6 +297,14 @@ export default function WirdScreen() {
                 <Text style={s.hint}>
                   {group.goalMet ? 'الهدف خلص' : `نصيبك النهاردة ${(group.share || 0).toLocaleString('ar-EG')} صفحة. ${group.shareNote || ''}`}
                 </Text>
+                {group.shareFrom != null && !group.goalMet && (
+                  <Text style={[s.hint, { color: colors.gold }]}>
+                    النصيب اتغيّر النهاردة من {group.shareFrom.toLocaleString('ar-EG')} لـ {(group.share || 0).toLocaleString('ar-EG')} صفحة عشان عدد الأعضاء اتغيّر.
+                  </Text>
+                )}
+                {group.membersChangedToday && !group.goalMet && (
+                  <Text style={s.hint}>عدد الأعضاء اتغيّر النهاردة، فالنصيب هيتعدّل من بكرة. نصيب النهاردة زي ما هو.</Text>
+                )}
                 <Text style={s.hint}>
                   المجموعة قرت {(group.progress || 0).toLocaleString('ar-EG')} من {goalPages(group.goal).toLocaleString('ar-EG')} صفحة
                   {group.daysLeft != null && !group.goalMet ? `، فاضل ${group.daysLeft.toLocaleString('ar-EG')} يوم` : ''}
