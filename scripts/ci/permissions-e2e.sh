@@ -47,10 +47,35 @@ ui_dump() { # $1 = name
 
 shot() { adb exec-out screencap -p >"$OUT/$1.png"; }
 
+# A software-emulated runner keeps throwing system dialogs ("System UI isn't responding")
+# on top of whatever is being tested. One of those used to eat a whole run: the dump showed
+# only the dialog and every wait timed out. Dismiss a system dialog and carry on; a dialog
+# that names بصيرة itself is the app hanging, and that must still fail the run.
+dismiss_system_dialog() {
+  local x
+  adb shell uiautomator dump /sdcard/anr.xml >/dev/null 2>&1
+  x=$(adb shell cat /sdcard/anr.xml 2>/dev/null)
+  case "$x" in
+    *"isn't responding"*|*"Not responding"*|*"not responding"*)
+      case "$x" in
+        *بصيرة*|*baseera*)
+          log "FAIL: the app itself is not responding"
+          return 1 ;;
+      esac
+      log "a system dialog is on top, dismissing it"
+      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
+      sleep 3
+      ;;
+  esac
+  return 0
+}
+
+
 # wait_until <text> <seconds> <name> - polls the UI dump for a string
 wait_until() {
   local text=$1 secs=$(( $2 * ${E2E_SCALE:-1} )) name=$3 t=0
   while [ "$t" -lt "$secs" ]; do
+    dismiss_system_dialog || return 1
     if ui_dump "$name" | grep -qF "$text"; then
       log "found \"$text\" after ${t}s"
       return 0
