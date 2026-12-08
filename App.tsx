@@ -22,7 +22,7 @@ import { PermissionsGate } from './src/components/PermissionsGate';
 import { RestorePrompt } from './src/components/RestorePrompt';
 import { BackgroundGuide } from './src/components/BackgroundGuide';
 import { initBackup } from './src/backup';
-import { migrateLocalData } from './src/secureStorage';
+import { migrateLocalData, bootLog } from './src/secureStorage';
 import { initDoneSync } from './src/doneSync';
 import * as Font from 'expo-font';
 import { pingInstallOnce } from './src/installPing';
@@ -121,10 +121,16 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    bootSettings.then((s) => { if (s) applyThemeLive(s.theme); setReady(true); }).catch(() => setReady(true));
+    bootLog('app mounted');
+    let done = false;
+    const go = (why: string) => { if (done) return; done = true; bootLog('ready: ' + why); setReady(true); };
+    bootSettings.then((s) => { if (s) { applyThemeLive(s.theme); setKey((k) => k + 1); } go('settings loaded'); }).catch(() => go('settings failed'));
+    // The app opens even when a startup step never answers. A phone whose Keystore hangs used to
+    // leave it on the splash for good; settings that arrive later still apply, the theme included.
+    const cap = setTimeout(() => go('deadline'), 800);
     const guard = setTimeout(() => { SplashScreen.hideAsync().catch(() => {}); }, 4000);
     const off = onSettings((s) => { if (s.theme !== colors.id) { applyThemeLive(s.theme); setKey((k) => k + 1); } });
-    return () => { clearTimeout(guard); off(); };
+    return () => { clearTimeout(cap); clearTimeout(guard); off(); };
   }, []);
 
   // The widget is redrawn as soon as the app is up, and every time it comes back to the foreground,

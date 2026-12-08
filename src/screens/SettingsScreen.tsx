@@ -25,7 +25,7 @@ import * as Application from 'expo-application';
 import { PREVIEW } from '../sounds';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { saveNow, setBackupPass, tryAutoRestore } from '../backup';
-import { encryptionReport, migrateLocalData, EncReport } from '../secureStorage';
+import { encryptionReport, migrateLocalData, EncReport, readBootLog, storageDegraded } from '../secureStorage';
 import { restartApp } from '../native';
 import { showAutostartGuide } from '../autostartGuide';
 import { AppStats, cachedStats, fetchStats } from '../installPing';
@@ -93,6 +93,14 @@ export default function SettingsScreen() {
   const [enc, setEnc] = useState<EncReport | null>(null);
   useEffect(() => { encryptionReport().then(setEnc).catch(() => {}); }, []);
   const retryEnc = async () => { await migrateLocalData(); setEnc(await encryptionReport()); };
+  const openBootLog = async () => {
+    const log = await readBootLog();
+    showDialog({
+      title: 'سجل التشغيل',
+      icon: 'info',
+      body: (storageDegraded() ? 'مفتاح الأمان مردّش في الجلسة دي، فالتشفير متوقف والتطبيق شغّال من غيره.\n\n' : '') + (log || 'مفيش سجل لسه.'),
+    });
+  };
   useEffect(() => { AsyncStorage.getItem('backup-on').then((v) => setBackupOn(v === '1')).catch(() => {}); }, []);
   const savePasskey = async () => {
     if (pass.trim().length < 8) { showDialog({ title: 'الباسكي قصير', body: 'خليه ٨ حروف أو أكتر.' }); return; }
@@ -601,8 +609,14 @@ export default function SettingsScreen() {
             </>
           )}
         </Card>
-        <Section icon="grid">تشخيص الويدجت</Section>
+        <Section icon="checkCircle">سجل التشغيل</Section>
         <Card>
+          <Text style={s.hint}>آخر خطوات الإقلاع بالثواني. لو التطبيق اتأخر أو وقف قبل ما يفتح، السجل هنا بيقول على أي خطوة وقف.</Text>
+          <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+            <Chip label="افتح سجل التشغيل" on onPress={openBootLog} />
+          </View>
+        </Card>
+        <Section icon="grid">تشخيص الويدجت</Section>        <Card>
           <Text style={s.hint}>لو ويدجت قال «Problem loading widget» أو وقف عن التحديث، السجل هنا بيقول آخر مرة اتحدّث فيها فعلاً وإيه الخطأ اللي حصل. فيه زرار مشاركة يبعت السجل على الطول.</Text>
           <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
             <Chip label="افتح السجل" on onPress={openDiag} />
