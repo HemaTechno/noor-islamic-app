@@ -21,9 +21,44 @@ Future<void> main() async {
     statusBarIconBrightness: Brightness.light,
     systemNavigationBarColor: Colors.transparent,
   ));
-  await Store.load();
-  await Notify.init();
+  // Nothing here may take the app down: a storage or plugin failure still opens the app.
+  try {
+    await Store.load();
+  } catch (e) {
+    debugPrint('store: $e');
+  }
+  try {
+    await Notify.init();
+  } catch (e) {
+    debugPrint('notify: $e');
+  }
+  ErrorWidget.builder = (d) => _Crash(message: d.exceptionAsString());
   runApp(const BaseeraApp());
+}
+
+class _Crash extends StatelessWidget {
+  final String message;
+  const _Crash({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Container(
+        color: const Color(0xFF0A0D11),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text('حصل خطأ', style: TextStyle(color: Color(0xFFF4F2EA), fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF9AA3A0), fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class BaseeraApp extends StatefulWidget {
