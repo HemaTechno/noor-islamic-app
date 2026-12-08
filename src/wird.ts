@@ -12,6 +12,8 @@ export type Group = {
   today: string;
   streak: number; // days in a row the whole group finished
   maxMembers?: number;
+  limitRange?: { min: number; max: number }; // from the server: 5 up to what the dashboard allows
+  ownerCanChange?: boolean; // dashboard switch: when off the owner sees no control at all
   isOwner?: boolean;
   goal?: WardGoal | null;
   share?: number; // pages each member reads today; frozen for the day by the server

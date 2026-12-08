@@ -141,7 +141,9 @@ export default function WirdScreen() {
 
   const changeLimit = async (delta: number) => {
     if (!w.group || !group) return;
-    const next = Math.max(5, Math.min(25, (group.maxMembers || 10) + delta));
+    const lo = group.limitRange?.min ?? 5;
+    const hi = group.limitRange?.max ?? 25;
+    const next = Math.max(lo, Math.min(hi, (group.maxMembers || 10) + delta));
     if (next === group.maxMembers) return;
     setGroup({ ...group, maxMembers: next });
     try {
@@ -327,7 +329,7 @@ export default function WirdScreen() {
                 <Text style={s.gStreakTxt}>المجموعة متواصلة {group.streak.toLocaleString('ar-EG')} يوم</Text>
               </View>
             )}
-            {group?.isOwner && (
+            {group?.isOwner && group.ownerCanChange !== false && (
               <View style={s.limitRow}>
                 <Text style={s.limitLbl}>حد الأعضاء</Text>
                 <View style={s.stepper}>
