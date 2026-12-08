@@ -181,7 +181,13 @@ class _BaseeraAppState extends State<BaseeraApp> {
           child: DefaultTextStyle(
             // Every Text in the app draws in the app's own font (IBM Plex Sans Arabic),
             // the same face the old build used.
-            style: TextStyle(fontFamily: 'UI', color: t.text, fontSize: 14),
+            style: TextStyle(
+              fontFamily: 'UI',
+              // Amiri carries the glyphs IBM Plex Sans Arabic has no codepoint for, ﷺ above all.
+              fontFamilyFallback: const ['Amiri'],
+              color: t.text,
+              fontSize: 14,
+            ),
             child: MediaQuery(
               data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1)),
               child: child ?? const SizedBox.shrink(),

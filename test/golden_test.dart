@@ -58,7 +58,7 @@ void main() {
     // The tools bar, one sub-tool at a time.
     await tester.tap(find.text('أدوات').last);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('الصلاة ﷺ').last);
+    await tester.tap(find.text('الصلاة').last);
     await tester.pump(const Duration(milliseconds: 400));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/4b_salawat.png'));
 

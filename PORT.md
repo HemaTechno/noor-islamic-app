@@ -76,3 +76,7 @@ Never attach the APK; link only. Report to main in short Egyptian Arabic.
 - Bidi: a string like "٠ / ٣٣" needs `textDirection: TextDirection.ltr` or it flips.
 - Text with no Material ancestor uses the root DefaultTextStyle (no font family) — the app sets it once in
   MaterialApp.builder.
+
+- Numbers: main prints plain digits for counters/stats (tasbih) and Arabic-Indic only for prayer times.
+  Arabic-Indic zero ٠ is a dot, so it must never be the big counter glyph.
+- Long labels break the tools Sidebar (two lines push the icon); keep sub-tool labels to one short word.

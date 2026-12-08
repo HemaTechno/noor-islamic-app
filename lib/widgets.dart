@@ -226,7 +226,10 @@ class ToggleRow extends StatelessWidget {
                 if (sub != null && sub!.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Text(sub!, textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 12)),
+                    child: Text(sub!,
+                        textAlign: TextAlign.center,
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(color: t.muted, fontSize: 12)),
                   ),
               ],
             ),
@@ -647,7 +650,7 @@ class _RingCounterState extends State<RingCounter> with SingleTickerProviderStat
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      ar(widget.count),
+                      '${widget.count}',
                       style: TextStyle(
                         color: t.text,
                         fontSize: 78,

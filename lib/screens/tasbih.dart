@@ -53,9 +53,14 @@ class _TasbihViewState extends State<TasbihView> {
       final p = jsonDecode(raw) as Map<String, dynamic>;
       if (!mounted || _tapped) return;
       setState(() {
-        counts = {for (final e in (p['counts'] as Map? ?? {}).entries) '${e.key}': (e.value as num).toInt()};
+        counts = {
+          for (final e in (p['counts'] as Map? ?? {}).entries)
+            '${e.key}': (e.value as num).toInt(),
+        };
         total = (p['total'] as num?)?.toInt() ?? 0;
-        rounds = p['day'] == dayKey() ? ((p['rounds'] as num?)?.toInt() ?? 0) : 0;
+        rounds = p['day'] == dayKey()
+            ? ((p['rounds'] as num?)?.toInt() ?? 0)
+            : 0;
         if (p['target'] != null) target = (p['target'] as num).toInt();
       });
     } catch (_) {}
@@ -63,10 +68,20 @@ class _TasbihViewState extends State<TasbihView> {
 
   void _save() {
     _tapped = true;
-    SharedPreferences.getInstance().then((sp) => sp.setString(
-          _key,
-          jsonEncode({'counts': counts, 'total': total, 'rounds': rounds, 'target': target, 'day': day}),
-        )).catchError((_) {});
+    SharedPreferences.getInstance()
+        .then(
+          (sp) => sp.setString(
+            _key,
+            jsonEncode({
+              'counts': counts,
+              'total': total,
+              'rounds': rounds,
+              'target': target,
+              'day': day,
+            }),
+          ),
+        )
+        .catchError((_) {});
   }
 
   void _tap() {
@@ -104,12 +119,12 @@ class _TasbihViewState extends State<TasbihView> {
       padding: const EdgeInsets.only(top: 4, bottom: 150),
       child: Column(
         children: [
-          SizedBox(
-            height: 40,
-            child: ListView(
-              primary: false,
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
               children: [
                 for (var i = 0; i < _phrases.length; i++)
                   Padding(
@@ -120,19 +135,22 @@ class _TasbihViewState extends State<TasbihView> {
                         setState(() => idx = i);
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         decoration: BoxDecoration(
                           color: i == idx ? t.primary : t.glass,
                           borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: i == idx ? t.primary : t.glassBorder),
+                          border: Border.all(
+                            color: i == idx ? t.primary : t.glassBorder,
+                          ),
                         ),
                         child: Text(
                           _phrases[i].text,
                           style: TextStyle(
                             color: i == idx ? const Color(0xFF04140F) : t.muted,
                             fontSize: 13,
-                            fontWeight: i == idx ? FontWeight.w700 : FontWeight.w400,
+                            fontWeight: i == idx
+                                ? FontWeight.w700
+                                : FontWeight.w400,
                           ),
                         ),
                       ),
@@ -150,7 +168,7 @@ class _TasbihViewState extends State<TasbihView> {
             target: goal,
             inRound: inRound,
             progress: progress,
-            sub: '${ar(inRound)} / ${ar(goal > 0 ? goal : 33)}',
+            sub: '$inRound / ${goal > 0 ? goal : 33}',
             onTap: _tap,
             onLongPress: _reset,
           ),
@@ -174,12 +192,16 @@ class _TasbihViewState extends State<TasbihView> {
                       decoration: BoxDecoration(
                         color: target == g ? t.gold : t.glass,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: target == g ? t.gold : t.glassBorder),
+                        border: Border.all(
+                          color: target == g ? t.gold : t.glassBorder,
+                        ),
                       ),
                       child: Text(
-                        g == 0 ? '∞' : ar(g),
+                        g == 0 ? '∞' : '$g',
                         style: TextStyle(
-                          color: target == g ? const Color(0xFF1A1305) : t.muted,
+                          color: target == g
+                              ? const Color(0xFF1A1305)
+                              : t.muted,
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
@@ -194,9 +216,25 @@ class _TasbihViewState extends State<TasbihView> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               children: [
-                Expanded(child: _stat(t, 'repeat', t.primary, ar(rounds), 'جولات النهارده')),
+                Expanded(
+                  child: _stat(
+                    t,
+                    'repeat',
+                    t.primary,
+                    '$rounds',
+                    'جولات النهارده',
+                  ),
+                ),
                 const SizedBox(width: 12),
-                Expanded(child: _stat(t, 'tasbih', t.gold, ar(total), 'الإجمالي الكلي')),
+                Expanded(
+                  child: _stat(
+                    t,
+                    'tasbih',
+                    t.gold,
+                    '$total',
+                    'الإجمالي الكلي',
+                  ),
+                ),
               ],
             ),
           ),
@@ -205,17 +243,30 @@ class _TasbihViewState extends State<TasbihView> {
     );
   }
 
-  Widget _stat(AppTheme t, String icon, Color color, String num, String label) => Glass(
-        t: t,
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Column(
-          children: [
-            AppIcon(icon, size: 18, color: color),
-            const SizedBox(height: 6),
-            Text(num, style: TextStyle(color: t.text, fontSize: 22, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 2),
-            Text(label, style: TextStyle(color: t.muted, fontSize: 11)),
-          ],
+  Widget _stat(
+    AppTheme t,
+    String icon,
+    Color color,
+    String num,
+    String label,
+  ) => Glass(
+    t: t,
+    padding: const EdgeInsets.symmetric(vertical: 14),
+    child: Column(
+      children: [
+        AppIcon(icon, size: 18, color: color),
+        const SizedBox(height: 6),
+        Text(
+          num,
+          style: TextStyle(
+            color: t.text,
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-      );
+        const SizedBox(height: 2),
+        Text(label, style: TextStyle(color: t.muted, fontSize: 11)),
+      ],
+    ),
+  );
 }
