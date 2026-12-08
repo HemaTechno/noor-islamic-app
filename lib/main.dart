@@ -6,6 +6,7 @@ import 'location.dart';
 import 'notifications.dart';
 import 'screens/guide.dart';
 import 'screens/pending.dart';
+import 'screens/azkar.dart';
 import 'screens/prayer.dart';
 import 'screens/reminders.dart';
 import 'screens/tools.dart';
@@ -146,7 +147,7 @@ class _BaseeraAppState extends State<BaseeraApp> {
       case 'quran':
         return PendingScreen(t: t, title: 'القرآن');
       case 'azkar':
-        return PendingScreen(t: t, title: 'الأذكار');
+        return AzkarScreen(t: t);
       case 'settings':
         return PendingScreen(t: t, title: 'الإعدادات');
       default:

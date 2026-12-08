@@ -46,6 +46,7 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/1_prayer.png'));
 
     for (final entry in {
+      '3_azkar': 'الأذكار',
       '4_tools': 'أدوات',
       '5_reminders': 'المنبهات',
       '7_guide': 'مرشد',
@@ -61,6 +62,18 @@ void main() {
     await tester.tap(find.text('الصلاة').last);
     await tester.pump(const Duration(milliseconds: 400));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/4b_salawat.png'));
+
+    // Azkar: the grid, then one category opened.
+    await tester.tap(find.text('الأذكار').last);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('أذكار الصباح والمساء').last);
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/3b_azkar_cat.png'));
+
+    await tester.tap(find.text('أدوات').last);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('الصلاة').last);
+    await tester.pump(const Duration(milliseconds: 400));
 
     for (final entry in {'4c_tasbih': 'السبحة', '4d_audio': 'ذكر صوتي'}.entries) {
       await tester.tap(find.text(entry.value).last);
