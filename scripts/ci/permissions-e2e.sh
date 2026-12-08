@@ -368,9 +368,24 @@ page_has 'E2E-Group' || fail "the group did not load after rejoining"
 if page_has 'ادخل تاني بالكود'; then fail "still asking to rejoin after tapping"; fi
 shot 10-rejoined
 
+log "automatic saves must survive an app restart (the Keystore holds the passkey, nobody types it)"
+BK2=$(adb shell find /sdcard/Documents -name 'baseera-backup*' 2>/dev/null | tr -d '\r' | head -1)
+SUM1=$(adb shell md5sum "$BK2" 2>/dev/null | cut -d' ' -f1)
+[ -n "$SUM1" ] || fail "cannot read the backup file before the restart test"
+adb shell am force-stop "$PKG"; sleep 2
+launch
+wait_until "$HOME" 120 after-force-stop || fail "the app did not start after being force-stopped"
+go_to_ward || fail "could not open the ward screen after the restart"
+tap_text '+١' || fail "no +١ chip after the restart"
+sleep 3
+adb shell input keyevent KEYCODE_HOME; sleep 20
+SUM2=$(adb shell md5sum "$BK2" 2>/dev/null | cut -d' ' -f1)
+[ "$SUM1" != "$SUM2" ] || fail "the backup file was not refreshed after a restart: the passkey was not kept on the phone"
+log "the backup file was refreshed by itself after a restart"
+
 dump_logs
 if grep -q "FATAL EXCEPTION" "$OUT/logcat.txt"; then
   grep -A 30 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -60
   fail "the app threw a fatal exception during the backup flow"
 fi
-log "PASS: passkey backup -> uninstall -> reinstall -> wrong passkey rejected -> right passkey restores pages, streak and group card"
+log "PASS: passkey backup -> uninstall -> reinstall -> wrong passkey rejected -> right passkey restores pages, streak and group card -> backup keeps refreshing after a restart"

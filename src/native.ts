@@ -106,6 +106,9 @@ export const setAppIcon = (variant: string): boolean => { try { return !!mod?.se
 export const getAppIcon = (): string => { try { return mod?.getAppIcon() || 'IconDefault'; } catch { return 'IconDefault'; } };
 export const saveBackupFile = (json: string, pass: string): boolean => { try { return mod ? mod.saveBackup(json, pass) : false; } catch { return false; } };
 export const readBackupFile = (pass: string): string => { try { return mod ? mod.readBackup(pass) : ''; } catch { return ''; } };
+export const rememberPass = (p: string): boolean => { try { return !!mod?.rememberPass(p); } catch { return false; } };
+export const recallPass = (): string => { try { return mod?.recallPass() || ''; } catch { return ''; } };
+export const forgetPass = () => { try { mod?.forgetPass(); } catch {} };
 export const hasStorageAccess = (): boolean => { try { return !!mod?.hasStorageAccess(); } catch { return false; } };
 export const openStorageSettings = () => { try { mod?.openStorageSettings(); } catch {} };
 export const openNotificationSettings = () => { try { mod?.openNotificationSettings(); } catch {} };

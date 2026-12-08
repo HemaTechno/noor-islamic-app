@@ -3,7 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
 import { AppState } from 'react-native';
-import { saveBackupFile, readBackupFile, restartApp, hasStorageAccess } from './native';
+import { saveBackupFile, readBackupFile, restartApp, hasStorageAccess, rememberPass, recallPass } from './native';
 import { showDialog } from './components/Dialog';
 import { hasSavedData } from './settings';
 
@@ -53,15 +53,23 @@ export async function exportToFile(): Promise<boolean> {
   }
 }
 
-// The passkey is held in memory only for the current session. It is never written to
+// The passkey is held in memory, and a Keystore-wrapped copy stays on this phone so saves continue after a restart. It is never written to
 // storage, never logged, and never part of the backup itself.
 let backupPass = '';
 export const setBackupPass = (p: string) => { backupPass = p; };
+// Called once the passkey has proven itself (it just sealed a backup, or it just opened one): keep it on this
+// phone, wrapped by the Keystore, so the file keeps being refreshed after a restart.
+let keptFor = '';
+export const keepPassOnDevice = () => { if (backupPass && keptFor !== backupPass && rememberPass(backupPass)) keptFor = backupPass; };
 export const hasBackupPass = () => backupPass.length > 0;
 
 export async function saveNow(): Promise<boolean> {
   if (!backupPass) return false;
-  try { return saveBackupFile(await collectBackup(), backupPass); } catch { return false; }
+  try {
+    const ok = saveBackupFile(await collectBackup(), backupPass);
+    if (ok) keepPassOnDevice();
+    return ok;
+  } catch { return false; }
 }
 
 async function applyBackup(text: string): Promise<boolean> {
@@ -137,6 +145,7 @@ export async function tryAutoRestore(askPicker = true): Promise<boolean> {
       return false;
     }
     if (txt && (await applyBackup(txt))) {
+      keepPassOnDevice();
       // Restore is silent on purpose: the person deleted the app and expects their data back,
       // not a question. The state is applied and the screens read it on the next render.
       startKeepFresh();
@@ -158,6 +167,7 @@ export async function tryAutoRestore(askPicker = true): Promise<boolean> {
 /** Startup: existing installs just keep the file fresh. A brand-new install waits for the permission screen, then restores. */
 export async function initBackup() {
   try {
+    if (!backupPass) { const kept = recallPass(); if (kept) backupPass = kept; }
     const armed = await AsyncStorage.getItem(ARMED);
     const saved = await hasSavedData();
     if (saved) { if (!armed) await AsyncStorage.setItem(ARMED, '1'); startKeepFresh(); return; }

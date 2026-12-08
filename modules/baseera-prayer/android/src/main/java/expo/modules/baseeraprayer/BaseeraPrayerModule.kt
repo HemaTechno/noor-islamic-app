@@ -285,6 +285,45 @@ class BaseeraPrayerModule : Module() {
       } catch (e: Throwable) {}
     }
 
+    // ---- passkey kept on this phone, wrapped by the Android Keystore -------------------
+    // So the backup keeps saving after the app restarts. The AES key is generated inside the
+    // Keystore and cannot be exported; only the wrapped passkey (IV + ciphertext) is stored in
+    // the app's private preferences. It is never in the backup file and never logged. An
+    // uninstall deletes the key, so a reinstall always asks for the passkey.
+    fun ksKey(): javax.crypto.SecretKey {
+      val ks = java.security.KeyStore.getInstance("AndroidKeyStore"); ks.load(null)
+      (ks.getKey("baseera_backup_pass", null) as? javax.crypto.SecretKey)?.let { return it }
+      val g = javax.crypto.KeyGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+      g.init(android.security.keystore.KeyGenParameterSpec.Builder("baseera_backup_pass",
+        android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+        .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+        .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+        .setKeySize(256).build())
+      return g.generateKey()
+    }
+    Function("rememberPass") { pass: String ->
+      try {
+        if (pass.isEmpty()) return@Function false
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.ENCRYPT_MODE, ksKey())
+        val ct = c.doFinal(pass.toByteArray(Charsets.UTF_8))
+        val blob = android.util.Base64.encodeToString(c.iv, android.util.Base64.NO_WRAP) + ":" + android.util.Base64.encodeToString(ct, android.util.Base64.NO_WRAP)
+        ctx.getSharedPreferences("baseera_bk", android.content.Context.MODE_PRIVATE).edit().putString("p", blob).commit()
+      } catch (e: Throwable) { false }
+    }
+    Function("recallPass") {
+      try {
+        val blob = ctx.getSharedPreferences("baseera_bk", android.content.Context.MODE_PRIVATE).getString("p", null) ?: return@Function ""
+        val parts = blob.split(":")
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.DECRYPT_MODE, ksKey(), javax.crypto.spec.GCMParameterSpec(128, android.util.Base64.decode(parts[0], android.util.Base64.NO_WRAP)))
+        String(c.doFinal(android.util.Base64.decode(parts[1], android.util.Base64.NO_WRAP)), Charsets.UTF_8)
+      } catch (e: Throwable) { "" }
+    }
+    Function("forgetPass") {
+      try { ctx.getSharedPreferences("baseera_bk", android.content.Context.MODE_PRIVATE).edit().remove("p").commit() } catch (e: Throwable) { false }
+    }
+
     Function("saveBackup") { plain: String, pass: String ->
       if (pass.isEmpty()) return@Function false
       val json = try {
