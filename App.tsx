@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Text, View, TouchableOpacity, StyleSheet, AppState, Animated } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconName } from './src/components/Icon';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer, DarkTheme, createNavigationContainerRef } from '@react-navigation/native';
@@ -173,6 +173,10 @@ export default function App() {
     </View>
   );
   return (
+    // The app has to provide the safe area itself. Without this the permission gate (the first
+    // screen on a clean install, which reads the insets inside its Modal) threw
+    // "No safe area value available" and the app came up to a blank screen.
+    <SafeAreaProvider>
     <AppBackground key={key}>
     <NavigationContainer ref={navRef} theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, background: 'transparent', card: colors.tabBg, primary: colors.gold, text: colors.text } }}>
       <StatusBar style={colors.light ? 'dark' : 'light'} />
@@ -194,5 +198,6 @@ export default function App() {
       <BackgroundGuide />
     </NavigationContainer>
     </AppBackground>
+    </SafeAreaProvider>
   );
 }
