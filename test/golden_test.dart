@@ -63,6 +63,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/4b_salawat.png'));
 
+    // Settings: the four tabs.
+    await tester.tap(find.text('الإعدادات').last);
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/6_settings_look.png'));
+    for (final entry in {
+      '6b_settings_alerts': 'الأذان',
+      '6c_settings_times': 'المواقيت',
+      '6d_settings_more': 'معلومات',
+    }.entries) {
+      await tester.tap(find.text(entry.value).first);
+      await tester.pump(const Duration(milliseconds: 400));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${entry.key}.png'));
+    }
+
     // Azkar: the grid, then one category opened.
     await tester.tap(find.text('الأذكار').last);
     await tester.pump(const Duration(milliseconds: 300));

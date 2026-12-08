@@ -8,6 +8,7 @@ import 'screens/guide.dart';
 import 'screens/pending.dart';
 import 'screens/azkar.dart';
 import 'screens/prayer.dart';
+import 'screens/settings_view.dart';
 import 'screens/reminders.dart';
 import 'screens/tools.dart';
 import 'settings.dart';
@@ -149,7 +150,7 @@ class _BaseeraAppState extends State<BaseeraApp> {
       case 'azkar':
         return AzkarScreen(t: t);
       case 'settings':
-        return PendingScreen(t: t, title: 'الإعدادات');
+        return SettingsView(t: t);
       default:
         return PrayerScreen(t: t);
     }

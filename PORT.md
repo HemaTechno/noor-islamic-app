@@ -80,3 +80,7 @@ Never attach the APK; link only. Report to main in short Egyptian Arabic.
 - Numbers: main prints plain digits for counters/stats (tasbih) and Arabic-Indic only for prayer times.
   Arabic-Indic zero ٠ is a dot, so it must never be the big counter glyph.
 - Long labels break the tools Sidebar (two lines push the icon); keep sub-tool labels to one short word.
+
+- Settings: main's الويدجت tab, backup/restore, encryption report, boot log and app-icon switch are native
+  Android work (Kotlin AppWidget + Keystore + shortcut icons) and are NOT ported yet. Say so if asked.
+- Settings: main has 5 home shapes; only ring and list exist here, so the picker offers those two.
