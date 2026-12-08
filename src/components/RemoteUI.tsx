@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Modal, TouchableOpacity, ScrollView, StyleSheet, Linking, ActivityIndicator, Alert } from 'react-native';
 import { Glass } from './Glass';
 import { colors, lazyStyles } from '../theme';
-import { Banner, Announcement, DEFAULT_WELCOME, RemoteConfig, cachedConfig, refreshConfig, notifyNew, markSeen, seenIds, welcomeSeenId, setWelcomeSeen } from '../remote';
+import { Banner, Announcement, DEFAULT_WELCOME, RemoteConfig, cachedConfig, refreshConfig, notifyNew, markSeen, seenIds, welcomeSeenId, setWelcomeSeen, welcomeEverSeen, setWelcomeEverSeen } from '../remote';
 import { Icon, hasIcon } from './Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { installedVersionCode } from '../update';
@@ -62,7 +62,7 @@ export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
   const [showWelcome, setShowWelcome] = useState(false);
   const [upd, setUpd] = useState(false);
 
-  useEffect(() => { welcomeSeenId().then((id) => { if (id !== welcome.id) setShowWelcome(true); }); }, [welcome.id]);
+  useEffect(() => { welcomeEverSeen().then((seen) => { if (!seen) setShowWelcome(true); }); }, []);
 
   // A light "there is a newer version" notice: it only opens the download link in the browser. It never downloads or
   // installs anything, and it does not come back for a version he has already waved away.
@@ -89,7 +89,7 @@ export function WelcomeAndUpdate({ cfg }: { cfg: RemoteConfig }) {
             <View style={{ alignItems: 'center' }}><Icon name="mosque" size={46} color={colors.gold} /></View>
             <Text style={s.dTitle}>{welcome.title}</Text>
             <Text style={s.dBody}>{welcome.body}</Text>
-            <TouchableOpacity style={s.dBtn} onPress={() => { setWelcomeSeen(welcome.id); setShowWelcome(false); }}>
+            <TouchableOpacity style={s.dBtn} onPress={() => { setWelcomeEverSeen(); setWelcomeSeen(welcome.id); setShowWelcome(false); }}>
               <Text style={s.dBtnTxt}>{welcome.button || 'ابدأ'}</Text>
             </TouchableOpacity>
           </Glass>

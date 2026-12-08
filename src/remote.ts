@@ -90,4 +90,14 @@ export async function notifyNew(cfg: RemoteConfig) {
 }
 
 export async function welcomeSeenId(): Promise<string | null> { return AsyncStorage.getItem(WELCOMED); }
+
+// The welcome dialog is a first-launch thing and nothing else: one flag, set the moment it is
+// dismissed, kept in the backup so a restore does not replay it, and unaffected by editing the
+// welcome text on the dashboard (announcements are the separate path for that).
+export async function welcomeEverSeen(): Promise<boolean> {
+  try { return (await AsyncStorage.getItem('welcome-seen-v1')) === '1'; } catch { return false; }
+}
+export async function setWelcomeEverSeen(): Promise<void> {
+  try { await AsyncStorage.setItem('welcome-seen-v1', '1'); } catch {}
+}
 export async function setWelcomeSeen(id: string) { await AsyncStorage.setItem(WELCOMED, id); }
