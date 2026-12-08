@@ -6,7 +6,8 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'prayer.dart';
 import 'theme.dart';
-import 'store.dart';
+import 'settings.dart';
+import 'util.dart';
 
 /// Adhan notifications, scheduled at the exact minute, offline, rescheduled on every open
 /// and after a reboot by the plugin's boot receiver.
@@ -105,7 +106,7 @@ class Notify {
             title: 'صلاة ${prayerNames[k]}',
             body: 'حان الآن وقت صلاة ${prayerNames[k]}',
             scheduledDate: tz.TZDateTime.from(at, tz.local),
-            notificationDetails: _adhanDetails(s.adhanSound),
+            notificationDetails: _adhanDetails((s.sound[k] ?? 'default')),
             androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           );
           if (s.preMin > 0) {

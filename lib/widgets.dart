@@ -1,8 +1,14 @@
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
 
 import 'icons.dart';
+import 'motion.dart';
 import 'theme.dart';
+import 'util.dart';
 
+/// One continuous background behind every screen and both bars: three soft radial
+/// glows over the theme's top colour, exactly like the app on `main`.
 class AppBackground extends StatelessWidget {
   final AppTheme t;
   final Widget child;
@@ -10,20 +16,46 @@ class AppBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [t.bgTop, t.bgMid, t.bgBottom],
-          stops: const [0, 0.55, 1],
-        ),
+    return Container(
+      color: t.bgTop,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: CustomPaint(painter: _GlowPainter(t)),
+          ),
+          Positioned.fill(child: child),
+        ],
       ),
-      child: child,
     );
   }
 }
 
+class _GlowPainter extends CustomPainter {
+  final AppTheme t;
+  _GlowPainter(this.t);
+
+  void _glow(Canvas c, Size s, Color color, double cx, double cy, double rx, double ry, double opacity) {
+    if (opacity <= 0) return;
+    final rect = Rect.fromCenter(center: Offset(s.width * cx, s.height * cy), width: s.width * rx, height: s.height * ry);
+    final paint = Paint()
+      ..shader = RadialGradient(
+        colors: [color.withValues(alpha: color.a * opacity), color.withValues(alpha: 0)],
+      ).createShader(rect);
+    c.drawRect(rect, paint);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    _glow(canvas, size, t.orb1, 0.0, 0.1, 2.0, 0.8, 1);
+    _glow(canvas, size, t.orb2, 0.75, 0.85, 1.3, 0.6, 0.5);
+    _glow(canvas, size, t.orb3, 0.75, 0.35, 1.1, 0.4, 0.18);
+  }
+
+  @override
+  bool shouldRepaint(covariant _GlowPainter old) => old.t.id != t.id;
+}
+
+/// Frosted glass card: translucent fill, bright top edge, soft sheen.
 class Glass extends StatelessWidget {
   final AppTheme t;
   final Widget child;
@@ -46,78 +78,279 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final body = Container(
-      padding: padding,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: color ??
-            Color.alphaBlend(t.text.withValues(alpha: strong ? 0.075 : 0.045), t.bgMid),
+        color: color ?? (strong ? t.glassStrong : t.card),
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: t.glassBorder, width: 1),
       ),
-      child: child,
+      // The sheen is painted behind the content, from the card's own top edge.
+      child: CustomPaint(
+        painter: _SheenPainter(Colors.white.withValues(alpha: t.light ? 0.7 : 0.10)),
+        child: Padding(padding: padding, child: child),
+      ),
     );
     if (onTap == null) return body;
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(radius),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(radius),
-        onTap: onTap,
-        child: body,
+    return GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: body);
+  }
+}
+
+class AppTitle extends StatelessWidget {
+  final String text;
+  final String? icon;
+  final AppTheme t;
+  const AppTitle(this.text, {super.key, this.icon, required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        children: [
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: t.text, fontSize: 30, fontWeight: FontWeight.w700, height: 1.15),
+            ),
+          ),
+          if (icon != null) ...[
+            const SizedBox(width: 12),
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: t.glass,
+                shape: BoxShape.circle,
+                border: Border.all(color: t.glassBorder),
+              ),
+              child: Center(child: AppIcon(icon!, size: 22, color: t.gold)),
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
-class Dock extends StatelessWidget {
+class Section extends StatelessWidget {
+  final String text;
+  final String? icon;
   final AppTheme t;
-  final int index;
-  final ValueChanged<int> onTap;
-  const Dock({super.key, required this.t, required this.index, required this.onTap});
-
-  // نفس شريط النسخة القديمة: أيقونة فوق، اسم صغير تحتها، والعنصر المفتوح في كبسولة بلون الثيم.
-  static const _items = [
-    ('mosque', 'الصلوات'),
-    ('book', 'القرآن'),
-    ('flame', 'الورد'),
-    ('heart', 'الأذكار'),
-    ('settings', 'الإعدادات'),
-  ];
+  const Section(this.text, {super.key, this.icon, required this.t});
 
   @override
   Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 14, bottom: 8, right: 4),
+      child: Row(
+        children: [
+          Text(text, style: TextStyle(color: t.muted, fontSize: 14)),
+          if (icon != null) ...[
+            const SizedBox(width: 8),
+            AppIcon(icon!, size: 16, color: t.gold),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class Chip2 extends StatelessWidget {
+  final String label;
+  final bool on;
+  final VoidCallback? onTap;
+  final AppTheme t;
+  const Chip2(this.label, {super.key, required this.t, this.on = false, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: on ? t.primary.withValues(alpha: 0.25) : t.glass,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: on ? t.primary : t.glassBorder),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: on ? t.gold : t.text,
+            fontSize: 14,
+            fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ToggleRow extends StatelessWidget {
+  final String label;
+  final String? sub;
+  final bool value;
+  final ValueChanged<bool> onChange;
+  final String? icon;
+  final AppTheme t;
+  const ToggleRow({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChange,
+    required this.t,
+    this.sub,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          InkSwitch(value: value, onChange: onChange, color: t.primary, track: t.text.withValues(alpha: 0.14)),
+          if (icon != null) ...[
+            const SizedBox(width: 10),
+            AppIcon(icon!, size: 20, color: t.gold),
+          ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(label, style: TextStyle(color: t.text, fontSize: 16)),
+                if (sub != null && sub!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(sub!, textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 12)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class AppStepper extends StatelessWidget {
+  final String label;
+  final int value;
+  final ValueChanged<int> onChange;
+  final int min;
+  final int max;
+  final int step;
+  final String Function(int)? fmt;
+  final AppTheme t;
+  const AppStepper({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChange,
+    required this.t,
+    required this.min,
+    required this.max,
+    this.step = 1,
+    this.fmt,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    int clamp(int v) => v < min ? min : (v > max ? max : v);
+    Widget btn(String icon, VoidCallback tap) => GestureDetector(
+          onTap: tap,
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: t.glassBorder),
+            ),
+            child: Center(child: AppIcon(icon, size: 16, color: t.text)),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          btn('minus', () => onChange(clamp(value - step))),
+          SizedBox(
+            width: 62,
+            child: Center(
+              child: Text(
+                fmt?.call(value) ?? ar(value),
+                style: TextStyle(
+                  color: t.gold,
+                  fontSize: 16,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+          btn('plus', () => onChange(clamp(value + step))),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(label, textAlign: TextAlign.right, style: TextStyle(color: t.text, fontSize: 16)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class Segmented extends StatelessWidget {
+  final List<({String id, String label, String? icon})> items;
+  final String value;
+  final ValueChanged<String> onChange;
+  final AppTheme t;
+  const Segmented({super.key, required this.items, required this.value, required this.onChange, required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = items.length > 3;
     return Container(
-      margin: const EdgeInsets.fromLTRB(ds.pad, 0, ds.pad, ds.gap),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      padding: const EdgeInsets.all(4),
+      margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: t.tabBg,
-        borderRadius: BorderRadius.circular(ds.radiusPill),
+        color: t.glass,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: t.glassBorder),
       ),
       child: Row(
         children: [
-          for (var i = 0; i < _items.length; i++)
+          for (final i in items)
             Expanded(
               child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onTap(i),
+                onTap: () => onChange(i.id),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
                   decoration: BoxDecoration(
-                    color: i == index ? t.primary.withValues(alpha: 0.16) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(18),
+                    color: value == i.id ? t.primary.withValues(alpha: 0.25) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: value == i.id ? t.primary.withValues(alpha: 0.53) : Colors.transparent,
+                    ),
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      AppIcon(_items[i].$1,
-                          size: 21, color: i == index ? t.primary : t.muted, stroke: 1.7),
-                      const SizedBox(height: 3),
-                      Text(
-                        _items[i].$2,
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          color: i == index ? t.primary : t.muted,
-                          fontWeight: i == index ? FontWeight.w700 : FontWeight.w500,
+                      if (i.icon != null && !compact) ...[
+                        AppIcon(i.icon!, size: 15, color: value == i.id ? t.text : t.muted),
+                        const SizedBox(width: 4),
+                      ],
+                      Flexible(
+                        child: Text(
+                          i.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: value == i.id ? t.gold : t.muted,
+                            fontSize: compact ? 12.5 : 14.5,
+                            fontWeight: value == i.id ? FontWeight.w600 : FontWeight.w400,
+                          ),
                         ),
                       ),
                     ],
@@ -129,4 +362,193 @@ class Dock extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The per-section bar: a frosted pill at the top with icon over a short label.
+class Sidebar extends StatelessWidget {
+  final List<({String id, String label, String icon})> items;
+  final String value;
+  final ValueChanged<String> onChange;
+  final AppTheme t;
+  const Sidebar({super.key, required this.items, required this.value, required this.onChange, required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      top: MediaQuery.of(context).padding.top + 8,
+      left: 16,
+      right: 16,
+      child: Container(
+        height: ds.bar,
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: t.tabBg,
+          borderRadius: BorderRadius.circular(ds.radiusPill),
+          border: Border.all(color: t.glassBorder),
+        ),
+        child: Row(
+          children: [
+            for (final i in items)
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => onChange(i.id),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: value == i.id ? t.primary.withValues(alpha: 0.33) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(23),
+                      border: Border.all(
+                        color: value == i.id ? t.primary.withValues(alpha: 0.53) : Colors.transparent,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        AppIcon(i.icon, size: 19, color: value == i.id ? t.gold : t.text),
+                        const SizedBox(height: 2),
+                        Text(
+                          i.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: value == i.id ? t.gold : t.muted, fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The floating pill dock: one highlight that glides to the tab you picked.
+class Dock extends StatelessWidget {
+  final List<({String id, String label, String icon})> items;
+  final int index;
+  final ValueChanged<int> onTap;
+  final AppTheme t;
+  final bool badgeOnGuide;
+  const Dock({
+    super.key,
+    required this.items,
+    required this.index,
+    required this.onTap,
+    required this.t,
+    this.badgeOnGuide = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.of(context).padding.bottom;
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: (bottom + 4) < 12 ? 12 : bottom + 4,
+      child: Center(
+        child: Container(
+          width: MediaQuery.of(context).size.width * 0.92,
+          constraints: const BoxConstraints(maxWidth: 460),
+          height: ds.bar,
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: t.tabBg,
+            borderRadius: BorderRadius.circular(ds.radiusPill),
+            border: Border.all(color: t.glassBorder),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: 0.28), blurRadius: 18, offset: const Offset(0, 6)),
+            ],
+          ),
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final n = items.length;
+              final w = c.maxWidth / n;
+              return Stack(
+                children: [
+                  AnimatedAlign(
+                    duration: const Duration(milliseconds: 320),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment(1 - (2 * index) / (n - 1), 0),
+                    child: Container(
+                      width: w,
+                      height: c.maxHeight,
+                      decoration: BoxDecoration(
+                        color: t.primary.withValues(alpha: 0.33),
+                        borderRadius: BorderRadius.circular(23),
+                        border: Border.all(color: t.primary.withValues(alpha: 0.53)),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      for (var i = 0; i < n; i++)
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => onTap(i),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    AppIcon(items[i].icon, size: 20, color: i == index ? t.gold : t.text),
+                                    if (badgeOnGuide && items[i].id == 'guide')
+                                      Positioned(
+                                        top: -2,
+                                        right: -4,
+                                        child: Container(
+                                          width: 7,
+                                          height: 7,
+                                          decoration: BoxDecoration(color: t.gold, shape: BoxShape.circle),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  items[i].label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: i == index ? t.gold : t.muted, fontSize: 10),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class _SheenPainter extends CustomPainter {
+  final Color color;
+  _SheenPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final h = size.height < 64 ? size.height : 64.0;
+    final rect = Rect.fromLTWH(0, 0, size.width, h);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [color, color.withValues(alpha: 0)],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SheenPainter old) => old.color != color;
 }

@@ -3,11 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:baseera/main.dart';
-import 'package:baseera/store.dart';
+import 'package:baseera/settings.dart';
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'guide-seen': true});
   });
 
   Future<void> phone(WidgetTester tester) async {
@@ -16,52 +16,46 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  testWidgets('يفتح ويبني كل التابات من غير استثناء', (tester) async {
-    await Store.load();
+  testWidgets('كل التابات السبعة بتفتح من غير استثناء', (tester) async {
+    await SettingsStore.load();
     await phone(tester);
     await tester.pumpWidget(const BaseeraApp());
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('الصلاة القادمة'), findsOneWidget);
-    expect(find.text('الفجر'), findsWidgets);
-
-    for (final label in ['القرآن', 'الورد', 'الأذكار', 'الإعدادات', 'الصلوات']) {
+    for (final label in ['القرآن', 'الأذكار', 'أدوات', 'المنبهات', 'الإعدادات', 'مرشد', 'الصلوات']) {
       await tester.tap(find.text(label).last);
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 400));
       expect(tester.takeException(), isNull, reason: 'tab $label');
     }
   });
 
-  testWidgets('الورد بيحسب الصفحات', (tester) async {
-    await Store.load();
+  testWidgets('السبحة بتعد', (tester) async {
+    await SettingsStore.load();
     await phone(tester);
     await tester.pumpWidget(const BaseeraApp());
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
 
-    await tester.tap(find.text('الورد').last);
+    await tester.tap(find.text('أدوات').last);
     await tester.pump(const Duration(milliseconds: 300));
-
-    expect(find.text('الورد اليومي'), findsOneWidget);
-    expect(find.text('من ٤ صفحات'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('wird-plus')));
+    await tester.tap(find.text('الصلاة ﷺ').last);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('من ٤ صفحات'), findsOneWidget);
-    expect(find.text('فاضل ٣ صفحات'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.text('اللهم صلِّ وسلِّم على نبينا محمد ﷺ'), findsOneWidget);
+    await tester.tap(find.text('٠').first);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('١'), findsWidgets);
   });
 
-  testWidgets('الأذكار بتفتح التصنيف', (tester) async {
-    await Store.load();
+  testWidgets('المنبهات بتقرا من الإعدادات', (tester) async {
+    await SettingsStore.load();
     await phone(tester);
     await tester.pumpWidget(const BaseeraApp());
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
 
-    await tester.tap(find.text('الأذكار').last);
+    await tester.tap(find.text('المنبهات').last);
     await tester.pump(const Duration(milliseconds: 300));
-
-    expect(find.text('أذكار الصباح والمساء'), findsOneWidget);
-    await tester.tap(find.text('أذكار الصباح والمساء'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
+    expect(find.text('أذكار الصباح'), findsOneWidget);
+    expect(SettingsStore.current.reminders.morning.on, isTrue);
   });
 }

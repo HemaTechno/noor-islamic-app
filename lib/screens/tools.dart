@@ -1,0 +1,56 @@
+import 'package:flutter/material.dart';
+
+import '../theme.dart';
+import '../widgets.dart';
+import 'pending.dart';
+import 'salawat.dart';
+
+/// أدوات — the same five tools in the same pill bar as the old app.
+class ToolsScreen extends StatefulWidget {
+  final AppTheme t;
+  const ToolsScreen({super.key, required this.t});
+
+  @override
+  State<ToolsScreen> createState() => _ToolsScreenState();
+}
+
+class _ToolsScreenState extends State<ToolsScreen> {
+  String _tab = 'hadith';
+
+  static const _items = <({String id, String label, String icon})>[
+    (id: 'hadith', label: 'الحديث', icon: 'book'),
+    (id: 'qibla', label: 'القبلة', icon: 'qibla'),
+    (id: 'tasbih', label: 'السبحة', icon: 'tasbih'),
+    (id: 'salawat', label: 'الصلاة ﷺ', icon: 'sparkles'),
+    (id: 'audio', label: 'ذكر صوتي', icon: 'volume'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    final top = MediaQuery.of(context).padding.top + ds.bar + 22;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: Column(
+            children: [
+              SizedBox(height: top),
+              Expanded(
+                child: ClipRect(
+                  child: switch (_tab) {
+                'salawat' => SalawatView(t: t),
+                'qibla' => PendingScreen(t: t, title: 'القبلة'),
+                'tasbih' => PendingScreen(t: t, title: 'السبحة'),
+                'audio' => PendingScreen(t: t, title: 'ذكر صوتي'),
+                    _ => PendingScreen(t: t, title: 'الحديث'),
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        Sidebar(items: _items, value: _tab, t: t, onChange: (v) => setState(() => _tab = v)),
+      ],
+    );
+  }
+}

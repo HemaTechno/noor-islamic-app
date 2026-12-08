@@ -1,19 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:geolocator/geolocator.dart';
 
+import 'location.dart';
 import 'notifications.dart';
-import 'screens/azkar.dart';
-import 'screens/home.dart';
-import 'screens/quran.dart';
-import 'screens/settings.dart';
-import 'screens/wird.dart';
-import 'store.dart';
+import 'screens/guide.dart';
+import 'screens/pending.dart';
+import 'screens/reminders.dart';
+import 'screens/tools.dart';
+import 'settings.dart';
 import 'theme.dart';
+import 'util.dart';
 import 'widgets.dart';
-
-const _cairo = (30.0444, 31.2357);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,9 +22,14 @@ Future<void> main() async {
   ));
   // Nothing here may take the app down: a storage or plugin failure still opens the app.
   try {
-    await Store.load();
+    await SettingsStore.load();
   } catch (e) {
-    debugPrint('store: $e');
+    debugPrint('settings: $e');
+  }
+  try {
+    await Loc.load();
+  } catch (e) {
+    debugPrint('loc: $e');
   }
   try {
     await Notify.init();
@@ -52,7 +55,8 @@ class _Crash extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text('حصل خطأ', style: TextStyle(color: Color(0xFFF4F2EA), fontSize: 18, fontWeight: FontWeight.w700)),
+            const Text('حصل خطأ',
+                style: TextStyle(color: Color(0xFFF4F2EA), fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF9AA3A0), fontSize: 12)),
           ],
@@ -71,71 +75,97 @@ class BaseeraApp extends StatefulWidget {
 
 class _BaseeraAppState extends State<BaseeraApp> {
   int _tab = 0;
-  String _note = '';
-
-  double get _lat => Store.settings.lat ?? _cairo.$1;
-  double get _lon => Store.settings.lon ?? _cairo.$2;
+  bool _guideSeen = true;
+  late AppTheme _t = themeById(SettingsStore.current.theme);
 
   @override
   void initState() {
     super.initState();
+    SettingsStore.addListener((_) => _applyTheme());
+    Bus.add(_onBus);
     WidgetsBinding.instance.addPostFrameCallback((_) => _boot());
   }
 
-  Future<void> _boot() async {
-    await Notify.askPermission();
-    await Notify.askExact();
-    await _locate();
+  @override
+  void dispose() {
+    Bus.remove(_onBus);
+    super.dispose();
   }
 
-  Future<void> _locate() async {
-    String note = '';
+  void _onBus() {
+    if (mounted) setState(() {});
+  }
+
+  void _applyTheme() {
+    final next = themeById(SettingsStore.current.theme);
+    if (next.id != _t.id && mounted) setState(() => _t = next);
+  }
+
+  Future<void> _boot() async {
     try {
-      final service = await Geolocator.isLocationServiceEnabled();
-      var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
+      final seen = await guideSeen();
+      if (mounted) setState(() => _guideSeen = seen);
+    } catch (_) {}
+    try {
+      await Notify.askPermission();
+      await Notify.askExact();
+    } catch (_) {}
+    try {
+      if (await Loc.refresh()) {
+        try {
+          await Notify.reschedule(SettingsStore.current, Loc.lat, Loc.lon);
+        } catch (_) {}
+        Bus.fire();
       }
-      if (service && (perm == LocationPermission.whileInUse || perm == LocationPermission.always)) {
-        final pos = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.medium,
-            timeLimit: Duration(seconds: 15),
-          ),
-        );
-        Store.settings.lat = pos.latitude;
-        Store.settings.lon = pos.longitude;
-        await Store.saveSettings();
-      } else {
-        note = Store.settings.lat == null ? 'الموقع غير متاح، تم استخدام القاهرة' : 'آخر موقع محفوظ';
-      }
-    } catch (e) {
-      note = Store.settings.lat == null ? 'الموقع غير متاح، تم استخدام القاهرة' : 'آخر موقع محفوظ';
+    } catch (_) {}
+  }
+
+  static const _tabs = <({String id, String label, String icon})>[
+    (id: 'prayer', label: 'الصلوات', icon: 'mosque'),
+    (id: 'quran', label: 'القرآن', icon: 'book'),
+    (id: 'azkar', label: 'الأذكار', icon: 'heart'),
+    (id: 'tools', label: 'أدوات', icon: 'compass'),
+    (id: 'reminders', label: 'المنبهات', icon: 'bell'),
+    (id: 'settings', label: 'الإعدادات', icon: 'settings'),
+    (id: 'guide', label: 'مرشد', icon: 'info'),
+  ];
+
+  Widget _screen() {
+    final t = _t;
+    switch (_tabs[_tab].id) {
+      case 'tools':
+        return ToolsScreen(t: t);
+      case 'reminders':
+        return RemindersScreen(t: t);
+      case 'guide':
+        return GuideScreen(t: t, onDone: () => setState(() {
+              _guideSeen = true;
+              _tab = 0;
+            }));
+      case 'quran':
+        return PendingScreen(t: t, title: 'القرآن');
+      case 'azkar':
+        return PendingScreen(t: t, title: 'الأذكار');
+      case 'settings':
+        return PendingScreen(t: t, title: 'الإعدادات');
+      default:
+        return PendingScreen(t: t, title: 'الصلوات');
     }
-    if (mounted) setState(() => _note = note);
-    await Notify.reschedule(Store.settings, _lat, _lon);
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = themeById(Store.settings.theme);
-    final pages = [
-      HomeScreen(t: t, lat: _lat, lon: _lon, sourceNote: _note, onThemeChanged: () => setState(() {})),
-      QuranScreen(t: t, onChanged: () => setState(() {})),
-      WirdScreen(t: t, onChanged: () => setState(() {})),
-      AzkarScreen(t: t),
-      SettingsScreen(
-        t: t,
-        lat: _lat,
-        lon: _lon,
-        onThemeChanged: () => setState(() {}),
-        onRelocate: _locate,
-      ),
-    ];
-
+    final t = _t;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'بصيرة',
+      theme: ThemeData(
+        fontFamily: 'UI',
+        useMaterial3: true,
+        brightness: t.light ? Brightness.light : Brightness.dark,
+        scaffoldBackgroundColor: t.bgTop,
+        splashFactory: NoSplash.splashFactory,
+      ),
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [
@@ -145,28 +175,32 @@ class _BaseeraAppState extends State<BaseeraApp> {
       ],
       builder: (context, child) => Directionality(
         textDirection: TextDirection.rtl,
-        child: MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(MediaQuery.of(context).textScaler.scale(1).clamp(0.9, 1.15)),
-          ),
-          child: child ?? const SizedBox(),
-        ),
-      ),
-      home: Scaffold(
-        backgroundColor: t.bgTop,
-        body: AppBackground(
-          t: t,
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                Expanded(
-                  child: IndexedStack(index: _tab, children: pages),
-                ),
-                Dock(t: t, index: _tab, onTap: (i) => setState(() => _tab = i)),
-              ],
+        child: Material(
+          type: MaterialType.transparency,
+          child: DefaultTextStyle(
+            // Every Text in the app draws in the app's own font (IBM Plex Sans Arabic),
+            // the same face the old build used.
+            style: TextStyle(fontFamily: 'UI', color: t.text, fontSize: 14),
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1)),
+              child: child ?? const SizedBox.shrink(),
             ),
           ),
+        ),
+      ),
+      home: AppBackground(
+        t: t,
+        child: Stack(
+          children: [
+            Positioned.fill(child: _screen()),
+            Dock(
+              items: _tabs,
+              index: _tab,
+              t: t,
+              badgeOnGuide: !_guideSeen,
+              onTap: (i) => setState(() => _tab = i),
+            ),
+          ],
         ),
       ),
     );

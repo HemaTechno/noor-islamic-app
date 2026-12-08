@@ -1,7 +1,8 @@
 import 'package:adhan_dart/adhan_dart.dart';
 import 'package:hijri/hijri_calendar.dart';
 
-import 'store.dart';
+import 'settings.dart';
+import 'util.dart';
 import 'theme.dart';
 
 class PrayerDay {
