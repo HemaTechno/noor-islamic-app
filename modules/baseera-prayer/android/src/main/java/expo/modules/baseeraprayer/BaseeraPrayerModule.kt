@@ -208,7 +208,7 @@ class BaseeraPrayerModule : Module() {
     // data can be read back on a fresh install by the person who knows the passkey, and by
     // nobody else. A wrong passkey fails the GCM tag, which is a clean "wrong passkey" and
     // never a partial import.
-    private val PBKDF2_ITERS = 210000
+    val PBKDF2_ITERS = 210000
 
     fun deriveKey(pass: String, salt: ByteArray): ByteArray {
       val spec = javax.crypto.spec.PBEKeySpec(pass.toCharArray(), salt, PBKDF2_ITERS, 256)
