@@ -79,6 +79,7 @@
           "resizeMode": "contain"
         }
       ],
+      "./plugins/withLauncherIcons",
       "./plugins/withHardening"
     ]
   }

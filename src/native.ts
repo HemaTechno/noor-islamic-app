@@ -100,6 +100,8 @@ export const downloadClear = () => { try { mod?.downloadClear(); } catch {} };
 export const downloadCancelled = (): boolean => { try { return mod ? mod.downloadCancelled() : false; } catch { return false; } };
 export const downloadResetCancel = () => { try { mod?.downloadResetCancel(); } catch {} };
 
+export const setAppIcon = (variant: string): boolean => { try { return !!mod?.setAppIcon(variant); } catch { return false; } };
+export const getAppIcon = (): string => { try { return mod?.getAppIcon() || 'IconDefault'; } catch { return 'IconDefault'; } };
 export const saveBackupFile = (json: string): boolean => { try { return !!mod?.saveBackup(json); } catch { return false; } };
 export const readBackupFile = (): string => { try { return mod?.readBackup() || ''; } catch { return ''; } };
 export const hasStorageAccess = (): boolean => { try { return !!mod?.hasStorageAccess(); } catch { return false; } };

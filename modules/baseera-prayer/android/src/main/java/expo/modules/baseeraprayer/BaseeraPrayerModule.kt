@@ -99,6 +99,47 @@ class BaseeraPrayerModule : Module() {
     Function("tarteelStart") { Tarteel.start() }
     Function("tarteelPoll") { Tarteel.poll() }
     AsyncFunction("tarteelStop") { Tarteel.stop() }
+
+    // Launcher icon variants. The four icons are activity-alias entries added by
+    // plugins/withLauncherIcons.js; Android only shows the enabled ones. The chosen
+    // alias is enabled before the others are disabled, so the app never loses its icon.
+    AsyncFunction("setAppIcon") { variant: String ->
+      val names = listOf("IconDefault", "IconNavy", "IconBlack", "IconCream")
+      val chosen = if (names.contains(variant)) variant else "IconDefault"
+      val pkg = ctx.packageName
+      val pm = ctx.packageManager
+      try {
+        pm.setComponentEnabledSetting(
+          android.content.ComponentName(pkg, "$pkg.$chosen"),
+          android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+          android.content.pm.PackageManager.DONT_KILL_APP
+        )
+        for (n in names) {
+          if (n == chosen) continue
+          pm.setComponentEnabledSetting(
+            android.content.ComponentName(pkg, "$pkg.$n"),
+            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            android.content.pm.PackageManager.DONT_KILL_APP
+          )
+        }
+        true
+      } catch (e: Throwable) {
+        false
+      }
+    }
+
+    AsyncFunction("getAppIcon") {
+      val names = listOf("IconDefault", "IconNavy", "IconBlack", "IconCream")
+      val pkg = ctx.packageName
+      val pm = ctx.packageManager
+      names.firstOrNull { n ->
+        when (pm.getComponentEnabledSetting(android.content.ComponentName(pkg, "$pkg.$n"))) {
+          android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+          android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> n == "IconDefault"
+          else -> false
+        }
+      } ?: "IconDefault"
+    }
     Function("tarteelCancel") { Tarteel.cancel() }
 
     Function("quranPlay") { payload: String, index: Int ->

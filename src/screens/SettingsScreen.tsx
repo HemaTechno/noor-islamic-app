@@ -11,6 +11,13 @@ import { Card, Chip, Segmented, Section, Sidebar, useRail, Stepper, Swatch, Titl
 import { useSettings } from '../useSettings';
 import { PRAYER_KEYS, PrayerKey } from '../settings';
 import { THEMES, colors, lazyStyles } from '../theme';
+
+const ICONS = [
+  { id: 'IconDefault', name: 'بصيرة', sub: 'أخضر غامق وكريمي' },
+  { id: 'IconNavy', name: 'كحلي', sub: 'كحلي ونعناعي' },
+  { id: 'IconBlack', name: 'أسود', sub: 'أسود وذهبي' },
+  { id: 'IconCream', name: 'كريمي', sub: 'كريمي وأخضر' },
+];
 import { METHODS, PRAYER_NAMES } from '../prayer';
 import { SOUNDS, reschedule, DEFAULT_ADHAN } from '../notifications';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -22,7 +29,7 @@ import { AppStats, cachedStats, fetchStats } from '../installPing';
 import { openBackgroundGuide } from '../components/BackgroundGuide';
 import { openPermissionsScreen } from '../components/PermissionsGate';
 import { HOME_SHAPES } from './home/Shapes';
-import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock, hasStorageAccess, openStorageSettings, pinWidget, alarmVolume, openSoundSettings, widgetLog, clearWidgetLog } from '../native';
+import { isIgnoringBattery, openBatterySettings, canScheduleExact, openExactAlarmSettings, nativeImportSound, hasOverlayPermission, openOverlaySettings, hasDndAccess, openDndSettings, testLock, hasStorageAccess, openStorageSettings, pinWidget, alarmVolume, openSoundSettings, widgetLog, clearWidgetLog, getAppIcon, setAppIcon } from '../native';
 import type { WidgetLogData } from '../native';
 
 const BG = ['#10152E', '#0F1D3A', '#0B2B3A', '#1A1245', '#2A1250', '#3A1022', '#1B1405', '#000000', '#FFFFFF', '#0E4D3A', '#1F2937'];
@@ -85,6 +92,7 @@ export default function SettingsScreen() {
   const [wMore, setWMore] = useState(false);
   const [diag, setDiag] = useState<WidgetLogData | null>(null);
   const [diagOpen, setDiagOpen] = useState(false);
+  const [appIcon, setAppIconState] = useState(getAppIcon());
   const openDiag = () => { setDiag(widgetLog()); setDiagOpen(true); };
   const diagText = () => {
     const d: WidgetLogData = diag || { fails: [], oks: {} };
@@ -254,6 +262,27 @@ export default function SettingsScreen() {
             );
           })}
           <Text style={s.hint}>الشكل بيتغيّر على طول، واللون اللي فوق بيفضل زي ما هو. الاختيار بيتحفظ مع باقي إعداداتك، ويفضل بعد التحديث.</Text>
+        </Card>
+
+        <Section icon="grid">شكل الأيقونة</Section>
+        <Card>
+          {ICONS.map((ic) => {
+            const on = appIcon === ic.id;
+            return (
+              <TouchableOpacity key={ic.id} activeOpacity={0.85}
+                onPress={() => { if (setAppIcon(ic.id)) setAppIconState(ic.id); }}
+                style={[s.shapeRow, on && { borderColor: colors.primary, backgroundColor: colors.primary + '1A' }]}>
+                <View style={[s.shapeDot, on && { backgroundColor: colors.primary, borderColor: colors.primary }]}>
+                  {on ? <Icon name="check" size={11} color="#0B1512" stroke={3} /> : null}
+                </View>
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                  <Text style={s.shapeName}>{ic.name}</Text>
+                  <Text style={s.shapeSub}>{ic.sub}</Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+          <Text style={s.hint}>الأيقونة بتتغيّر على شاشة الموبايل خلال ثواني، وممكن تحتاج تسحب الشاشة الرئيسية أو تعيد تشغيلها عشان تظهر. الاختيار بيتحفظ، ويفضل بعد التحديث.</Text>
         </Card>
 
         </>)}
