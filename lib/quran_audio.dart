@@ -14,11 +14,11 @@ class Reciter {
 
 const reciters = <Reciter>[
   Reciter('ar.alafasy', 'مشاري راشد العفاسي', 'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/'),
-  Reciter('ar.abdulbasitmurattal', 'عبد الباسط عبد الصمد (مرتّل)', 'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/'),
+  Reciter('ar.abdulbasitmurattal', 'عبد الباسط عبد الصمد، مرتّل', 'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/'),
   Reciter('mq.husary', 'محمود خليل الحصري', 'https://cdn.mp3quran.net/audio/mahmoud-husary/r1/'),
   Reciter('mq.minshawi', 'محمد صديق المنشاوي', 'https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/'),
   Reciter('mq.maher', 'ماهر المعيقلي', 'https://cdn.mp3quran.net/audio/maher-muaiqly/r1/'),
-  Reciter('ar.abdulbasitmujawwad', 'عبد الباسط عبد الصمد (مجوّد)', 'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/'),
+  Reciter('ar.abdulbasitmujawwad', 'عبد الباسط عبد الصمد، مجوّد', 'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/'),
   Reciter('ar.ahmedalajmi', 'أحمد بن علي العجمي', 'https://cdn.mp3quran.net/audio/ahmad-ajmi/r1/'),
   Reciter('ar.abdullahbasfar', 'عبد الله بصفر', 'https://cdn.mp3quran.net/audio/abdullah-basfar/r1/'),
   Reciter('mq.sudais', 'عبد الرحمن السديس', 'https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/'),

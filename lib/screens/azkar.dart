@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../azkar_data.dart';
+import '../icons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -13,10 +14,10 @@ class AzkarScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(ds.pad, 8, ds.pad, ds.pad),
       children: [
-        Text('الأذكار', style: TextStyle(color: t.text, fontSize: 22, fontWeight: FontWeight.w800)),
+        Text('الأذكار', style: TextStyle(color: t.text, fontSize: 20, fontWeight: FontWeight.w800, height: 1.3)),
         const SizedBox(height: 4),
         Text('من $azkarSource، كاملة على الجهاز.',
-            style: TextStyle(color: t.muted, fontSize: 12)),
+            style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.6)),
         const SizedBox(height: ds.gap),
         for (final c in azkarCategories) ...[
           Glass(
@@ -33,7 +34,7 @@ class AzkarScreen extends StatelessWidget {
                 ),
                 Text(ar('${c.items.length}'), style: TextStyle(color: t.muted, fontSize: 12)),
                 const SizedBox(width: 6),
-                Icon(Icons.chevron_left, color: t.muted, size: 20),
+                AppIcon('chevL', color: t.muted.withValues(alpha: 0.8), size: 16),
               ],
             ),
           ),

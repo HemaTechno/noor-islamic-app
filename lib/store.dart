@@ -21,7 +21,7 @@ const methods = <MapEntry<String, String>>[
   MapEntry('Dubai', 'دبي'),
   MapEntry('Qatar', 'قطر'),
   MapEntry('Kuwait', 'الكويت'),
-  MapEntry('NorthAmerica', 'أمريكا الشمالية (ISNA)'),
+  MapEntry('NorthAmerica', 'أمريكا الشمالية'),
   MapEntry('Turkey', 'تركيا (ديانت)'),
   MapEntry('Singapore', 'سنغافورة'),
   MapEntry('MoonsightingCommittee', 'لجنة رؤية الهلال'),

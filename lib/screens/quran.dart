@@ -2,6 +2,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 import '../audio.dart';
+import '../icons.dart';
 import '../quran_audio.dart';
 import '../quran_data.dart';
 import '../store.dart';
@@ -44,10 +45,16 @@ class _QuranScreenState extends State<QuranScreen> {
 
   Future<void> _refreshOffline() async {
     final set = <String>{};
-    for (final s in surahs) {
-      if (await Downloads.has(_reciter, s.n)) set.add('$s.n');
+    try {
+      for (final s in surahs) {
+        if (await Downloads.has(_reciter, s.n)) set.add('${s.n}');
+      }
+    } catch (_) {
+      // Offline-file lookup is a nicety: if storage is unavailable the list
+      // still has to open and stream.
     }
-    if (mounted) setState(() {
+    if (!mounted) return;
+    setState(() {
       _offline
         ..clear()
         ..addAll(set);
@@ -117,7 +124,7 @@ class _QuranScreenState extends State<QuranScreen> {
             children: [
               Row(
                 children: [
-                  Text('القرآن الكريم', style: TextStyle(color: t.text, fontSize: 22, fontWeight: FontWeight.w800)),
+                  Text('القرآن الكريم', style: TextStyle(color: t.text, fontSize: 20, fontWeight: FontWeight.w800, height: 1.3)),
                   const Spacer(),
                   if (_playing != null)
                     Text(reciterById(_reciter).name.split(' ').first,
@@ -180,7 +187,7 @@ class _QuranScreenState extends State<QuranScreen> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.search, size: 18, color: t.muted),
+                    AppIcon('compass', size: 15, color: t.muted),
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
@@ -204,26 +211,41 @@ class _QuranScreenState extends State<QuranScreen> {
         Expanded(
           child: _loading
               ? Center(child: CircularProgressIndicator(color: t.gold))
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(ds.pad, 0, ds.pad, ds.pad),
+              : Glass(
+                  t: t,
+                  radius: 22,
+                  padding: EdgeInsets.zero,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: ListView.builder(
+                  padding: EdgeInsets.zero,
                   itemCount: list.length,
                   itemBuilder: (_, i) {
                     final s = list[i];
                     final key = '${s.n}';
                     final off = _offline.contains(key);
                     final playing = _playing == s.n;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Glass(
-                        t: t,
-                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-                        color: playing ? t.primary.withValues(alpha: 0.18) : null,
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _play(s),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: playing ? t.primary.withValues(alpha: 0.14) : null,
+                          border: i == list.length - 1
+                              ? null
+                              : Border(bottom: BorderSide(color: t.text.withValues(alpha: 0.06))),
+                        ),
                         child: Row(
+                          textDirection: TextDirection.rtl,
                           children: [
                             SizedBox(
                               width: 30,
                               child: Text(ar('${s.n}'),
-                                  style: TextStyle(color: playing ? t.gold : t.muted, fontSize: 12)),
+                                  style: TextStyle(
+                                      color: playing ? t.gold : t.muted,
+                                      fontSize: 11.5,
+                                      fontFeatures: const [FontFeature.tabularFigures()])),
                             ),
                             Expanded(
                               child: Column(
@@ -234,35 +256,56 @@ class _QuranScreenState extends State<QuranScreen> {
                                           color: t.text,
                                           fontSize: 15,
                                           fontWeight: playing ? FontWeight.w800 : FontWeight.w600)),
-                                  Text('${s.place} · ${ar('${s.ayahs}')} آية',
-                                      style: TextStyle(color: t.muted, fontSize: 10)),
+                                  Text('${s.place}، ${ar('${s.ayahs}')} آية',
+                                      style: TextStyle(color: t.muted, fontSize: 10.5)),
                                 ],
                               ),
                             ),
                             if (_downloading == key)
                               SizedBox(
-                                width: 26,
-                                height: 26,
-                                child: CircularProgressIndicator(value: _progress, strokeWidth: 2.5, color: t.gold),
+                                width: 34,
+                                height: 34,
+                                child: Center(
+                                  child: SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                        value: _progress, strokeWidth: 2, color: t.gold),
+                                  ),
+                                ),
                               )
                             else
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () => _download(s),
-                                icon: Icon(off ? Icons.download_done : Icons.download_outlined,
-                                    size: 20, color: off ? t.primary : t.muted),
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => _download(s),
+                                child: SizedBox(
+                                  width: 38,
+                                  height: 34,
+                                  child: Center(
+                                    child: AppIcon(off ? 'checkCircle' : 'download',
+                                        size: 16, color: off ? t.primary : t.muted),
+                                  ),
+                                ),
                               ),
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => _play(s),
-                              icon: Icon(playing ? Icons.stop_circle_outlined : Icons.play_circle_outline,
-                                  size: 26, color: playing ? t.gold : t.text),
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => _play(s),
+                              child: SizedBox(
+                                width: 38,
+                                height: 34,
+                                child: Center(
+                                  child: AppIcon(playing ? 'close' : 'volume',
+                                      size: 18, color: playing ? t.gold : t.text),
+                                ),
+                              ),
                             ),
                           ],
                         ),
                       ),
                     );
                   },
+                    ),
+                  ),
                 ),
         ),
       ],

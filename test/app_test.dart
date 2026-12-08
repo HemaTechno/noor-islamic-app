@@ -25,7 +25,7 @@ void main() {
     expect(find.text('الصلاة القادمة'), findsOneWidget);
     expect(find.text('الفجر'), findsWidgets);
 
-    for (final label in ['القرآن', 'الورد', 'الأذكار', 'الإعدادات', 'الرئيسية']) {
+    for (final label in ['القرآن', 'الورد', 'الأذكار', 'الإعدادات', 'الصلوات']) {
       await tester.tap(find.text(label).last);
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull, reason: 'tab $label');
@@ -44,9 +44,10 @@ void main() {
     expect(find.text('الورد اليومي'), findsOneWidget);
     expect(find.text('من ٤ صفحات'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.add).first);
+    await tester.tap(find.byKey(const ValueKey('wird-plus')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('من ٤ صفحات'), findsOneWidget);
+    expect(find.text('فاضل ٣ صفحات'), findsOneWidget);
   });
 
   testWidgets('الأذكار بتفتح التصنيف', (tester) async {

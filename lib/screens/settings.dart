@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../audio.dart';
 import '../backup.dart';
+import '../icons.dart';
+import '../motion.dart';
 import '../notifications.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -40,7 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(ds.pad, 8, ds.pad, ds.pad),
       children: [
-        Text('الإعدادات', style: TextStyle(color: t.text, fontSize: 22, fontWeight: FontWeight.w800)),
+        Text('الإعدادات', style: TextStyle(color: t.text, fontSize: 20, fontWeight: FontWeight.w800, height: 1.3)),
         const SizedBox(height: ds.gap),
         _head(t, 'الشكل'),
         Glass(
@@ -70,11 +72,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: Column(
                       children: [
                         Container(
-                          width: 22,
-                          height: 22,
+                          width: 24,
+                          height: 24,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            gradient: LinearGradient(colors: [th.primary, th.gold]),
+                            color: th.primary.withValues(alpha: 0.22),
+                            border: Border.all(color: th.primary, width: 1.6),
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -112,7 +115,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               Divider(color: t.glassBorder, height: 20),
-              Text('المذهب (العصر)', style: TextStyle(color: t.muted, fontSize: 12)),
+              Text('المذهب · العصر', style: TextStyle(color: t.muted, fontSize: 12)),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -153,7 +156,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       setState(() => Store.settings.preMin = s.preMin >= 30 ? 0 : s.preMin + 5);
                       _save();
                     },
-                    icon: Icon(Icons.remove_circle_outline, color: t.muted, size: 20),
+                    icon: AppIcon('minus', size: 16, color: t.muted),
                   ),
                   Text(s.preMin == 0 ? 'مقفول' : '${ar('${s.preMin}')} د',
                       style: TextStyle(color: t.gold, fontSize: 14, fontWeight: FontWeight.w700)),
@@ -163,7 +166,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       setState(() => Store.settings.preMin = s.preMin == 0 ? 5 : s.preMin + 5);
                       _save();
                     },
-                    icon: Icon(Icons.add_circle_outline, color: t.muted, size: 20),
+                    icon: AppIcon('plus', size: 16, color: t.muted),
                   ),
                 ],
               ),
@@ -195,8 +198,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
-                      Icon(s.adhanSound == e.key ? Icons.radio_button_checked : Icons.radio_button_off,
-                          size: 20, color: s.adhanSound == e.key ? t.primary : t.muted),
+                      Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: s.adhanSound == e.key ? t.primary : Colors.transparent,
+                          border: Border.all(
+                            color: s.adhanSound == e.key ? t.primary : t.text.withValues(alpha: 0.22),
+                          ),
+                        ),
+                        child: Center(child: StrokeCheck(size: 13, color: Colors.white, value: s.adhanSound == e.key)),
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: GestureDetector(
@@ -210,7 +223,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       IconButton(
                         visualDensity: VisualDensity.compact,
                         onPressed: () => Audio.playAdhan(e.key),
-                        icon: Icon(Icons.play_circle_outline, size: 22, color: t.gold),
+                        icon: AppIcon('volume', size: 19, color: t.gold),
                       ),
                     ],
                   ),
@@ -222,7 +235,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   IconButton(
                     visualDensity: VisualDensity.compact,
                     onPressed: () => Audio.playIqama(),
-                    icon: Icon(Icons.volume_up_outlined, size: 20, color: t.gold),
+                    icon: AppIcon('volume', size: 19, color: t.gold),
                   ),
                 ],
               ),
@@ -246,7 +259,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: widget.onRelocate,
-                icon: Icon(Icons.my_location, size: 16, color: t.primary),
+                icon: AppIcon('location', size: 15, color: t.primary),
                 label: Text('تحديث الموقع', style: TextStyle(color: t.primary, fontSize: 13)),
                 style: OutlinedButton.styleFrom(side: BorderSide(color: t.glassBorder)),
               ),
@@ -277,7 +290,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           );
                         }
                       },
-                      icon: Icon(Icons.upload_file, size: 16, color: t.primary),
+                      icon: AppIcon('share', size: 15, color: t.primary),
                       label: Text('تصدير', style: TextStyle(color: t.primary, fontSize: 13)),
                       style: OutlinedButton.styleFrom(side: BorderSide(color: t.glassBorder)),
                     ),
@@ -301,7 +314,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           );
                         }
                       },
-                      icon: Icon(Icons.download_for_offline_outlined, size: 16, color: t.gold),
+                      icon: AppIcon('download', size: 15, color: t.gold),
                       label: Text('استرجاع', style: TextStyle(color: t.gold, fontSize: 13)),
                       style: OutlinedButton.styleFrom(side: BorderSide(color: t.glassBorder)),
                     ),
