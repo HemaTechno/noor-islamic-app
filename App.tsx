@@ -11,6 +11,8 @@ import AzkarScreen from './src/screens/AzkarScreen';
 import ToolsScreen from './src/screens/ToolsScreen';
 import RemindersScreen from './src/screens/RemindersScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import GuideScreen from './src/screens/GuideScreen';
+import { useGuideSeen } from './src/guide';
 import { colors, applyThemeLive } from './src/theme';
 import { AppBackground } from './src/components/Glass';
 import { loadSettings, onSettings } from './src/settings';
@@ -57,11 +59,12 @@ try {
 
 const navRef = createNavigationContainerRef<any>();
 const Tab = createBottomTabNavigator();
-const ICONS: Record<string, IconName> = { Prayer: 'mosque', Quran: 'book', Azkar: 'heart', Tools: 'compass', Reminders: 'bell', Settings: 'settings' };
+const ICONS: Record<string, IconName> = { Prayer: 'mosque', Quran: 'book', Azkar: 'heart', Tools: 'compass', Reminders: 'bell', Settings: 'settings', Guide: 'info' };
 
 /** Floating pill dock, same shape as the ScriptNest bottom bar. */
 function Dock({ state, descriptors, navigation }: any) {
   const ins = useSafeAreaInsets();
+  const guideSeen = useGuideSeen();
   return (
     <View pointerEvents="box-none" style={[ds.wrap, { bottom: Math.max(12, ins.bottom + 4) }]}>
       <View style={[ds.pill, { backgroundColor: colors.tabBg, borderColor: colors.glassBorder }]}>
@@ -72,6 +75,7 @@ function Dock({ state, descriptors, navigation }: any) {
             <TouchableOpacity key={r.key} activeOpacity={0.8} style={[ds.item, on && { backgroundColor: colors.primary + '55', borderColor: colors.primary + '88' }]}
               onPress={() => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!on && !e.defaultPrevented) navigation.navigate(r.name); }}>
               <Icon name={ICONS[r.name] || 'star'} size={20} color={on ? colors.gold : colors.text} />
+              {r.name === 'Guide' && guideSeen === false && <View style={ds.badge} />}
               <Text style={{ color: on ? colors.gold : colors.muted, fontSize: 10, marginTop: 2 }} numberOfLines={1} maxFontSizeMultiplier={1.1}>{label}</Text>
             </TouchableOpacity>
           );
@@ -84,6 +88,7 @@ const ds = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   pill: { flexDirection: 'row-reverse', width: '92%', maxWidth: 440, height: 60, padding: 5, borderRadius: 28, borderWidth: 1, elevation: 12 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 23, borderWidth: 1, borderColor: 'transparent' },
+  badge: { position: 'absolute', top: 7, right: 13, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.gold },
 });
 
 function BackupInit() { React.useEffect(() => { initDoneSync(); const t = setTimeout(() => { initBackup(); }, 1500); const m = setTimeout(() => { migrateLocalData(); }, 20000); return () => { clearTimeout(t); clearTimeout(m); }; }, []); return null; }
@@ -158,6 +163,7 @@ export default function App() {
         <Tab.Screen name="Tools" component={ToolsScreen} options={{ title: 'أدوات' }} />
         <Tab.Screen name="Reminders" component={RemindersScreen} options={{ title: 'المنبهات' }} />
         <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: 'الإعدادات' }} />
+        <Tab.Screen name="Guide" component={GuideScreen} options={{ title: 'مرشد' }} />
       </Tab.Navigator>
       <WelcomeAndUpdate cfg={cfg} />
       <DialogHost />
