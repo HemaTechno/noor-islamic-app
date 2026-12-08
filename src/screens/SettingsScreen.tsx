@@ -25,6 +25,7 @@ import * as Application from 'expo-application';
 import { PREVIEW } from '../sounds';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { saveNow, setBackupPass, tryAutoRestore } from '../backup';
+import { encryptionReport, migrateLocalData, EncReport } from '../secureStorage';
 import { restartApp } from '../native';
 import { showAutostartGuide } from '../autostartGuide';
 import { AppStats, cachedStats, fetchStats } from '../installPing';
@@ -89,6 +90,9 @@ export default function SettingsScreen() {
   const [pass2, setPass2] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [busyBk, setBusyBk] = useState(false);
+  const [enc, setEnc] = useState<EncReport | null>(null);
+  useEffect(() => { encryptionReport().then(setEnc).catch(() => {}); }, []);
+  const retryEnc = async () => { await migrateLocalData(); setEnc(await encryptionReport()); };
   useEffect(() => { AsyncStorage.getItem('backup-on').then((v) => setBackupOn(v === '1')).catch(() => {}); }, []);
   const savePasskey = async () => {
     if (pass.trim().length < 8) { showDialog({ title: 'الباسكي قصير', body: 'خليه ٨ حروف أو أكتر.' }); return; }
@@ -568,12 +572,27 @@ export default function SettingsScreen() {
             </TouchableOpacity>
           </View>
           <TextInput value={pass2} onChangeText={setPass2} placeholder="تأكيد الباسكي" placeholderTextColor={colors.muted} secureTextEntry={!showPass} autoCorrect={false} autoCapitalize="none" style={s.input} textAlign="right" />
-          <Text style={s.hint}>الباسكي مش محفوظ في أي مكان، ولو نسيته مفيش طريقة ترجّع البيانات. ٨ حروف على الأقل.</Text>
+          <Text style={s.hint}>الباسكي بيتحفظ على الجهاز ده بس، مقفول بمفتاح الأمان بتاع التليفون، علشان النسخة تفضل تتحدّث لوحدها. مش بيتكتب في ملف النسخة. لو مسحت التطبيق هيطلب منك الباسكي تاني، ولو نسيته مفيش طريقة ترجّع البيانات. ٨ حروف على الأقل.</Text>
           <View style={{ flexDirection: 'row-reverse', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
             <Chip label={busyBk ? '...' : 'احفظ الباسكي واعمل نسخة'} on onPress={savePasskey} />
             <Chip label="استرجاع بالباسكي" onPress={doRestore} />
             <Chip label={hasStorageAccess() ? 'الوصول للملفات: مفعّل' : 'اسمح بالوصول للملفات'} on={hasStorageAccess()} onPress={async () => { if (Number(Platform.Version) >= 30) openStorageSettings(); else { try { await PermissionsAndroid.requestMultiple([PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE, PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE]); } catch {} } }} />
           </View>
+        </Card>
+        <Section icon="checkCircle">تشفير بياناتك على الجهاز</Section>
+        <Card>
+          {!enc ? <Text style={s.hint}>بنفحص...</Text> : enc.unreadable > 0 ? (
+            <Text style={[s.hint, { color: '#E2765E' }]}>{enc.unreadable.toLocaleString('ar-EG')} عنصر مشفّر ومش قادرين نفتحه (مفتاح الأمان اتغيّر على التليفون). اللي مش مفتوح بيظهر كأنه فاضي. استرجع من النسخة الاحتياطية بالباسكي.</Text>
+          ) : enc.native && enc.plain === 0 ? (
+            <Text style={s.hint}>كل بياناتك المحفوظة على الجهاز ({enc.sealed.toLocaleString('ar-EG')} عنصر) مشفّرة بمفتاح الأمان بتاع التليفون.</Text>
+          ) : !enc.native ? (
+            <Text style={[s.hint, { color: '#E2765E' }]}>التشفير مش شغّال على التليفون ده: مفتاح الأمان مش متاح. بياناتك شغّالة وسليمة بس مخزّنة من غير تشفير. النسخة الاحتياطية بالباسكي لسه مشفّرة.</Text>
+          ) : (
+            <>
+              <Text style={[s.hint, { color: '#E2765E' }]}>{enc.plain.toLocaleString('ar-EG')} عنصر لسه مش مشفّر ({enc.sealed.toLocaleString('ar-EG')} مشفّر). بياناتك سليمة ومقروءة.</Text>
+              <Chip label="جرّب التشفير تاني" onPress={retryEnc} />
+            </>
+          )}
         </Card>
         <Section icon="grid">تشخيص الويدجت</Section>
         <Card>

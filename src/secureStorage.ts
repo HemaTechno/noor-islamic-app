@@ -82,3 +82,18 @@ export async function migrateLocalData(): Promise<EncStatus> {
 }
 
 export const encryptionHealth = () => ({ ...stat });
+
+export type EncReport = { native: boolean; sealed: number; plain: number; unreadable: number };
+
+/** What is really on the phone right now: can the Keystore seal, and how many stored values are sealed or still plain. */
+export async function encryptionReport(): Promise<EncReport> {
+  const probe = sealLocal('probe');
+  const native = probe.startsWith(PREFIX) && openLocal(probe) === 'ok:probe';
+  let sealed = 0, plain = 0, unreadable = 0;
+  try {
+    const keys = (await RealStorage.getAllKeys()).filter((k) => k !== STATUS);
+    const rows = await RealStorage.multiGet(keys);
+    for (const [, v] of rows) { if (v == null) continue; if (v.startsWith(PREFIX)) { sealed++; if (!openLocal(v).startsWith('ok:')) unreadable++; } else plain++; }
+  } catch {}
+  return { native, sealed, plain, unreadable };
+}
