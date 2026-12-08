@@ -116,7 +116,7 @@ class Notify {
                 title: 'قبل صلاة ${prayerNames[k]}',
                 body: 'فاضل ${ar('${s.preMin}')} دقيقة على صلاة ${prayerNames[k]}',
                 scheduledDate: tz.TZDateTime.from(before, tz.local),
-                notificationDetails: _adhanDetails(s.adhanSound),
+                notificationDetails: _reminderDetails,
                 androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
               );
             }
