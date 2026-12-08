@@ -62,8 +62,8 @@ jobs:
 
       - name: Prepare signing key
         run: |
-          base64 -d signing/baseera.jks.b64 > "$RUNNER_TEMP/baseera.jks"
-          PW=$(cat signing/pass.txt)
+          echo "${{ secrets.SIGNING_KEY_B64 }}" | base64 -d > "$RUNNER_TEMP/baseera.jks"
+          PW="${{ secrets.SIGNING_KEY_PASS }}"
           echo "::add-mask::$PW"
           echo "BASEERA_KS=$RUNNER_TEMP/baseera.jks" >> "$GITHUB_ENV"
           echo "BASEERA_KS_PASS=$PW" >> "$GITHUB_ENV"

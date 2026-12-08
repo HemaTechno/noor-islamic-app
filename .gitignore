@@ -13,3 +13,6 @@ assets/splash-icon.png
 assets/notification-icon.png
 assets/widget-preview.png
 assets/fonts/
+
+# the app signing key lives in Actions secrets, never in the repo
+signing/
