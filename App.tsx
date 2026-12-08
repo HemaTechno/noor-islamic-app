@@ -17,6 +17,7 @@ import { loadSettings, onSettings } from './src/settings';
 import { WelcomeAndUpdate, useRemote } from './src/components/RemoteUI';
 import { DialogHost } from './src/components/Dialog';
 import { PermissionsGate } from './src/components/PermissionsGate';
+import { RestorePrompt } from './src/components/RestorePrompt';
 import { BackgroundGuide } from './src/components/BackgroundGuide';
 import { initBackup } from './src/backup';
 import { initDoneSync } from './src/doneSync';
@@ -161,6 +162,7 @@ export default function App() {
       <DialogHost />
       <BackupInit />
       <InstallPing />
+      <RestorePrompt />
       <PermissionsGate />
       <BackgroundGuide />
     </NavigationContainer>
