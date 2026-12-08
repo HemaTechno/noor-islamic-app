@@ -11,6 +11,11 @@ name: Permissions E2E (Android emulator)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [internal-build]
+    paths:
+      - '.github/workflows/android-e2e.yml'
+      - 'scripts/ci/**'
 
 permissions:
   contents: read
