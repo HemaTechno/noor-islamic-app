@@ -202,6 +202,43 @@ class BaseeraPrayerModule : Module() {
 
     // The folder is «بصيرة» in shared Documents, so it survives an uninstall and the person can
 // find it in their file manager. Installs made before the rename still read from «Baseera».
+    // ---- backup envelope ---------------------------------------------------------
+    // AES-256-GCM: the file is not readable in a text editor, and any hand edit breaks the
+    // integrity tag and is rejected instead of imported. The data key travels inside the
+    // file on purpose: the whole point is that the file restores after an uninstall, and a
+    // key that survives an uninstall cannot also be kept secret from whoever holds the file.
+    fun sealBackup(json: String): String {
+      val key = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+      val iv = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
+      val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+      c.init(javax.crypto.Cipher.ENCRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv))
+      val ct = c.doFinal(json.toByteArray(Charsets.UTF_8))
+      val o = org.json.JSONObject()
+      o.put("app", "baseera"); o.put("v", 2); o.put("enc", "AES-256-GCM")
+      o.put("k", android.util.Base64.encodeToString(key, android.util.Base64.NO_WRAP))
+      o.put("iv", android.util.Base64.encodeToString(iv, android.util.Base64.NO_WRAP))
+      o.put("ct", android.util.Base64.encodeToString(ct, android.util.Base64.NO_WRAP))
+      return o.toString()
+    }
+
+    // Returns the plain JSON, the file untouched when it is an old plain one, or "!bad"
+    // when it cannot be authenticated (edited, truncated, or from another format).
+    fun openBackup(text: String): String {
+      if (text.isEmpty()) return ""
+      return try {
+        val o = org.json.JSONObject(text)
+        if (o.optInt("v", 0) != 2) return text
+        val key = android.util.Base64.decode(o.getString("k"), android.util.Base64.NO_WRAP)
+        val iv = android.util.Base64.decode(o.getString("iv"), android.util.Base64.NO_WRAP)
+        val ct = android.util.Base64.decode(o.getString("ct"), android.util.Base64.NO_WRAP)
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv))
+        String(c.doFinal(ct), Charsets.UTF_8)
+      } catch (e: Throwable) {
+        "!bad"
+      }
+    }
+
     fun docsDir(): java.io.File = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "بصيرة")
     fun docsDirOld(): java.io.File = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "Baseera")
     fun storageOk(): Boolean = if (Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager()
@@ -236,7 +273,8 @@ class BaseeraPrayerModule : Module() {
       } catch (e: Throwable) {}
     }
 
-    Function("saveBackup") { json: String ->
+    Function("saveBackup") { plain: String ->
+      val json = try { sealBackup(plain) } catch (e: Throwable) { plain }
       try {
         // With file access the backup is a plain file that survives uninstall and is found again by a fresh install.
         if (storageOk()) {
@@ -293,7 +331,7 @@ class BaseeraPrayerModule : Module() {
           if (u != null) out = cr.openInputStream(u)!!.use { String(it.readBytes(), Charsets.UTF_8) }
         } catch (e: Throwable) {}
       }
-      out
+      openBackup(out)
     }
 
     Function("refreshWidgets") {

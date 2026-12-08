@@ -111,6 +111,18 @@ export async function tryAutoRestore(askPicker = true): Promise<boolean> {
     // the normal case: this install already has its own data and the file was dealt with before
     if (armed && saved) { startKeepFresh(); return false; }
     const txt = readBackupFile();
+    if (txt === '!bad') {
+      // the file could not be authenticated: edited by hand, truncated, or another format.
+      // Say so once and start clean instead of importing something that is not his data.
+      await AsyncStorage.setItem(ARMED, '1').catch(() => {});
+      showDialog({
+        title: 'النسخة الاحتياطية مش مقروءة',
+        body: 'الملف اللي لقيناه اتعدّل أو تلف، فمش هنستورده. هتبدأ من جديد، والملف سايبينه في مكانه لو عايز تشوفه.',
+        buttons: [{ text: 'تمام', style: 'primary' }],
+      });
+      startKeepFresh();
+      return false;
+    }
     if (txt && (await applyBackup(txt))) {
       // Restore is silent on purpose: the person deleted the app and expects their data back,
       // not a question. The state is applied and the screens read it on the next render.
