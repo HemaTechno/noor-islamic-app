@@ -193,7 +193,7 @@ export default function WirdScreen() {
             <Glass style={s.card}>
               <Text style={s.cardTitle}>ادخل بكود</Text>
               <TextInput value={code} onChangeText={setCode} placeholder="كود المجموعة (BSR123)" placeholderTextColor={colors.muted} style={s.input} textAlign="right" autoCapitalize="characters" />
-              <TouchableOpacity style={[s.primaryBtn, s.ghostBtn]} onPress={doJoin} disabled={busy}>
+              <TouchableOpacity style={[s.primaryBtn, s.ghostBtn]} onPress={() => doJoin()} disabled={busy}>
                 <Text style={s.primaryTxt}>ادخل</Text>
               </TouchableOpacity>
             </Glass>
