@@ -86,7 +86,7 @@ const ds = StyleSheet.create({
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 23, borderWidth: 1, borderColor: 'transparent' },
 });
 
-function BackupInit() { React.useEffect(() => { initDoneSync(); const t = setTimeout(() => { initBackup(); }, 1500); const m = setTimeout(() => { migrateLocalData(); }, 7000); return () => { clearTimeout(t); clearTimeout(m); }; }, []); return null; }
+function BackupInit() { React.useEffect(() => { initDoneSync(); const t = setTimeout(() => { initBackup(); }, 1500); const m = setTimeout(() => { migrateLocalData(); }, 20000); return () => { clearTimeout(t); clearTimeout(m); }; }, []); return null; }
 
 function InstallPing() { React.useEffect(() => { const t = setTimeout(() => { pingInstallOnce(); }, 5000); return () => clearTimeout(t); }, []); return null; }
 

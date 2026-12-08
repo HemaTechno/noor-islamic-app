@@ -326,18 +326,24 @@ class BaseeraPrayerModule : Module() {
 
     // ---- local data at rest: AES-256-GCM with a non-exportable Android Keystore key -----------
     // Every AsyncStorage value is sealed as "bsr1:" + base64(iv + ciphertext). The key never leaves the Keystore.
+    // Kept for the life of the module: loading the AndroidKeyStore and asking the keymaster for the
+    // key are Binder round-trips, and on some phones (Huawei's keymaster) each one costs a lot.
+    var localKeyCache: javax.crypto.SecretKey? = null
     fun localKey(): javax.crypto.SecretKey {
+      localKeyCache?.let { return it }
       val ks = java.security.KeyStore.getInstance("AndroidKeyStore"); ks.load(null)
-      (ks.getKey("baseera_local_data", null) as? javax.crypto.SecretKey)?.let { return it }
+      (ks.getKey("baseera_local_data", null) as? javax.crypto.SecretKey)?.let { localKeyCache = it; return it }
       val g = javax.crypto.KeyGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
       g.init(android.security.keystore.KeyGenParameterSpec.Builder("baseera_local_data",
         android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
         .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
         .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
         .setKeySize(256).build())
-      return g.generateKey()
+      val k = g.generateKey(); localKeyCache = k; return k
     }
-    Function("sealLocal") { plain: String ->
+    // Async on purpose: these run off the JS thread. As synchronous functions they blocked the JS
+    // thread on every single AsyncStorage read and write, and the whole app stopped answering taps.
+    AsyncFunction("sealLocal") { plain: String ->
       try {
         val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
         c.init(javax.crypto.Cipher.ENCRYPT_MODE, localKey())
@@ -345,7 +351,7 @@ class BaseeraPrayerModule : Module() {
         "bsr1:" + android.util.Base64.encodeToString(c.iv + ct, android.util.Base64.NO_WRAP)
       } catch (e: Throwable) { "" }
     }
-    Function("openLocal") { blob: String ->
+    AsyncFunction("openLocal") { blob: String ->
       try {
         val raw = android.util.Base64.decode(blob.removePrefix("bsr1:"), android.util.Base64.NO_WRAP)
         val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")

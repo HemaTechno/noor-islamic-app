@@ -11,6 +11,7 @@ import { reschedule } from '../notifications';
 import { refreshWidgets } from '../native';
 import { showAutostartGuide } from '../autostartGuide';
 import { useOverlaySlot } from './overlay';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
  * Blocking permission gate.
@@ -93,6 +94,8 @@ export function PermissionsGate() {
   const [note, setNote] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [bypassed, setBypassed] = useState(false);
+  const [rowNote, setRowNote] = useState<Record<string, string>>({});
+  const insets = useSafeAreaInsets();
   const restoring = useRef(false);
 
   useEffect(() => { AsyncStorage.getItem(BYPASS).then((v) => setBypassed(v === '1')).catch(() => {}); }, []);
@@ -169,12 +172,19 @@ export function PermissionsGate() {
 
   /** Opens the phone's page for this permission and says so on screen, because the native call
    *  swallows its own errors and a tap that shows nothing is the bug we are fixing. */
+  const say = (id: string, text: string) => setRowNote((m) => ({ ...m, [id]: text }));
+
   const openFeedback = (r: Row) => {
+    say(r.id, 'بنحاول نفتح صفحة الإعدادات…');
+    setNote('لو الصفحة مفتحتش، افتحها بنفسك: ' + MANUAL);
     try { r.open(); } catch {
-      setNote('مش عارفين نفتح الصفحة من التطبيق. افتحها بنفسك: ' + MANUAL);
+      say(r.id, 'مش عارفين نفتحها من التطبيق. افتحها بنفسك: ' + MANUAL);
       return;
     }
-    setNote('لو الصفحة مفتحتش، افتحها بنفسك: ' + MANUAL);
+    setTimeout(() => {
+      if (AppState.currentState === 'active') say(r.id, 'الصفحة مفتحتش على الموبايل ده. افتحها بنفسك: ' + MANUAL);
+      else say(r.id, 'لما ترجع من الإعدادات الصلاحية بتتقري لوحدها.');
+    }, 1800);
   };
 
   const stillLine = (still: Row[]) => 'لسه محتاج: ' + still.map((r) => r.title).join('، ');
@@ -186,7 +196,7 @@ export function PermissionsGate() {
     const ok = await within(r.ask(), 20000, false);
     const next = await build();
     const still = next.filter((x) => !x.ok);
-    if (!still.length) { setNote(''); return still; }
+    if (!still.length) { setNote(''); say(r.id, 'اتفتحت ✓'); return still; }
     if (!ok) {
       openFeedback(r);
       setNote('النظام مردّش يظهر نافذة الإذن، فتحنالك إعدادات الموبايل. ' + stillLine(still));
@@ -235,6 +245,7 @@ export function PermissionsGate() {
     setConfirm(false);
     setManual(false);
     setNote('');
+    setRowNote({});
   };
 
   if (!slot) return null;
@@ -266,30 +277,37 @@ export function PermissionsGate() {
   return (
     <Modal visible transparent={false} animationType="fade" onRequestClose={back}>
       <View style={s.root}>
-        <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[s.scroll, { paddingTop: insets.top + 26 }]} showsVerticalScrollIndicator={false}>
           <View style={s.badge}><Icon name="bell" size={30} color={colors.gold} /></View>
           <Text style={s.title}>صلاحيات بصيرة</Text>
           <Text style={s.body}>
-            من غير الصلاحيات دي الأذان والمواقيت مش بيشتغلوا صح، وإحنا مش عايزين تطبيق شكله شغال وهو مش شغال.
-            كل صلاحية ليها زرار لوحدها، ولو النظام رفض يفتحها بنفتحلك صفحتها في إعدادات الموبايل.
+            من غير الصلاحيات دي الأذان والمواقيت مش بيشتغلوا صح. الشاشة دي مش بتقفل عليك التطبيق:
+            تقدر تدخل دلوقتي وتفتح أي صلاحية بعدين من الإعدادات › صلاحيات بصيرة.
           </Text>
 
+          <TouchableOpacity style={s.enter} activeOpacity={0.85} onPress={enterAnyway}>
+            <Text style={s.enterTxt}>دخلني على التطبيق</Text>
+          </TouchableOpacity>
+
           {required.map((r) => (
-            <View key={r.id} style={[s.row, r.ok && s.rowOk]}>
-              <View style={[s.dot, r.ok ? s.dotOk : s.dotOff]}>
-                {r.ok ? <Icon name="check" size={13} color={colors.bgTop} /> : <Icon name={r.icon} size={14} color={colors.gold} />}
+            <View key={r.id} style={[s.rowBox, r.ok && s.rowOk]}>
+              <View style={s.rowTop}>
+                <View style={[s.dot, r.ok ? s.dotOk : s.dotOff]}>
+                  {r.ok ? <Icon name="check" size={13} color={colors.bgTop} /> : <Icon name={r.icon} size={14} color={colors.gold} />}
+                </View>
+                <View style={{ flex: 1, alignItems: 'flex-end', paddingRight: 4 }}>
+                  <Text style={s.rt}>{r.title}</Text>
+                  <Text style={s.rs}>{r.why}</Text>
+                </View>
+                {r.ok ? (
+                  <Text style={s.doneTag}>تم</Text>
+                ) : (
+                  <TouchableOpacity activeOpacity={0.45} disabled={busy} onPress={() => { pressRow(r); }} style={s.rowBtn}>
+                    <Text style={s.rowBtnTxt}>{r.ask ? 'سماح' : 'افتح'}</Text>
+                  </TouchableOpacity>
+                )}
               </View>
-              <View style={{ flex: 1, alignItems: 'flex-end', paddingRight: 4 }}>
-                <Text style={s.rt}>{r.title}</Text>
-                <Text style={s.rs}>{r.why}</Text>
-              </View>
-              {r.ok ? (
-                <Text style={s.doneTag}>تم</Text>
-              ) : (
-                <TouchableOpacity activeOpacity={0.8} disabled={busy} onPress={() => { pressRow(r); }} style={s.optBtn}>
-                  <Text style={s.optTxt}>{r.ask ? 'سماح' : 'افتح'}</Text>
-                </TouchableOpacity>
-              )}
+              {!!rowNote[r.id] && <Text style={s.rowFb}>{rowNote[r.id]}</Text>}
             </View>
           ))}
 
@@ -358,7 +376,14 @@ const s = lazyStyles(() => StyleSheet.create({
   badge: { alignSelf: 'center', width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
   title: { color: colors.text, fontSize: 22, fontWeight: '700', textAlign: 'center', marginBottom: 10 },
   body: { color: colors.muted, fontSize: 13.5, lineHeight: 22, textAlign: 'center', marginBottom: 20, writingDirection: 'rtl' },
-  row: { flexDirection: 'row-reverse', alignItems: 'center', backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 18, padding: 13, marginBottom: 10, gap: 10 },
+  rowBox: { backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 18, padding: 13, marginBottom: 10 },
+  rowTop: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10 },
+  rowBtn: { minWidth: 74, height: 38, borderRadius: 13, borderWidth: 1.5, borderColor: colors.gold, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  rowBtnDown: { backgroundColor: colors.gold + '33', borderColor: colors.gold },
+  rowBtnTxt: { color: colors.gold, fontSize: 14, fontWeight: '700' },
+  rowFb: { color: colors.gold, fontSize: 11.5, lineHeight: 18, textAlign: 'right', writingDirection: 'rtl', marginTop: 8 },
+  enter: { backgroundColor: colors.primary, borderRadius: 18, paddingVertical: 15, alignItems: 'center', marginBottom: 16 },
+  enterTxt: { color: colors.bgTop, fontSize: 16.5, fontWeight: '800' },
   rowOk: { borderColor: colors.primary + '55' },
   rt: { color: colors.text, fontSize: 15.5, fontWeight: '600' },
   rs: { color: colors.muted, fontSize: 11.5, marginTop: 4, textAlign: 'right', lineHeight: 18 },

@@ -42,8 +42,8 @@ type Native = {
   rememberPass(pass: string): boolean;
   recallPass(): string;
   forgetPass(): boolean;
-  sealLocal(plain: string): string;
-  openLocal(blob: string): string;
+  sealLocal(plain: string): Promise<string>;
+  openLocal(blob: string): Promise<string>;
   hasStorageAccess(): boolean;
   openNotificationSettings(): void;
   openAppDetails(): void;
@@ -115,9 +115,9 @@ export const rememberPass = (p: string): boolean => { try { return !!mod?.rememb
 export const recallPass = (): string => { try { return mod?.recallPass() || ''; } catch { return ''; } };
 export const forgetPass = () => { try { mod?.forgetPass(); } catch {} };
 /** '' = the native side could not seal (or the module is missing) */
-export const sealLocal = (plain: string): string => { try { return mod ? mod.sealLocal(plain) || '' : ''; } catch { return ''; } };
+export const sealLocal = async (plain: string): Promise<string> => { try { return mod ? (await mod.sealLocal(plain)) || '' : ''; } catch { return ''; } };
 /** 'ok:' + text on success, '' when the blob cannot be opened */
-export const openLocal = (blob: string): string => { try { return mod ? mod.openLocal(blob) || '' : ''; } catch { return ''; } };
+export const openLocal = async (blob: string): Promise<string> => { try { return mod ? (await mod.openLocal(blob)) || '' : ''; } catch { return ''; } };
 export const hasStorageAccess = (): boolean => { try { return !!mod?.hasStorageAccess(); } catch { return false; } };
 export const openStorageSettings = () => { try { mod?.openStorageSettings(); } catch {} };
 export const openNotificationSettings = () => { try { mod?.openNotificationSettings(); } catch {} };

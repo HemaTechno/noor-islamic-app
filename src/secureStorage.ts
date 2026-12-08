@@ -16,15 +16,15 @@ const STATUS = 'enc-status-v1';
 const written = new Set<string>();
 const stat = { unreadable: 0, plainWrites: 0 };
 
-const seal = (v: string): string => {
-  const sealed = sealLocal(v);
+const seal = async (v: string): Promise<string> => {
+  const sealed = await sealLocal(v);
   if (sealed && sealed.startsWith(PREFIX)) return sealed;
   stat.plainWrites++;
   return v;
 };
-const open = (k: string, v: string | null): string | null => {
+const open = async (k: string, v: string | null): Promise<string | null> => {
   if (v == null || !v.startsWith(PREFIX)) return v;
-  const r = openLocal(v);
+  const r = await openLocal(v);
   if (r.startsWith('ok:')) return r.slice(3);
   stat.unreadable++;
   return null;
@@ -32,15 +32,18 @@ const open = (k: string, v: string | null): string | null => {
 
 const S = {
   async getItem(k: string) { return open(k, await RealStorage.getItem(k)); },
-  async setItem(k: string, v: string) { written.add(k); return RealStorage.setItem(k, seal(v)); },
+  async setItem(k: string, v: string) { written.add(k); return RealStorage.setItem(k, await seal(v)); },
   async removeItem(k: string) { written.add(k); return RealStorage.removeItem(k); },
   async multiGet(keys: readonly string[]) {
     const r = await RealStorage.multiGet(keys);
-    return r.map(([k, v]) => [k, open(k, v)] as [string, string | null]);
+    const out: [string, string | null][] = [];
+    for (const [k, v] of r) out.push([k, await open(k, v)]);
+    return out;
   },
   async multiSet(pairs: ReadonlyArray<[string, string]>) {
-    pairs.forEach(([k]) => written.add(k));
-    return RealStorage.multiSet(pairs.map(([k, v]) => [k, seal(v)] as [string, string]));
+    const out: [string, string][] = [];
+    for (const [k, v] of pairs) { written.add(k); out.push([k, await seal(v)]); }
+    return RealStorage.multiSet(out);
   },
   async multiRemove(keys: readonly string[]) { keys.forEach((k) => written.add(k)); return RealStorage.multiRemove(keys); },
   getAllKeys: () => RealStorage.getAllKeys(),
@@ -68,13 +71,15 @@ export async function migrateLocalData(): Promise<EncStatus> {
         const v = await RealStorage.getItem(k);
         if (v == null) continue;
         if (v.startsWith(PREFIX)) { out.already++; continue; }
-        const sealed = sealLocal(v);
-        const back = sealed ? openLocal(sealed) : '';
+        const sealed = await sealLocal(v);
+        const back = sealed ? await openLocal(sealed) : '';
         if (!sealed.startsWith(PREFIX) || back !== 'ok:' + v) { out.failed++; continue; }
         if (written.has(k)) continue; // the app wrote it meanwhile: that write is already sealed
         await RealStorage.setItem(k, sealed);
         out.migrated++;
       } catch { out.failed++; }
+      // one key per turn: sealing is a Keystore round-trip, and a tight loop of them froze the app
+      await new Promise((r) => setTimeout(r, 0));
     }
     await RealStorage.setItem(STATUS, JSON.stringify(out));
   } catch {}
@@ -87,13 +92,13 @@ export type EncReport = { native: boolean; sealed: number; plain: number; unread
 
 /** What is really on the phone right now: can the Keystore seal, and how many stored values are sealed or still plain. */
 export async function encryptionReport(): Promise<EncReport> {
-  const probe = sealLocal('probe');
-  const native = probe.startsWith(PREFIX) && openLocal(probe) === 'ok:probe';
+  const probe = await sealLocal('probe');
+  const native = probe.startsWith(PREFIX) && (await openLocal(probe)) === 'ok:probe';
   let sealed = 0, plain = 0, unreadable = 0;
   try {
     const keys = (await RealStorage.getAllKeys()).filter((k) => k !== STATUS);
     const rows = await RealStorage.multiGet(keys);
-    for (const [, v] of rows) { if (v == null) continue; if (v.startsWith(PREFIX)) { sealed++; if (!openLocal(v).startsWith('ok:')) unreadable++; } else plain++; }
+    for (const [, v] of rows) { if (v == null) continue; if (v.startsWith(PREFIX)) { sealed++; if (!(await openLocal(v)).startsWith('ok:')) unreadable++; } else plain++; }
   } catch {}
   return { native, sealed, plain, unreadable };
 }
