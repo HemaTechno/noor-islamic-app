@@ -696,8 +696,14 @@ class _MushafPageState extends State<_MushafPage> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: _bandColor.withValues(alpha: 0.08),
-          border: Border.all(color: _bandColor.withValues(alpha: 0.75), width: 0.9),
+          color: widget.t.light
+              ? _bandColor.withValues(alpha: 0.08)
+              : _copperColor.withValues(alpha: 0.16),
+          border: Border.all(
+              color: widget.t.light
+                  ? _bandColor.withValues(alpha: 0.75)
+                  : _copperColor.withValues(alpha: 0.95),
+              width: widget.t.light ? 0.9 : 1.0),
         ),
         child: Text(ar('$n'),
             style: TextStyle(
@@ -705,7 +711,7 @@ class _MushafPageState extends State<_MushafPage> {
                 fontSize: fs * 0.42,
                 height: 1,
                 fontWeight: FontWeight.w600,
-                color: _bandColor)),
+                color: widget.t.light ? _bandColor : const Color(0xFFF8F0DC))),
       );
 
   Widget _line(MushafLine l, int bi, double fs, Color ink, AppTheme t) {
