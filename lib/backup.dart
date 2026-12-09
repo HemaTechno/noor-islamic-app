@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import './clock.dart';
 
 /// A backup is the phone's own stored data as one file: settings, wird, favourites, marks.
 /// The file is encrypted with a passphrase the person chooses (PBKDF2-HMAC-SHA256 + AES-256-GCM),
@@ -53,7 +54,7 @@ Future<String> collectBackup() async {
       }
     } catch (_) {}
   }
-  return jsonEncode({'app': 'baseera', 'v': 1, 'ts': DateTime.now().millisecondsSinceEpoch, 'data': data});
+  return jsonEncode({'app': 'baseera', 'v': 1, 'ts': clockNow().millisecondsSinceEpoch, 'data': data});
 }
 
 const _kdfIterations = 120000;
@@ -80,7 +81,7 @@ Future<String?> encryptBackupJson(String json, String pass) async {
       'nonce': base64Encode(box.nonce),
       'mac': base64Encode(box.mac.bytes),
       'ct': base64Encode(box.cipherText),
-      'ts': DateTime.now().millisecondsSinceEpoch,
+      'ts': clockNow().millisecondsSinceEpoch,
     });
   } catch (_) {
     return null;

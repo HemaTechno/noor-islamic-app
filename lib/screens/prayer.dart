@@ -17,6 +17,7 @@ import '../settings.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets.dart';
+import '../clock.dart';
 
 const _five = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const _icons = {
@@ -90,7 +91,7 @@ class PrayerScreen extends StatefulWidget {
 class _PrayerScreenState extends State<PrayerScreen> {
   PrayerDay? _today;
   String _source = '';
-  DateTime _now = DateTime.now();
+  DateTime _now = clockNow();
   Map<String, bool> _done = {};
   Timer? _tick;
   double _lat = 30.0444, _lon = 31.2357;
@@ -101,7 +102,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     super.initState();
     _boot();
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() => _now = DateTime.now());
+      if (mounted) setState(() => _now = clockNow());
     });
   }
 
@@ -655,7 +656,7 @@ class _CountdownState extends State<_Countdown> {
   }
 
   Duration _calc() {
-    final ms = widget.target.difference(DateTime.now()).inMilliseconds;
+    final ms = widget.target.difference(clockNow()).inMilliseconds;
     return Duration(milliseconds: ms < 0 ? 0 : ms);
   }
 
@@ -712,7 +713,7 @@ class HomeRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final left = d.nextTime.difference(DateTime.now());
+    final left = d.nextTime.difference(clockNow());
     return Column(
       children: [
         _Header(d: d, t: t),
@@ -1126,7 +1127,7 @@ class HomeSplit extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final left = d.nextTime.difference(DateTime.now());
+    final left = d.nextTime.difference(clockNow());
     return Column(
       children: [
         Container(

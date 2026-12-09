@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import './clock.dart';
 
 /// Same settings model as the app on `main` (src/settings.ts), field for field, so a
 /// settings file from the old app keeps every choice. Storage is plain SharedPreferences:
@@ -390,7 +391,7 @@ class SettingsStore {
     try {
       await sp.setString(_key, json);
       await sp.setString(_mirror, json);
-      await sp.setString(_savedAt, '${DateTime.now().millisecondsSinceEpoch}');
+      await sp.setString(_savedAt, '${clockNow().millisecondsSinceEpoch}');
     } catch (_) {}
     for (final l in List.of(_listeners)) {
       l(current);

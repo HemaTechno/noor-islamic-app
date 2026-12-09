@@ -13,6 +13,7 @@ import '../location.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets.dart';
+import '../clock.dart';
 
 /// Off in the render tests: the sensors plugin has no implementation there, and the dial's layout is
 /// what those tests are checking.
@@ -81,7 +82,7 @@ class _QiblaViewState extends State<QiblaView> {
         final next = smoothAngle(_smooth, raw);
         if (next == _smooth) return;
         _smooth = next;
-        final now = DateTime.now();
+        final now = clockNow();
         if (now.difference(_lastPaint).inMilliseconds < 60) return;
         _lastPaint = now;
         if (!mounted) return;

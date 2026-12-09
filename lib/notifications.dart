@@ -8,6 +8,7 @@ import 'prayer.dart';
 import 'theme.dart';
 import 'settings.dart';
 import 'util.dart';
+import './clock.dart';
 
 /// Adhan notifications, scheduled at the exact minute, offline, rescheduled on every open
 /// and after a reboot by the plugin's boot receiver.
@@ -83,7 +84,7 @@ class Notify {
     } catch (e) {
       debugPrint('cancel: $e');
     }
-    final now = DateTime.now();
+    final now = clockNow();
     for (var i = 0; i < days; i++) {
       final date = now.add(Duration(days: i));
       PrayerDay day;

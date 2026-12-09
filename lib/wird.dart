@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'util.dart' show ar;
+import './clock.dart';
 
 // الورد اليومي: الورد الشخصي كله على الموبايل. المجموعة عبارة عن كود دعوة وتوكن عضو؛
 // السيرفر شايل بس مين قرا في أي يوم، فالتطبيق شغال من غير نت وبيزامن لما النت يرجع.
@@ -15,7 +16,7 @@ String _two(int n) => n.toString().padLeft(2, '0');
 
 /// تاريخ اليوم المحلي بصيغة YYYY-MM-DD.
 String todayKey([DateTime? d]) {
-  final x = d ?? DateTime.now();
+  final x = d ?? clockNow();
   return '${x.year}-${_two(x.month)}-${_two(x.day)}';
 }
 

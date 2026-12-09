@@ -10,6 +10,7 @@ import '../motion.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets.dart';
+import '../clock.dart';
 
 const _icon = {
   'morning': 'sunrise',
@@ -31,7 +32,7 @@ const _icon = {
 };
 
 String _todayKey() {
-  final d = DateTime.now();
+  final d = clockNow();
   return 'azkar-${d.year}-${pad2(d.month)}-${pad2(d.day)}';
 }
 

@@ -23,6 +23,7 @@ import '../backup.dart';
 import '../rn_migrate.dart';
 import '../util.dart';
 import '../widgets.dart';
+import '../clock.dart';
 
 const _tabs = <({String id, String label, String icon})>[
   (id: 'look', label: 'المظهر', icon: 'palette'),
@@ -223,7 +224,7 @@ class _SettingsViewState extends State<SettingsView> {
               runSpacing: 10,
               children: [
                 // «تلقائي» shows the icon the calendar is asking for today, not a generic mark.
-                _iconChip(t, st, 'auto', 'تلقائي', 'assets/icons/icon_${autoIconId(DateTime.now())}.png'),
+                _iconChip(t, st, 'auto', 'تلقائي', 'assets/icons/icon_${autoIconId(clockNow())}.png'),
                 for (final v in appIconVariants)
                   _iconChip(t, st, v.id, v.label, 'assets/icons/icon_${v.id}.png'),
               ],
@@ -507,7 +508,7 @@ class _SettingsViewState extends State<SettingsView> {
   }
 
   String _wIcon(int code) {
-    final h = DateTime.now().hour;
+    final h = clockNow().hour;
     final night = h < 6 || h >= 18;
     if (code <= 1) return night ? 'moon' : 'sun';
     if (code == 2) return night ? 'moon' : 'cloudSun';
@@ -524,7 +525,7 @@ class _SettingsViewState extends State<SettingsView> {
       if (src == null) return;
       final dir = await getApplicationSupportDirectory();
       // a new file name every time: a reused name can show the old picture from the cache
-      final dest = File('${dir.path}/widget-bg-${DateTime.now().millisecondsSinceEpoch}.jpg');
+      final dest = File('${dir.path}/widget-bg-${clockNow().millisecondsSinceEpoch}.jpg');
       await File(src).copy(dest.path);
       final old = _w.photo;
       _editW((c) {
@@ -551,7 +552,7 @@ class _SettingsViewState extends State<SettingsView> {
     var name = '';
     var cd = '';
     try {
-      final now = DateTime.now();
+      final now = clockNow();
       final st = SettingsStore.current;
       final y = computeDay(Loc.lat, Loc.lon, now.subtract(const Duration(days: 1)), st);
       final t0 = computeDay(Loc.lat, Loc.lon, now, st);

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:hijri/hijri_calendar.dart';
 
 import 'settings.dart';
+import './clock.dart';
 
 /// One launcher icon shipped in the APK (an activity-alias each, see AndroidManifest).
 class AppIconVariant {
@@ -54,7 +55,7 @@ class AppIcons {
 /// Switches the launcher icon to what the settings and today's Hijri date ask for.
 /// Cheap to call on every launch: it does nothing when the icon is already right.
 Future<bool> syncAppIcon({DateTime? now}) async {
-  final want = wantedIcon(SettingsStore.current, now ?? DateTime.now());
+  final want = wantedIcon(SettingsStore.current, now ?? clockNow());
   final have = await AppIcons.current();
   if (have == want) return false;
   return AppIcons.apply(want);

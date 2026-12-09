@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:baseera/app_icon.dart';
+import 'package:baseera/clock.dart';
 import 'package:baseera/asset_io.dart';
 import 'package:baseera/audio.dart';
 import 'package:baseera/main.dart';
@@ -47,6 +48,10 @@ Future<void> _fonts() async {
 }
 
 void main() {
+  // A still clock, so a golden never drifts with the wall clock.
+  setUp(() => testNow = DateTime(2026, 12, 9, 15, 21, 30));
+  tearDown(() => testNow = null);
+
   testWidgets('لقطات الشاشات', (tester) async {
     await _fonts();
     assetLoader = (p) async => File(p).readAsStringSync();

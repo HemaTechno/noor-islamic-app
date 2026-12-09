@@ -9,6 +9,7 @@ import '../icons.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets.dart';
+import '../clock.dart';
 
 const _key = 'salawat-v2';
 const _oldTotal = 'salawat-total';
@@ -36,7 +37,7 @@ class _St {
 }
 
 String _today() {
-  final d = DateTime.now();
+  final d = clockNow();
   return '${d.year}-${pad2(d.month)}-${pad2(d.day)}';
 }
 

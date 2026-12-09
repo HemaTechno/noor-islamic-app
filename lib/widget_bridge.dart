@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'location.dart';
 import 'prayer.dart';
 import 'settings.dart' hide fardKeys;
+import './clock.dart';
 
 /// The home-screen widgets are native RemoteViews: they cannot run Dart, so the app keeps one
 /// JSON blob in shared preferences (key `widget-v1`) and asks the launcher to redraw after it
@@ -77,7 +78,7 @@ Future<void> refreshWidgetWeather({bool force = false}) async {
   try {
     final p = await SharedPreferences.getInstance();
     final at = p.getInt('widget-weather-at') ?? 0;
-    final age = DateTime.now().millisecondsSinceEpoch - at;
+    final age = clockNow().millisecondsSinceEpoch - at;
     if (!force && age < 30 * 60 * 1000 && p.getString('widget-weather') != null) return;
     final uri = Uri.parse(
       'https://api.open-meteo.com/v1/forecast?latitude=${Loc.lat.toStringAsFixed(3)}'
@@ -92,7 +93,7 @@ Future<void> refreshWidgetWeather({bool force = false}) async {
     if (t is! num) return;
     final code = cur['weather_code'] is num ? (cur['weather_code'] as num).toInt() : 0;
     await p.setString('widget-weather', jsonEncode({'t': t.round(), 'c': code}));
-    await p.setInt('widget-weather-at', DateTime.now().millisecondsSinceEpoch);
+    await p.setInt('widget-weather-at', clockNow().millisecondsSinceEpoch);
   } catch (_) {}
 }
 
@@ -133,13 +134,13 @@ Future<void> pushWidgetData({
   int? wirdTarget,
 }) async {
   try {
-    final mins = next.time.difference(DateTime.now()).inMinutes;
+    final mins = next.time.difference(clockNow()).inMinutes;
     final cfg = SettingsStore.current.widget;
     final p = await SharedPreferences.getInstance();
     var weather = p.getString('widget-weather');
     final payload = <String, Object?>{
       'hijri': hijri,
-      'greg': gregDay(DateTime.now()),
+      'greg': gregDay(clockNow()),
       'city': city ?? cityLabel(),
       'next': next.key,
       'nextTime': fmtTime(next.time),
@@ -149,7 +150,7 @@ Future<void> pushWidgetData({
       },
       if (wirdTarget != null && wirdTarget > 0) 'wird': '${wirdDone ?? 0} / $wirdTarget',
       'style': widgetStyleJson(cfg),
-      'at': DateTime.now().millisecondsSinceEpoch,
+      'at': clockNow().millisecondsSinceEpoch,
     };
     if (weather != null) {
       try {

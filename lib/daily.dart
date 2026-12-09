@@ -9,6 +9,7 @@ import 'prayer.dart' show StreakStats;
 import 'theme.dart';
 import 'util.dart';
 import 'widgets.dart';
+import './clock.dart';
 
 /// حديث اليوم وآية اليوم وسلسلة الصلوات — the three cards main puts under the home shape.
 
@@ -46,7 +47,7 @@ class DailyHadithCard extends StatelessWidget {
         final list = snap.data;
         if (list == null || list.isEmpty) return const SizedBox.shrink();
         // The same hadith for the whole day, for everyone, then the next one tomorrow.
-        final days = DateTime.now().millisecondsSinceEpoch ~/ 86400000;
+        final days = clockNow().millisecondsSinceEpoch ~/ 86400000;
         final h = list[days % list.length];
         final src = 'رواه ${_books[h.b] ?? h.b}'
             '${h.n > 0 ? ' · ${ar('${h.n}')}' : ''}'
@@ -132,7 +133,7 @@ class _AyahOfDayCardState extends State<AyahOfDayCard> {
       builder: (ctx, snap) {
         final list = snap.data;
         if (list == null || list.isEmpty) return const SizedBox.shrink();
-        final days = DateTime.now().millisecondsSinceEpoch ~/ 86400000;
+        final days = clockNow().millisecondsSinceEpoch ~/ 86400000;
         final a = list[days % list.length];
         return Padding(
           padding: const EdgeInsets.only(top: 12),

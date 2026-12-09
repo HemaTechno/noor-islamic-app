@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import 'icons.dart';
 import 'theme.dart';
 import 'util.dart';
+import './clock.dart';
 
 /// كارت التاريخ الهجري — the hijri day and month big, the hijri year under it, then the Gregorian
 /// date, with a crescent in a soft glow. The card itself is what gets shared as an image.
@@ -37,7 +38,7 @@ class _HijriDateCardState extends State<HijriDateCard> {
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       if (bytes == null) return;
       final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/baseera-hijri-${DateTime.now().millisecondsSinceEpoch}.png');
+      final file = File('${dir.path}/baseera-hijri-${clockNow().millisecondsSinceEpoch}.png');
       await file.writeAsBytes(bytes.buffer.asUint8List());
       await SharePlus.instance.share(ShareParams(
         files: [XFile(file.path)],
@@ -53,7 +54,7 @@ class _HijriDateCardState extends State<HijriDateCard> {
   @override
   Widget build(BuildContext context) {
     final t = widget.t;
-    final now = widget.now ?? DateTime.now();
+    final now = widget.now ?? clockNow();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

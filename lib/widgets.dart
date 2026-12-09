@@ -92,7 +92,8 @@ class Glass extends StatelessWidget {
       ),
     );
     if (onTap == null) return body;
-    return GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: body);
+    // Every tappable surface answers the finger the same way.
+    return Pressable(onTap: onTap, child: body);
   }
 }
 

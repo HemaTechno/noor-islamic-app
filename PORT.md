@@ -341,3 +341,10 @@ widget through the `style` block of the `widget-v1` JSON:
   not said twice. Per-surah rows keep their percent + TideBar.
 - Render hook `quranTestBulk` (like `quranTestPlaying`) lets the goldens show the panel at a fixed
   point.
+
+## Press feedback and a still clock (unreleased)
+- `Pressable` now backs every tappable `Glass`, so any card gives a little under the finger and
+  springs back, the same everywhere. Nothing moves at rest, so no golden changes.
+- `lib/clock.dart`: `clockNow()` replaced every `DateTime.now()` in the app. Production behaviour is
+  identical; the golden test pins `testNow` to one instant so the renders stop drifting with the
+  wall clock (they used to fail on every run as the countdown moved).

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import './clock.dart';
 
 /// The six prayer keys, in the order the app shows them.
 const prayerNames = <String, String>{
@@ -49,7 +50,7 @@ String fmtHM(int h, int m) {
 
 /// yyyy-m-d, the key the app has always used for a day.
 String dayKey([DateTime? d]) {
-  final x = d ?? DateTime.now();
+  final x = d ?? clockNow();
   return '${x.year}-${x.month}-${x.day}';
 }
 

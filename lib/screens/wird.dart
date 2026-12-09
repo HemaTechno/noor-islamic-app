@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../util.dart';
 import '../widgets.dart';
 import '../wird.dart' as wd;
+import '../clock.dart';
 
 /// Seeded by the render tests only, so the group card can be looked at without a server.
 wd.WardGroup? wirdTestGroup;
@@ -96,7 +97,7 @@ class _WirdViewState extends State<WirdView> {
       // النصيب بيتثبت من السيرفر؛ بنحفظه لكل يوم فالورد الشخصي بيتحاسب على اللي اتطلب منه
       // في اليوم ده، مش على رقم اتغيّر بعدين.
       if (grp.goal != null && grp.share != null) pushed.goals[wd.todayKey()] = grp.share!;
-      pushed.group = (code: g.code, memberId: g.memberId, name: g.name, lastSync: DateTime.now().millisecondsSinceEpoch);
+      pushed.group = (code: g.code, memberId: g.memberId, name: g.name, lastSync: clockNow().millisecondsSinceEpoch);
       final next = await wd.saveWird(pushed);
       if (!mounted) return;
       setState(() {
@@ -164,7 +165,7 @@ class _WirdViewState extends State<WirdView> {
       final r = await wd.createGroup(_gName.text.trim().isEmpty ? 'ورد' : _gName.text.trim(),
           _me.text.trim().isEmpty ? 'أنا' : _me.text.trim(), _goalDraft);
       final w = _w!;
-      w.group = (code: r.code, memberId: r.memberId, name: _gName.text.trim(), lastSync: DateTime.now().millisecondsSinceEpoch);
+      w.group = (code: r.code, memberId: r.memberId, name: _gName.text.trim(), lastSync: clockNow().millisecondsSinceEpoch);
       final next = await wd.saveWird(w);
       if (!mounted) return;
       setState(() {
@@ -190,7 +191,7 @@ class _WirdViewState extends State<WirdView> {
     try {
       final r = await wd.joinGroup(c, _me.text.trim().isEmpty ? 'أنا' : _me.text.trim());
       final w = _w!;
-      w.group = (code: r.code, memberId: r.memberId, name: r.group.name, lastSync: DateTime.now().millisecondsSinceEpoch);
+      w.group = (code: r.code, memberId: r.memberId, name: r.group.name, lastSync: clockNow().millisecondsSinceEpoch);
       final next = await wd.saveWird(w);
       if (!mounted) return;
       setState(() {

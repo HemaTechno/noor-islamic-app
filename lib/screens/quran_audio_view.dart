@@ -15,6 +15,7 @@ import '../quran_full.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets.dart';
+import '../clock.dart';
 
 /// Render tests only: shows the player bar with a fake position, without a player.
 int? quranTestPlaying;
@@ -222,13 +223,13 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       _player?.setSleepTimer(null);
       return;
     }
-    setState(() => _sleepAt = DateTime.now().millisecondsSinceEpoch + minutes * 60000);
+    setState(() => _sleepAt = clockNow().millisecondsSinceEpoch + minutes * 60000);
     // the service owns the timer, so it still stops after the app is closed
     _player?.setSleepTimer(Duration(minutes: minutes));
     _sleepTick = Timer.periodic(const Duration(seconds: 15), (tm) {
       final at = _sleepAt;
       if (at == null) return;
-      if (DateTime.now().millisecondsSinceEpoch >= at) {
+      if (clockNow().millisecondsSinceEpoch >= at) {
         tm.cancel();
         if (mounted) setState(() => _sleepAt = null);
       } else if (mounted) {
@@ -342,7 +343,7 @@ class _QuranAudioViewState extends State<QuranAudioView> {
   /// The recitation widget only needs a refresh every few seconds, not on every tick.
   void _pushWidget({bool force = false}) {
     if (!audioPlugin) return;
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = clockNow().millisecondsSinceEpoch;
     if (!force && now - _lastWidgetPush < 5000) return;
     _lastWidgetPush = now;
     final n = _cur;
@@ -396,7 +397,7 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                       Expanded(
                         child: Text(
                           _sleepAt != null
-                              ? 'هيقف بعد ${ar((( _sleepAt! - DateTime.now().millisecondsSinceEpoch) / 60000).ceil().clamp(1, 999))} د'
+                              ? 'هيقف بعد ${ar((( _sleepAt! - clockNow().millisecondsSinceEpoch) / 60000).ceil().clamp(1, 999))} د'
                               : 'مؤقت النوم',
                           style: TextStyle(color: _sleepAt != null ? t.gold : t.muted, fontSize: 12.5),
                         ),
