@@ -27,8 +27,8 @@ const _adhans = <({String id, String label})>[
   (id: 'none', label: 'بدون صوت'),
 ];
 
-const _appVersion = '0.5.0';
-const _appBuild = '249';
+const _appVersion = '0.6.0';
+const _appBuild = '250';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
