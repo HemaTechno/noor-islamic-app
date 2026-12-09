@@ -20,6 +20,16 @@ class Notify {
   static final FlutterLocalNotificationsPlugin _p = FlutterLocalNotificationsPlugin();
   static bool ready = false;
 
+  /// The last thing that went wrong, in plain words. Every notification call used to swallow
+  /// its error, so a phone that refused to post one looked exactly like an app that never
+  /// tried. The settings screen shows this line.
+  static String lastError = '';
+
+  static void _note(String where, Object e) {
+    lastError = '$where: $e';
+    debugPrint(lastError);
+  }
+
   static Future<void> init() async {
     tzdata.initializeTimeZones();
     try {
@@ -31,6 +41,78 @@ class Notify {
     const android = AndroidInitializationSettings('@drawable/ic_notification');
     await _p.initialize(settings: const InitializationSettings(android: android));
     ready = true;
+  }
+
+  /// Schedules one notification. Exact first; if the phone refuses the exact alarm, the same
+  /// notification is scheduled inexactly instead of being dropped. Losing a minute beats
+  /// losing the reminder.
+  static Future<bool> _sched({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime at,
+    required NotificationDetails details,
+  }) async {
+    if (!ready) {
+      lastError = 'الإشعارات لسه ما اتهيأتش';
+      return false;
+    }
+    final when = tz.TZDateTime.from(at, tz.local);
+    try {
+      await _p.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: when,
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      );
+      return true;
+    } catch (e) {
+      _note('exact $id', e);
+      try {
+        await _p.zonedSchedule(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: when,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+        return true;
+      } catch (e2) {
+        _note('inexact $id', e2);
+        return false;
+      }
+    }
+  }
+
+  /// Posts one notification right now, so the settings screen can say whether this phone
+  /// lets بصيرة post at all, instead of leaving him to guess.
+  static Future<bool> testNow() async {
+    if (!ready) return false;
+    try {
+      await _p.show(
+        id: 8801,
+        title: 'بصيرة · تجربة إشعار',
+        body: 'لو قريت ده، الإشعارات شغالة على الموبايل ده.',
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'status_next',
+            'الصلاة القادمة',
+            channelDescription: 'إشعار ثابت فيه الصلاة القادمة والوقت الفاضل عليها وعلى الإقامة',
+            importance: Importance.high,
+            priority: Priority.high,
+            playSound: false,
+          ),
+        ),
+      );
+      lastError = '';
+      return true;
+    } catch (e) {
+      _note('test', e);
+      return false;
+    }
   }
 
   static AndroidFlutterLocalNotificationsPlugin? get _android =>
@@ -268,48 +350,41 @@ class Notify {
         if (!at.isAfter(now)) continue;
         final id = i * 10 + j;
         try {
-          await _p.zonedSchedule(
+          await _sched(
             id: id,
             title: 'صلاة ${prayerNames[k]}',
             body: 'حان الآن وقت صلاة ${prayerNames[k]}',
-            scheduledDate: tz.TZDateTime.from(at, tz.local),
-            notificationDetails: _adhanDetails((s.sound[k] ?? 'default')),
-            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+            at: at,
+            details: _adhanDetails((s.sound[k] ?? 'default')),
           );
           // Iqama: the adhan plus the minutes set for this prayer. Nothing used to be
           // scheduled here at all, so iqama never fired.
           if (s.iqamaOn) {
             final iq = at.add(Duration(minutes: s.iqamaMins[k] ?? 15));
             if (iq.isAfter(now)) {
-              try {
-                await _p.zonedSchedule(
-                  id: 900 + id,
-                  title: 'إقامة صلاة ${prayerNames[k]}',
-                  body: 'حان الآن وقت إقامة صلاة ${prayerNames[k]}',
-                  scheduledDate: tz.TZDateTime.from(iq, tz.local),
-                  notificationDetails: _iqamaDetails(s.iqamaSound, s.iqamaTone),
-                  androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-                );
-              } catch (e) {
-                debugPrint('iqama $k: $e');
-              }
+              await _sched(
+                id: 900 + id,
+                title: 'إقامة صلاة ${prayerNames[k]}',
+                body: 'حان الآن وقت إقامة صلاة ${prayerNames[k]}',
+                at: iq,
+                details: _iqamaDetails(s.iqamaSound, s.iqamaTone),
+              );
             }
           }
           if (s.preMin > 0) {
             final before = at.subtract(Duration(minutes: s.preMin));
             if (before.isAfter(now)) {
-              await _p.zonedSchedule(
+              await _sched(
                 id: 500 + id,
                 title: 'قبل صلاة ${prayerNames[k]}',
                 body: 'فاضل ${ar('${s.preMin}')} دقيقة على صلاة ${prayerNames[k]}',
-                scheduledDate: tz.TZDateTime.from(before, tz.local),
-                notificationDetails: _reminderDetails,
-                androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+                at: before,
+                details: _reminderDetails,
               );
             }
           }
         } catch (e) {
-          debugPrint('schedule $k: $e');
+          _note('schedule $k', e);
         }
       }
     }

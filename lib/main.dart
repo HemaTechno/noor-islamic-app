@@ -172,6 +172,11 @@ class _BaseeraAppState extends State<BaseeraApp> {
       }
     } catch (_) {}
     try {
+      // A fresh Android 13+ install has no notification permission until the app asks. Without
+      // this the whole app is silent and looks broken, which is exactly how it looked.
+      try {
+        if (!await Notify.notificationsAllowed()) await Notify.askPermission();
+      } catch (_) {}
       if (await Loc.refresh()) {
         try {
           await Notify.reschedule(SettingsStore.current, Loc.lat, Loc.lon);

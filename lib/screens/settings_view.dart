@@ -1305,9 +1305,30 @@ class _SettingsViewState extends State<SettingsView> {
               ));
             }),
             _pill(t, 'صلاحيات الإشعارات', () => showPermissionSheet(context, t)),
+            // The one question that settles "the phone blocks it" versus "the app never sent
+            // it": post one now and say what happened.
+            _pill(t, 'جرّب إشعار دلوقتي', () async {
+              final ok = await Notify.testNow();
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(ok
+                    ? 'اتبعت. لو مش ظاهر، الإشعارات مقفولة للتطبيق من إعدادات الموبايل.'
+                    : 'مقدرتش أبعت: ${Notify.lastError}'),
+              ));
+              setState(() {});
+            }),
           ],
         ),
       ),
+      if (Notify.lastError.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+          child: Text(
+            'آخر خطأ في الإشعارات: ${Notify.lastError}',
+            textDirection: TextDirection.ltr,
+            style: TextStyle(color: t.muted, fontSize: 11),
+          ),
+        ),
       Section('معلومات', icon: 'info', t: t),
       Glass(
         t: t,
