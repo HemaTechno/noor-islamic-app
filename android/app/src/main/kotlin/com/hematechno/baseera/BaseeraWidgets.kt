@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.view.KeyEvent
 import android.widget.RemoteViews
 import org.json.JSONObject
 
@@ -78,18 +79,56 @@ object Widgets {
         return rv
     }
 
+    /** A widget button is a media button: the audio service already listens for those, so the
+     *  play/pause and skip controls work even when the app is closed. */
+    fun mediaButton(ctx: Context, key: Int, id: Int): PendingIntent {
+        val i = Intent(Intent.ACTION_MEDIA_BUTTON)
+        i.setClass(ctx, com.ryanheise.audioservice.MediaButtonReceiver::class.java)
+        i.putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, key))
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+        return PendingIntent.getBroadcast(ctx, id, i, flags)
+    }
+
+    fun buildQuran(ctx: Context): RemoteViews {
+        val rv = RemoteViews(ctx.packageName, R.layout.widget_quran)
+        val d = WidgetData.read(ctx)
+        val q = d?.optJSONObject("quran")
+        rv.setTextViewText(R.id.w_q_title, q?.optString("title")?.takeIf { it.isNotEmpty() } ?: "تلاوة القرآن")
+        rv.setTextViewText(R.id.w_q_reciter, q?.optString("reciter") ?: "اختر سورة من التطبيق")
+        rv.setProgressBar(R.id.w_q_progress, 100, q?.optInt("progress", 0) ?: 0, false)
+        val playing = q?.optBoolean("playing", false) ?: false
+        rv.setImageViewResource(
+            R.id.w_q_toggle,
+            if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
+        )
+        rv.setOnClickPendingIntent(R.id.w_q_toggle, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 11))
+        rv.setOnClickPendingIntent(R.id.w_q_prev, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS, 12))
+        rv.setOnClickPendingIntent(R.id.w_q_next, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_NEXT, 13))
+        rv.setOnClickPendingIntent(R.id.w_root, openApp(ctx))
+        return rv
+    }
+
     fun refreshAll(ctx: Context) {
         val mgr = AppWidgetManager.getInstance(ctx)
         val p = mgr.getAppWidgetIds(ComponentName(ctx, PrayerWidgetProvider::class.java))
         if (p.isNotEmpty()) mgr.updateAppWidget(p, buildPrayer(ctx))
         val a = mgr.getAppWidgetIds(ComponentName(ctx, AllWidgetProvider::class.java))
         if (a.isNotEmpty()) mgr.updateAppWidget(a, buildAll(ctx))
+        val q = mgr.getAppWidgetIds(ComponentName(ctx, QuranWidgetProvider::class.java))
+        if (q.isNotEmpty()) mgr.updateAppWidget(q, buildQuran(ctx))
     }
 }
 
 class PrayerWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
         mgr.updateAppWidget(ids, Widgets.buildPrayer(context))
+    }
+}
+
+class QuranWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
+        mgr.updateAppWidget(ids, Widgets.buildQuran(context))
     }
 }
 

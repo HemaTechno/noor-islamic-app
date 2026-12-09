@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../audio.dart';
 import '../icons.dart';
 import '../player.dart';
+import '../widget_bridge.dart';
 import '../motion.dart';
 import '../quran_audio.dart';
 import '../quran_full.dart';
@@ -43,6 +44,7 @@ class _QuranAudioViewState extends State<QuranAudioView> {
   int? _sleepAt;
   Timer? _sleepTick;
   bool _bulk = false;
+  int _lastWidgetPush = 0;
   bool _stopBulk = false;
   ({int done, int total})? _bulkAt;
 
@@ -63,16 +65,19 @@ class _QuranAudioViewState extends State<QuranAudioView> {
     _player = p;
     _subs.add(p.positions.listen((v) {
       if (mounted) setState(() => _pos = v);
+      _pushWidget();
     }));
     _subs.add(p.durations.listen((d) {
       if (d != null && mounted) setState(() => _dur = d);
     }));
     _subs.add(p.playingStream.listen((v) {
       if (mounted) setState(() => _playing = v);
+      _pushWidget(force: true);
     }));
     _subs.add(p.mediaItem.listen((m) {
       final n = m?.extras?['n'];
       if (n is int && mounted) setState(() => _cur = n);
+      _pushWidget(force: true);
     }));
   }
 
@@ -323,6 +328,18 @@ class _QuranAudioViewState extends State<QuranAudioView> {
   String _fmt(Duration d) {
     final s = d.inSeconds < 0 ? 0 : d.inSeconds;
     return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  }
+
+  /// The recitation widget only needs a refresh every few seconds, not on every tick.
+  void _pushWidget({bool force = false}) {
+    if (!audioPlugin) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (!force && now - _lastWidgetPush < 5000) return;
+    _lastWidgetPush = now;
+    final n = _cur;
+    if (n <= 0 || n > Quran.surahs.length) return;
+    final pct = _dur.inMilliseconds > 0 ? (_pos.inMilliseconds / _dur.inMilliseconds).clamp(0.0, 1.0) : 0.0;
+    pushQuranNow(title: Quran.surahs[n - 1].name, reciter: _recName, playing: _playing, progress: pct);
   }
 
   @override

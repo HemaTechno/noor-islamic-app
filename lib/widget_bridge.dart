@@ -38,7 +38,16 @@ Future<void> pushWidgetData({
     if (json == _last) return;
     _last = json;
     final p = await SharedPreferences.getInstance();
-    await p.setString('widget-v1', json);
+    // keep whatever the recitation side last wrote
+    final old = p.getString('widget-v1');
+    var merged = payload;
+    if (old != null) {
+      try {
+        final m = jsonDecode(old);
+        if (m is Map<String, dynamic> && m['quran'] != null) merged = {...payload, 'quran': m['quran']};
+      } catch (_) {}
+    }
+    await p.setString('widget-v1', jsonEncode(merged));
     await widgetChannel.invokeMethod<void>('refresh');
   } catch (_) {
     // a widget that cannot refresh must never break the prayer screen
@@ -53,4 +62,32 @@ Future<bool> pinWidget(String provider) async {
   } catch (_) {
     return false;
   }
+}
+
+/// The recitation widget mirrors whatever the player is doing right now.
+Future<void> pushQuranNow({
+  required String title,
+  required String reciter,
+  required bool playing,
+  required double progress,
+}) async {
+  try {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString('widget-v1');
+    Map<String, dynamic> m = {};
+    if (raw != null) {
+      try {
+        final d = jsonDecode(raw);
+        if (d is Map<String, dynamic>) m = d;
+      } catch (_) {}
+    }
+    m['quran'] = {
+      'title': title,
+      'reciter': reciter,
+      'playing': playing,
+      'progress': (progress * 100).clamp(0, 100).round(),
+    };
+    await p.setString('widget-v1', jsonEncode(m));
+    await widgetChannel.invokeMethod<void>('refresh');
+  } catch (_) {}
 }

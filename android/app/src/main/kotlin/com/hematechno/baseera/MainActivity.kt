@@ -31,6 +31,7 @@ class MainActivity : AudioServiceActivity() {
         val cls = when (provider) {
             "PrayerWidgetProvider" -> PrayerWidgetProvider::class.java
             "AllWidgetProvider" -> AllWidgetProvider::class.java
+            "QuranWidgetProvider" -> QuranWidgetProvider::class.java
             else -> return false
         }
         val mgr = AppWidgetManager.getInstance(this)

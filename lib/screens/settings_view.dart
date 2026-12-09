@@ -461,11 +461,12 @@ class _SettingsViewState extends State<SettingsView> {
               children: [
                 pill('ويدجت الصلاة', 'PrayerWidgetProvider'),
                 pill('الويدجت الشاملة', 'AllWidgetProvider'),
+                pill('ويدجت التلاوة', 'QuranWidgetProvider'),
               ],
             ),
             const SizedBox(height: 4),
             Text(
-              'ويدجت مشغّل التلاوة لسه مش موجود.',
+              'ويدجت التلاوة بيشغّل ويوقف ويغيّر السورة من على الشاشة نفسها.',
               textAlign: TextAlign.right,
               style: TextStyle(color: t.muted, fontSize: 12),
             ),

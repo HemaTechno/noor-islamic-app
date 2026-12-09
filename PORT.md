@@ -181,3 +181,13 @@ the look matters). Plan:
   (file_picker 13 static API) and writes the entries back, then reloads SettingsStore.
 - NOT done: main's encrypted "save now" (Keystore passkey) — this port stores plainly and does not
   encrypt at rest, by decision after the Huawei Keystore freeze. Say so if asked about encryption.
+
+## Recitation widget (QuranWidgetProvider) — done
+- layout/widget_quran.xml: surah title, reciter, progress bar, prev / play-pause / next.
+- Its buttons are Android media-button broadcasts aimed at audio_service's MediaButtonReceiver, so
+  play/pause and skip work from the home screen with the app closed.
+- Dart writes the now-playing state into the same widget JSON (`quran` object) at most every 5 s and
+  on every play/pause/surah change (lib/widget_bridge.dart pushQuranNow).
+- Settings widget tab has the third pill.
+- NOT verified: the RemoteViews look, and whether the media-button broadcast really drives the service
+  from a widget. That needs a phone.

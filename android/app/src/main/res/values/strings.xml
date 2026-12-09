@@ -3,4 +3,5 @@
     <string name="app_name">Basira</string>
     <string name="widget_prayer_desc">Next prayer and its countdown</string>
     <string name="widget_all_desc">Prayer times and the daily wird</string>
+    <string name="widget_quran_desc">The recitation player</string>
 </resources>

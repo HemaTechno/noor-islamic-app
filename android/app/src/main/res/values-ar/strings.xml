@@ -3,4 +3,5 @@
     <string name="app_name">بصيرة</string>
     <string name="widget_prayer_desc">الصلاة القادمة والعدّاد</string>
     <string name="widget_all_desc">المواقيت وورد النهاردة</string>
+    <string name="widget_quran_desc">مشغّل التلاوة</string>
 </resources>
