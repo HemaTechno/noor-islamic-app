@@ -2,14 +2,23 @@ package com.hematechno.baseera
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.view.View
 import android.view.KeyEvent
 import android.widget.RemoteViews
 import org.json.JSONObject
+import java.io.File
 
 /** The JSON blob the Dart side keeps in shared preferences (key widget-v1). */
 object WidgetData {
@@ -42,6 +51,58 @@ object WidgetData {
     }
 }
 
+private fun parseColor(hex: String?, fallback: Int): Int = try {
+    Color.parseColor(hex ?: "")
+} catch (e: Exception) {
+    fallback
+}
+
+/** The card itself: a rounded rect in the chosen colour and opacity, or the chosen photo dimmed. */
+private fun bgBitmap(ctx: Context, st: JSONObject?): Bitmap {
+    val w = 600
+    val h = 320
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val density = ctx.resources.displayMetrics.density
+    val radius = (st?.optInt("radius", 28) ?: 28).toFloat() * density / 2f
+    val path = Path()
+    path.addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), radius, radius, Path.Direction.CW)
+    c.clipPath(path)
+    var drew = false
+    val photo = st?.optString("photo")
+    if (!photo.isNullOrEmpty()) {
+        val f = File(photo)
+        if (f.exists()) {
+            val opts = BitmapFactory.Options()
+            opts.inSampleSize = 2
+            val b = BitmapFactory.decodeFile(photo, opts)
+            if (b != null) {
+                c.drawBitmap(b, null, RectF(0f, 0f, w.toFloat(), h.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
+                c.drawColor(Color.argb(110, 0, 0, 0))
+                drew = true
+            }
+        }
+    }
+    if (!drew) {
+        val bg = parseColor(st?.optString("bg"), Color.parseColor("#0F1D3A"))
+        val alpha = st?.optInt("alpha", 235) ?: 235
+        c.drawColor(Color.argb(alpha, Color.red(bg), Color.green(bg), Color.blue(bg)))
+    }
+    return bmp
+}
+
+private fun applyStyle(rv: RemoteViews, ctx: Context, d: JSONObject?, textIds: IntArray, accentIds: IntArray, hijriId: Int?) {
+    val st = d?.optJSONObject("style")
+    rv.setImageViewBitmap(R.id.w_bg, bgBitmap(ctx, st))
+    val text = parseColor(st?.optString("text"), Color.parseColor("#F4F2EA"))
+    val accent = parseColor(st?.optString("accent"), Color.parseColor("#D9B36A"))
+    for (id in textIds) rv.setTextColor(id, text)
+    for (id in accentIds) rv.setTextColor(id, accent)
+    if (hijriId != null && st != null && !st.optBoolean("showHijri", true)) {
+        rv.setViewVisibility(hijriId, View.GONE)
+    }
+}
+
 object Widgets {
     fun openApp(ctx: Context): PendingIntent {
         val i = Intent(ctx, MainActivity::class.java)
@@ -58,6 +119,7 @@ object Widgets {
         rv.setTextViewText(R.id.w_next_time, d?.optString("nextTime") ?: "--:--")
         rv.setTextViewText(R.id.w_next_in, WidgetData.countdown(d?.optInt("nextIn", 0) ?: 0))
         rv.setTextViewText(R.id.w_hijri, d?.optString("hijri") ?: "")
+        applyStyle(rv, ctx, d, intArrayOf(R.id.w_next_label, R.id.w_hijri), intArrayOf(R.id.w_next_time, R.id.w_next_in), R.id.w_hijri)
         rv.setOnClickPendingIntent(R.id.w_root, openApp(ctx))
         return rv
     }
@@ -75,6 +137,12 @@ object Widgets {
         rv.setTextViewText(R.id.w_maghrib, times?.optString("maghrib") ?: "--:--")
         rv.setTextViewText(R.id.w_isha, times?.optString("isha") ?: "--:--")
         rv.setTextViewText(R.id.w_wird, d?.optString("wird") ?: "")
+        applyStyle(
+            rv, ctx, d,
+            intArrayOf(R.id.w_next_label, R.id.w_hijri, R.id.w_fajr, R.id.w_dhuhr, R.id.w_asr, R.id.w_maghrib, R.id.w_isha),
+            intArrayOf(R.id.w_next_time, R.id.w_wird),
+            R.id.w_hijri
+        )
         rv.setOnClickPendingIntent(R.id.w_root, openApp(ctx))
         return rv
     }
@@ -102,6 +170,7 @@ object Widgets {
             R.id.w_q_toggle,
             if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
         )
+        applyStyle(rv, ctx, d, intArrayOf(R.id.w_q_title), intArrayOf(R.id.w_q_reciter), null)
         rv.setOnClickPendingIntent(R.id.w_q_toggle, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 11))
         rv.setOnClickPendingIntent(R.id.w_q_prev, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS, 12))
         rv.setOnClickPendingIntent(R.id.w_q_next, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_NEXT, 13))

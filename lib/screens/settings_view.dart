@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../audio.dart';
@@ -473,7 +476,129 @@ class _SettingsViewState extends State<SettingsView> {
           ],
         ),
       ),
+      const SizedBox(height: 12),
+      Glass(
+        t: t,
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('شكل الكارت', style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w600)),
+            _label(t, 'لون الكارت'),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final c in const ['#0F1D3A', '#0C1216', '#101820', '#1E3A34', '#1B1206', '#000000'])
+                  _swatch(t, c, SettingsStore.current.widget.bg == c, () {
+                    SettingsStore.current.widget.bg = c;
+                    _saveWidget();
+                  }),
+              ],
+            ),
+            _label(t, 'الشفافية'),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final o in const [('معتم', 235), ('وسط', 160), ('شفاف', 60)])
+                  Chip2(o.$1, t: t, on: SettingsStore.current.widget.alpha == o.$2, onTap: () {
+                    SettingsStore.current.widget.alpha = o.$2;
+                    _saveWidget();
+                  }),
+              ],
+            ),
+            _label(t, 'لون الخط'),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final c in const ['#FFFFFF', '#F4F2EA', '#E8E2D0', '#D9B36A'])
+                  _swatch(t, c, SettingsStore.current.widget.text == c, () {
+                    SettingsStore.current.widget.text = c;
+                    _saveWidget();
+                  }),
+              ],
+            ),
+            _label(t, 'لون التمييز'),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final c in const ['#D9B36A', '#3FA98C', '#FFFFFF', '#E2765E'])
+                  _swatch(t, c, SettingsStore.current.widget.accent == c, () {
+                    SettingsStore.current.widget.accent = c;
+                    _saveWidget();
+                  }),
+              ],
+            ),
+            ToggleRow(
+              label: 'التاريخ الهجري في الكارت',
+              value: SettingsStore.current.widget.showHijri,
+              onChange: (v) {
+                SettingsStore.current.widget.showHijri = v;
+                _saveWidget();
+              },
+              t: t,
+            ),
+            _label(t, 'صورة خلفية للويدجت'),
+            Wrap(
+              spacing: 8,
+              children: [
+                _pill(t, SettingsStore.current.widget.photo == null ? 'اختار صورة' : 'غيّر الصورة', () async {
+                  final picked = await FilePicker.pickFiles(type: FileType.image);
+                  if (picked.isEmpty) return;
+                  final src = picked.first.path;
+                  if (src == null) return;
+                  try {
+                    final dir = await getApplicationSupportDirectory();
+                    final dest = File('${dir.path}/widget-bg.jpg');
+                    await File(src).copy(dest.path);
+                    SettingsStore.current.widget.photo = dest.path;
+                    _saveWidget();
+                  } catch (_) {
+                    if (mounted) _say('مش عارف أحفظ الصورة، جرّب صورة تانية');
+                  }
+                }),
+                if (SettingsStore.current.widget.photo != null)
+                  _pill(t, 'شيل الصورة', () {
+                    SettingsStore.current.widget.photo = null;
+                    _saveWidget();
+                  }),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'التعديل بيتحفظ ويظهر على الويدجت على طول.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 11.5),
+            ),
+          ],
+        ),
+      ),
     ];
+  }
+
+  void _saveWidget() {
+    SettingsStore.save();
+    pushWidgetStyle();
+    if (mounted) setState(() {});
+  }
+
+  Widget _swatch(AppTheme t, String hex, bool on, VoidCallback onTap) {
+    final c = Color(int.parse('FF${hex.substring(1)}', radix: 16));
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: c,
+          shape: BoxShape.circle,
+          border: Border.all(color: on ? t.gold : t.glassBorder, width: on ? 2.5 : 1),
+        ),
+        child: on ? Center(child: AppIcon('check', size: 15, color: c.computeLuminance() > 0.6 ? Colors.black : Colors.white)) : null,
+      ),
+    );
   }
 
   List<Widget> _more(AppTheme t) {
@@ -553,7 +678,7 @@ class _SettingsViewState extends State<SettingsView> {
     ];
   }
 
-  Widget _pill(AppTheme t, String label, Future<void> Function() onTap) => GestureDetector(
+  Widget _pill(AppTheme t, String label, void Function() onTap) => GestureDetector(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),

@@ -191,3 +191,15 @@ the look matters). Plan:
 - Settings widget tab has the third pill.
 - NOT verified: the RemoteViews look, and whether the media-button broadcast really drives the service
   from a widget. That needs a phone.
+
+## Widget style (colour, opacity, text colour, accent, photo) — done
+- WidgetCfg was already ported in lib/settings.dart; the payload now carries a `style` copy, and
+  pushWidgetStyle() rewrites it when the person changes something in the widget tab.
+- Layouts are a FrameLayout with a w_bg ImageView behind the content; Kotlin draws a rounded-rect
+  bitmap in the chosen colour/opacity, or the chosen photo dimmed, so corners and alpha survive
+  RemoteViews. Text and accent colours are applied per widget, and the hijri line hides when off.
+- Settings > الويدجت: colour swatches for card/text/accent, opacity chips (معتم/وسط/شفاف), the hijri
+  toggle, and a photo picker that copies the picture into app storage.
+- NOT done from main's widget tab: photo crop/zoom (photoZoom/X/Y), font choice (Ruqaa/Amiri), icon
+  style, per-row toggles, city/weather lines (no weather data in the widget), separate styles for the
+  prayer-row and marker widgets, and the live preview card.

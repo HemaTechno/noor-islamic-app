@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'prayer.dart';
+import 'settings.dart' hide fardKeys;
 
 /// The home-screen widgets are native RemoteViews: they cannot run Dart, so the app keeps one
 /// JSON blob in shared preferences (key `widget-v1`) and asks the launcher to redraw after it
@@ -22,6 +23,7 @@ Future<void> pushWidgetData({
 }) async {
   try {
     final mins = next.time.difference(DateTime.now()).inMinutes;
+    final cfg = SettingsStore.current.widget;
     final payload = <String, Object?>{
       'hijri': hijri,
       'city': city,
@@ -32,6 +34,16 @@ Future<void> pushWidgetData({
         for (final k in fardKeys) k: fmtTime(today[k]),
       },
       if (wirdTarget != null && wirdTarget > 0) 'wird': '${wirdDone ?? 0} / $wirdTarget',
+      'style': {
+        'bg': cfg.bg,
+        'alpha': cfg.alpha,
+        'radius': cfg.radius,
+        'text': cfg.text,
+        'accent': cfg.accent,
+        'showHijri': cfg.showHijri,
+        'showGreg': cfg.showGreg,
+        'photo': cfg.photo,
+      },
       'at': DateTime.now().millisecondsSinceEpoch,
     };
     final json = jsonEncode(payload);
@@ -86,6 +98,35 @@ Future<void> pushQuranNow({
       'reciter': reciter,
       'playing': playing,
       'progress': (progress * 100).clamp(0, 100).round(),
+    };
+    await p.setString('widget-v1', jsonEncode(m));
+    await widgetChannel.invokeMethod<void>('refresh');
+  } catch (_) {}
+}
+
+/// The widget's colours and photo live in the settings, so the payload carries a copy of them.
+/// Called when the person changes them in the widget tab.
+Future<void> pushWidgetStyle() async {
+  try {
+    final cfg = SettingsStore.current.widget;
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString('widget-v1');
+    Map<String, dynamic> m = {};
+    if (raw != null) {
+      try {
+        final d = jsonDecode(raw);
+        if (d is Map<String, dynamic>) m = d;
+      } catch (_) {}
+    }
+    m['style'] = {
+      'bg': cfg.bg,
+      'alpha': cfg.alpha,
+      'radius': cfg.radius,
+      'text': cfg.text,
+      'accent': cfg.accent,
+      'showHijri': cfg.showHijri,
+      'showGreg': cfg.showGreg,
+      'photo': cfg.photo,
     };
     await p.setString('widget-v1', jsonEncode(m));
     await widgetChannel.invokeMethod<void>('refresh');
