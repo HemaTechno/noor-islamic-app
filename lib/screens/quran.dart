@@ -794,12 +794,6 @@ class _MushafPageState extends State<_MushafPage> {
                       const Spacer(),
                       Text(items.isEmpty ? '' : items.first.s.shortName,
                           style: TextStyle(fontFamily: 'AmiriQuran', color: t.gold, fontSize: 19)),
-                      const Spacer(),
-                      Text('۞',
-                          style: TextStyle(
-                              fontFamily: 'AmiriQuran',
-                              color: t.gold.withValues(alpha: 0.7),
-                              fontSize: 14)),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -814,15 +808,27 @@ class _MushafPageState extends State<_MushafPage> {
                       // line boundary instead of slicing the next line through its glyphs.
                       final lineH = size * 2;
                       final rows = (box.maxHeight / lineH).floor().clamp(1, 1000);
+                      // A short page sits in the middle of the sheet the way a printed page
+                      // does. The half-line at the bottom is the leading under the last line,
+                      // which would otherwise make the block look pushed up.
                       return SizedBox(
                         height: rows * lineH,
                         child: SingleChildScrollView(
                       primary: false,
                       clipBehavior: Clip.hardEdge,
                       padding: EdgeInsets.zero,
-                      child: Column(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: rows * lineH),
+                        child: Column(
+                        // The sheet is a fixed number of lines, so a short surah would leave
+                        // one lump of empty paper at the bottom. The block is set in the
+                        // middle of the sheet, with half a line of lead added above it: the
+                        // glyphs sit high in their line box, and without it the page reads as
+                        // pushed up.
+                        mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          SizedBox(height: size),
                           for (var bi = 0; bi < blocks.length; bi++)
                             if (blocks[bi].header != null)
                               Container(
@@ -890,6 +896,7 @@ class _MushafPageState extends State<_MushafPage> {
                                 );
                               }),
                         ],
+                      ),
                       ),
                     ),
                       );

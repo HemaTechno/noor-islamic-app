@@ -6,7 +6,6 @@ import 'dhikr_audio.dart';
 import 'hadith.dart';
 import 'qibla.dart';
 import 'pending.dart';
-import 'qasida.dart';
 import 'salawat.dart';
 import 'tasbih.dart';
 
@@ -28,7 +27,6 @@ class _ToolsScreenState extends State<ToolsScreen> {
     (id: 'tasbih', label: 'السبحة', icon: 'tasbih'),
     (id: 'salawat', label: 'الصلاة', icon: 'sparkles'),
     (id: 'audio', label: 'ذكر صوتي', icon: 'volume'),
-    (id: 'qasida', label: 'ابتهالات', icon: 'sparkles'),
   ];
 
   @override
@@ -48,7 +46,6 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 'qibla' => QiblaView(t: t),
                 'tasbih' => TasbihView(t: t),
                 'audio' => DhikrAudioView(t: t),
-                'qasida' => QasidaView(t: t),
                     'hadith' => HadithView(t: t),
                     _ => PendingScreen(t: t, title: 'الحديث'),
                   },

@@ -12,6 +12,7 @@ import '../widget_bridge.dart';
 import '../motion.dart';
 import '../quran_audio.dart';
 import '../reciter_picker.dart';
+import 'surah_player.dart';
 import '../quran_full.dart';
 import '../theme.dart';
 import '../util.dart';
@@ -566,6 +567,13 @@ class _QuranAudioViewState extends State<QuranAudioView> {
     );
   }
 
+  /// The reading player: the surah, its words, and the voice, on one screen.
+  Future<void> _openPlayer(int n) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => SurahPlayerScreen(t: widget.t, surah: n, reciterId: _reciter)));
+    if (mounted) setState(() {});
+  }
+
   Widget _row(AppTheme t, Surah s) {
     final p = _busy[s.n];
     final dl = _downloaded.contains(s.n);
@@ -575,7 +583,7 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       child: Glass(
         t: t,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        onTap: () => _play(s.n),
+        onTap: () => _openPlayer(s.n),
         color: playing ? t.primary.withValues(alpha: 0.18) : null,
         child: Row(
           children: [
