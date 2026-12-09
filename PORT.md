@@ -254,3 +254,23 @@ widget through the `style` block of the `widget-v1` JSON:
   wird target/streak, favourites and group membership all look reset.
 - Nothing is destroyed: going back to the RN version shows his old data again, as long as app data
   was never cleared. There is no importer from the RN store yet.
+
+## Migration from the React Native app (0.7.2)
+- The old app keeps everything in AsyncStorage, which on Android is a SQLite file in our own app
+  data dir (`databases/RKStorage`, table `catalystLocalStorage`). lib/rn_migrate.dart opens it
+  read-only (also tries `AsyncStorage` / `AsyncStorage.sqlite`) and copies the rows.
+- Both apps already share key names, so the copy is direct: settings-v4, settings-mirror-v1,
+  settings-saved-at, wird-v1, wird-group-v1, prayer-done, tasbih-v2, salawat-v2, quran-mark.
+  Two exceptions: `quran-audio-reciter` becomes `quran-reciter`, and `mushaf-page` comes back as an
+  int and `quran-favs` as a string list, because the new app reads those types (a copied string
+  would silently read as missing).
+- Two paths, as main asked: on first launch the migration runs by itself only when the new app is
+  still empty (isFreshInstall); when the new app already has data, the معلومات tab shows a one-time
+  "استرجع بيانات النسخة القديمة" button instead of overwriting anything. A flag (rn-migrated-v1)
+  stops it running twice.
+- test/rn_migrate_test.dart builds rows shaped exactly like the old app's own keys/values and proves:
+  the types come back right, SettingsStore.load() then reads his theme/homeShape/preMin/widget/
+  reminders, a second run does nothing, and a used app is not treated as fresh. CI runs it.
+- NOT verified: the real SQLite read on a phone (no Android device or plugin here) — the file name
+  and the query are the thin part, and only he can confirm the data really appears after installing
+  over 1.1.244.

@@ -17,6 +17,7 @@ import '../settings.dart';
 import '../theme.dart';
 import '../widget_bridge.dart';
 import '../backup.dart';
+import '../rn_migrate.dart';
 import '../util.dart';
 import '../widgets.dart';
 
@@ -35,8 +36,8 @@ const _adhans = <({String id, String label})>[
   (id: 'none', label: 'بدون صوت'),
 ];
 
-const _appVersion = '0.7.1';
-const _appBuild = '252';
+const _appVersion = '0.7.2';
+const _appBuild = '253';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -50,10 +51,19 @@ class SettingsView extends StatefulWidget {
 class _SettingsViewState extends State<SettingsView> {
   String _tab = 'look';
 
+  bool _canImportRn = false;
+
   @override
   void initState() {
     super.initState();
     _loadWeather();
+    _checkOldData();
+  }
+
+  Future<void> _checkOldData() async {
+    final can = await canOfferRnMigration();
+    if (!mounted || !can) return;
+    setState(() => _canImportRn = true);
   }
 
   void _commit(void Function(Settings s) f) {
@@ -974,6 +984,35 @@ class _SettingsViewState extends State<SettingsView> {
                 }),
               ],
             ),
+            if (_canImportRn) ...[
+              const SizedBox(height: 12),
+              Text(
+                'لقيت بيانات نسخة بصيرة القديمة على الجهاز (إعداداتك ووردك ومفضلاتك). تقدر تجيبها هنا مرة واحدة.',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: t.muted, fontSize: 12, height: 1.6),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: _pill(t, 'استرجع بيانات النسخة القديمة', () async {
+                  final moved = await migrateFromRn();
+                  if (!mounted) return;
+                  if (moved > 0) {
+                    await SettingsStore.load();
+                    if (mounted) {
+                      setState(() {
+                        _canImportRn = false;
+                        _wd = null;
+                      });
+                    }
+                    _say('اتنقلت بياناتك القديمة. لو حاجة مش ظاهرة، اقفل التطبيق وافتحه تاني.');
+                  } else {
+                    _say('مفيش بيانات قديمة أقدر أجيبها، أو إنها اتجابت قبل كده');
+                    setState(() => _canImportRn = false);
+                  }
+                }),
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
               'من غير الباسورد مفيش استرجاع، فاحفظه في مكان تعرفه. وبعد الاسترجاع، عضوية المجموعة محتاجة لمسة واحدة: ادخل بكود المجموعة تاني.',

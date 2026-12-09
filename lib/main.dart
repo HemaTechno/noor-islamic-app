@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'location.dart';
+import 'rn_migrate.dart';
 import 'player.dart';
 import 'notifications.dart';
 import 'screens/guide.dart';
@@ -26,6 +27,15 @@ Future<void> main() async {
     systemNavigationBarColor: Colors.transparent,
   ));
   // Nothing here may take the app down: a storage or plugin failure still opens the app.
+  // First run over the old React Native app: bring his settings, wird and favourites across.
+  try {
+    if (await isFreshInstall()) {
+      final moved = await migrateFromRn();
+      if (moved > 0) debugPrint('migrated $moved entries from the old app');
+    }
+  } catch (e) {
+    debugPrint('migrate: $e');
+  }
   try {
     await SettingsStore.load();
   } catch (e) {
