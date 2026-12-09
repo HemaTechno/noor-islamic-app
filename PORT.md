@@ -203,3 +203,35 @@ the look matters). Plan:
 - NOT done from main's widget tab: photo crop/zoom (photoZoom/X/Y), font choice (Ruqaa/Amiri), icon
   style, per-row toggles, city/weather lines (no weather data in the widget), separate styles for the
   prayer-row and marker widgets, and the live preview card.
+
+## Widget tab — full (main's tab, complete)
+Everything main's widget tab offers is now in the Flutter settings tab and carried to the native
+widget through the `style` block of the `widget-v1` JSON:
+- live preview card at the top of the tab: photo or card colour + opacity, corner radius, dates,
+  next prayer in the chosen font, countdown, city + temperature. It is drawn from the settings being
+  edited (draft state, like main: nothing reaches the widget until حفظ التعديلات).
+- card colour / text colour / accent colour from main's exact palettes, opacity slider + the two
+  chips, and the four line toggles (city, hijri, gregorian, weather).
+- photo: pick from the phone (copied into app support as widget-bg-<ms>.jpg, old file deleted),
+  then crop it: drag to move, slider to zoom, saved as photoZoom/photoX/photoY. The same
+  cover+zoom+centre arithmetic is implemented twice on purpose — lib/widget_ui.dart (preview and
+  crop frame) and BaseeraWidgets.kt cardBitmap — so the card on the home screen matches the frame.
+- font for the prayer name: المرعي / رقعة / أميري. RemoteViews cannot set a font at runtime, so the
+  two card layouts exist in three font variants (widget_{prayer,all}{,_ruqaa,_amiri}.xml) and the
+  fonts are also copied into res/font/. If the base layout changes, regenerate the variants:
+  `for f in prayer all; do sed 's|@font/ui_bold|@font/ruqaa|' widget_$f.xml > widget_${f}_ruqaa.xml; done`
+  (same for amiri).
+- icons: shape (accent / text colour / none) and on-off, drawn in Kotlin as tinted bitmaps
+  (sunrise, sun, sunset, moon, bell, weather) so no icon font or drawable has to ship.
+- prayer card (الشاملة): icons on/off, countdown instead of the clock for the next prayer, accent
+  highlight on the next prayer, per-prayer on/off (a hidden column is GONE, so the rest spread out),
+  icon tint, card background colour and radius.
+- counter card (الصلاة): prayer name above the counter in the chosen font (showDay), bell icon,
+  its own background colour and radius.
+- city + temperature line: temperature comes from open-meteo (no key) in lib/widget_bridge.dart,
+  cached 30 minutes in prefs (`widget-weather`), and simply absent when there is no network.
+  City name follows the language chips (عربي / English) through cityLabel().
+- Bell only, not main's bell+pin pair: there is nothing behind a pin on our side.
+- NOT verified: RemoteViews rendering (no Android SDK or device here), the fonts inside the widget,
+  the photo crop on the home screen, the weather fetch, and the countdown rollover. CI only proves
+  it compiles. Say so plainly when delivering.

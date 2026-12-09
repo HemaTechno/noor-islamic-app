@@ -2,23 +2,28 @@ package com.hematechno.baseera
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RectF
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.os.Build
-import android.view.View
 import android.view.KeyEvent
+import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.io.File
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
 
 /** The JSON blob the Dart side keeps in shared preferences (key widget-v1). */
 object WidgetData {
@@ -49,6 +54,13 @@ object WidgetData {
         val m = mins % 60
         return if (h > 0) "باقي $h س $m د" else "باقي $m دقيقة"
     }
+
+    fun shortCountdown(mins: Int): String {
+        if (mins <= 0) return "دلوقتي"
+        val h = mins / 60
+        val m = mins % 60
+        return if (h > 0) "$h:${m.toString().padStart(2, '0')}" else "$m د"
+    }
 }
 
 private fun parseColor(hex: String?, fallback: Int): Int = try {
@@ -57,50 +69,186 @@ private fun parseColor(hex: String?, fallback: Int): Int = try {
     fallback
 }
 
-/** The card itself: a rounded rect in the chosen colour and opacity, or the chosen photo dimmed. */
-private fun bgBitmap(ctx: Context, st: JSONObject?): Bitmap {
+/** Everything the widget tab can change, read once per redraw. */
+private class Look(d: JSONObject?) {
+    private val st = d?.optJSONObject("style")
+
+    val bgHex: String = st?.optString("bg", "#0F1D3A") ?: "#0F1D3A"
+    val alpha: Int = st?.optInt("alpha", 235) ?: 235
+    val radius: Int = st?.optInt("radius", 28) ?: 28
+    val textHex: String = st?.optString("text", "#FFFFFF") ?: "#FFFFFF"
+    val accentHex: String = st?.optString("accent", "#D9B36A") ?: "#D9B36A"
+    val iconTintHex: String = st?.optString("iconTint", "").orEmpty()
+    val auto: Boolean = st?.optBoolean("auto", true) ?: true
+    val font: String = st?.optString("font", "almarai") ?: "almarai"
+    val photo: String? = st?.optString("photo", "").orEmpty().takeIf { it.isNotEmpty() }
+    val zoom: Float = (st?.optDouble("photoZoom", 1.0) ?: 1.0).toFloat()
+    val px: Float = (st?.optDouble("photoX", 0.5) ?: 0.5).toFloat()
+    val py: Float = (st?.optDouble("photoY", 0.5) ?: 0.5).toFloat()
+    val showIcons: Boolean = st?.optBoolean("showIcons", true) ?: true
+    val iconStyle: String = st?.optString("iconStyle", "accent") ?: "accent"
+    val showHijri: Boolean = st?.optBoolean("showHijri", true) ?: true
+    val showGreg: Boolean = st?.optBoolean("showGreg", true) ?: true
+    val showCity: Boolean = st?.optBoolean("showCity", true) ?: true
+    val showWeather: Boolean = st?.optBoolean("showWeather", true) ?: true
+    val countdown: Boolean = st?.optBoolean("countdown", true) ?: true
+    val highlight: Boolean = st?.optBoolean("highlight", true) ?: true
+    val showDay: Boolean = st?.optBoolean("showDay", true) ?: true
+    val prayBgHex: String = st?.optString("prayBg", "#0B0B0E") ?: "#0B0B0E"
+    val prayRadius: Int = st?.optInt("prayRadius", 36) ?: 36
+    val markBgHex: String = st?.optString("markBg", "#1B3560") ?: "#1B3560"
+    val markRadius: Int = st?.optInt("markRadius", 34) ?: 34
+    private val rowOn = st?.optJSONObject("rowOn")
+
+    fun rowVisible(key: String): Boolean = rowOn?.optBoolean(key, true) ?: true
+    fun iconsOn(): Boolean = showIcons && iconStyle != "none"
+    fun iconColor(): Int = parseColor(
+        if (iconStyle == "text") textHex else if (iconTintHex.isNotEmpty()) iconTintHex else accentHex,
+        Color.WHITE
+    )
+}
+
+private val TEXT_FALLBACK = Color.parseColor("#F4F2EA")
+
+/** White when a photo is behind the text (it is dimmed), otherwise the chosen colour. */
+private fun textColor(l: Look, photoDrawn: Boolean): Int =
+    if (l.auto && photoDrawn) Color.WHITE else parseColor(l.textHex, TEXT_FALLBACK)
+
+private fun layoutFor(font: String, prayer: Boolean): Int = when (font) {
+    "ruqaa" -> if (prayer) R.layout.widget_prayer_ruqaa else R.layout.widget_all_ruqaa
+    "amiri" -> if (prayer) R.layout.widget_prayer_amiri else R.layout.widget_all_amiri
+    else -> if (prayer) R.layout.widget_prayer else R.layout.widget_all
+}
+
+/**
+ * The card itself: a rounded rect in the chosen colour and opacity, or the chosen photo with the
+ * same cover / zoom / centre crop the settings screen previews. Returns the bitmap and whether a
+ * photo was actually drawn (the text colour follows that).
+ */
+private fun cardBitmap(ctx: Context, l: Look, bgHex: String, radiusDp: Int): Pair<Bitmap, Boolean> {
     val w = 600
     val h = 320
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val density = ctx.resources.displayMetrics.density
-    val radius = (st?.optInt("radius", 28) ?: 28).toFloat() * density / 2f
+    val radius = radiusDp.toFloat() * density / 2f
     val path = Path()
     path.addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), radius, radius, Path.Direction.CW)
     c.clipPath(path)
     var drew = false
-    val photo = st?.optString("photo")
-    if (!photo.isNullOrEmpty()) {
-        val f = File(photo)
-        if (f.exists()) {
-            val opts = BitmapFactory.Options()
-            opts.inSampleSize = 2
-            val b = BitmapFactory.decodeFile(photo, opts)
-            if (b != null) {
-                c.drawBitmap(b, null, RectF(0f, 0f, w.toFloat(), h.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
-                c.drawColor(Color.argb(110, 0, 0, 0))
-                drew = true
-            }
+    val photo = l.photo
+    if (photo != null && File(photo).exists()) {
+        val opts = BitmapFactory.Options()
+        opts.inSampleSize = 2
+        val b = BitmapFactory.decodeFile(photo, opts)
+        if (b != null && b.width > 0 && b.height > 0) {
+            val nw = b.width.toFloat()
+            val nh = b.height.toFloat()
+            val zoom = if (l.zoom <= 0f) 1f else l.zoom
+            val scale = max(w / nw, h / nh) * zoom
+            val iw = nw * scale
+            val ih = nh * scale
+            val hx = (w / 2f) / iw
+            val hy = (h / 2f) / ih
+            val cx = l.px.coerceIn(min(hx, 0.5f), max(1f - hx, 0.5f))
+            val cy = l.py.coerceIn(min(hy, 0.5f), max(1f - hy, 0.5f))
+            val m = Matrix()
+            m.postScale(scale, scale)
+            m.postTranslate(w / 2f - cx * iw, h / 2f - cy * ih)
+            c.drawBitmap(b, m, Paint(Paint.FILTER_BITMAP_FLAG))
+            c.drawColor(Color.argb(110, 0, 0, 0))
+            drew = true
         }
     }
     if (!drew) {
-        val bg = parseColor(st?.optString("bg"), Color.parseColor("#0F1D3A"))
-        val alpha = st?.optInt("alpha", 235) ?: 235
-        c.drawColor(Color.argb(alpha, Color.red(bg), Color.green(bg), Color.blue(bg)))
+        val bg = parseColor(bgHex, Color.parseColor("#0F1D3A"))
+        c.drawColor(Color.argb(l.alpha, Color.red(bg), Color.green(bg), Color.blue(bg)))
+    }
+    return Pair(bmp, drew)
+}
+
+/** Small vector icons, drawn here so no icon font or drawable has to be bundled. */
+private fun iconBitmap(ctx: Context, kind: String, color: Int, sizeDp: Int = 16): Bitmap {
+    val s = (sizeDp * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(8)
+    val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    p.color = color
+    p.style = Paint.Style.STROKE
+    p.strokeWidth = s * 0.09f
+    p.strokeCap = Paint.Cap.ROUND
+    val u = s.toFloat()
+    fun sun(cx: Float, cy: Float, r: Float, rays: Boolean) {
+        p.style = Paint.Style.FILL
+        c.drawCircle(cx, cy, r, p)
+        if (rays) {
+            p.style = Paint.Style.STROKE
+            for (i in 0 until 8) {
+                val a = Math.toRadians((i * 45).toDouble())
+                c.drawLine(
+                    cx + (r * 1.5f * cos(a)).toFloat(), cy + (r * 1.5f * sin(a)).toFloat(),
+                    cx + (r * 2.1f * cos(a)).toFloat(), cy + (r * 2.1f * sin(a)).toFloat(), p
+                )
+            }
+        }
+    }
+    when (kind) {
+        "sun" -> sun(u * 0.5f, u * 0.5f, u * 0.2f, true)
+        "sunrise", "sunset" -> {
+            p.style = Paint.Style.FILL
+            c.drawCircle(u * 0.5f, u * 0.58f, u * 0.2f, p)
+            p.style = Paint.Style.STROKE
+            c.drawLine(u * 0.12f, u * 0.84f, u * 0.88f, u * 0.84f, p)
+            val up = kind == "sunrise"
+            val y1 = if (up) u * 0.30f else u * 0.12f
+            val y2 = if (up) u * 0.12f else u * 0.30f
+            c.drawLine(u * 0.5f, y1, u * 0.5f, y2, p)
+            c.drawLine(u * 0.5f, y2, u * 0.36f, y2 + (if (up) u * 0.12f else -u * 0.12f), p)
+            c.drawLine(u * 0.5f, y2, u * 0.64f, y2 + (if (up) u * 0.12f else -u * 0.12f), p)
+        }
+        "moon" -> {
+            val path = Path()
+            path.addCircle(u * 0.5f, u * 0.5f, u * 0.34f, Path.Direction.CW)
+            val cut = Path()
+            cut.addCircle(u * 0.66f, u * 0.38f, u * 0.3f, Path.Direction.CW)
+            path.op(cut, Path.Op.DIFFERENCE)
+            p.style = Paint.Style.FILL
+            c.drawPath(path, p)
+        }
+        "bell" -> {
+            val path = Path()
+            path.moveTo(u * 0.24f, u * 0.7f)
+            path.lineTo(u * 0.3f, u * 0.62f)
+            path.lineTo(u * 0.3f, u * 0.44f)
+            path.cubicTo(u * 0.3f, u * 0.2f, u * 0.7f, u * 0.2f, u * 0.7f, u * 0.44f)
+            path.lineTo(u * 0.7f, u * 0.62f)
+            path.lineTo(u * 0.76f, u * 0.7f)
+            path.close()
+            p.style = Paint.Style.FILL
+            c.drawPath(path, p)
+            c.drawCircle(u * 0.5f, u * 0.8f, u * 0.08f, p)
+        }
+        "cloud", "cloudSun" -> {
+            if (kind == "cloudSun") sun(u * 0.3f, u * 0.32f, u * 0.14f, true)
+            p.style = Paint.Style.FILL
+            val cy = if (kind == "cloudSun") u * 0.62f else u * 0.52f
+            c.drawCircle(u * 0.34f, cy, u * 0.18f, p)
+            c.drawCircle(u * 0.55f, cy - u * 0.06f, u * 0.22f, p)
+            c.drawCircle(u * 0.74f, cy, u * 0.16f, p)
+            c.drawRect(u * 0.34f, cy, u * 0.74f, cy + u * 0.18f, p)
+        }
+        else -> {
+            p.style = Paint.Style.FILL
+            c.drawCircle(u * 0.5f, u * 0.5f, u * 0.22f, p)
+        }
     }
     return bmp
 }
 
-private fun applyStyle(rv: RemoteViews, ctx: Context, d: JSONObject?, textIds: IntArray, accentIds: IntArray, hijriId: Int?) {
-    val st = d?.optJSONObject("style")
-    rv.setImageViewBitmap(R.id.w_bg, bgBitmap(ctx, st))
-    val text = parseColor(st?.optString("text"), Color.parseColor("#F4F2EA"))
-    val accent = parseColor(st?.optString("accent"), Color.parseColor("#D9B36A"))
-    for (id in textIds) rv.setTextColor(id, text)
-    for (id in accentIds) rv.setTextColor(id, accent)
-    if (hijriId != null && st != null && !st.optBoolean("showHijri", true)) {
-        rv.setViewVisibility(hijriId, View.GONE)
-    }
+private fun weatherKind(code: Int, night: Boolean): String = when {
+    code <= 1 -> if (night) "moon" else "sun"
+    code == 2 -> if (night) "moon" else "cloudSun"
+    else -> "cloud"
 }
 
 object Widgets {
@@ -112,37 +260,128 @@ object Widgets {
         return PendingIntent.getActivity(ctx, 0, i, flags)
     }
 
+    private fun weather(ctx: Context, d: JSONObject?, l: Look, rv: RemoteViews) {
+        val w = d?.optJSONObject("weather")
+        val temp = w?.optInt("t", Int.MIN_VALUE) ?: Int.MIN_VALUE
+        val code = w?.optInt("c", 0) ?: 0
+        val city = d?.optString("city", "").orEmpty()
+        val showTemp = l.showWeather && temp != Int.MIN_VALUE
+        if (showTemp) {
+            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            rv.setImageViewBitmap(R.id.w_wicon, iconBitmap(ctx, weatherKind(code, hour < 6 || hour >= 18), l.iconColor(), 12))
+        } else {
+            rv.setViewVisibility(R.id.w_wicon, View.GONE)
+        }
+        val line = if (l.showCity) {
+            if (showTemp) "$city · $temp°" else city
+        } else if (showTemp) {
+            "$temp°"
+        } else ""
+        rv.setTextViewText(R.id.w_city, line)
+        if (line.isEmpty()) rv.setViewVisibility(R.id.w_city, View.GONE)
+    }
+
+    private fun dates(d: JSONObject?, l: Look, rv: RemoteViews) {
+        val parts = ArrayList<String>()
+        if (l.showGreg) d?.optString("greg", "").orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+        if (l.showHijri) d?.optString("hijri", "").orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+        val line = parts.joinToString("  •  ")
+        rv.setTextViewText(R.id.w_hijri, line)
+        if (line.isEmpty()) rv.setViewVisibility(R.id.w_hijri, View.GONE)
+    }
+
     fun buildPrayer(ctx: Context): RemoteViews {
-        val rv = RemoteViews(ctx.packageName, R.layout.widget_prayer)
         val d = WidgetData.read(ctx)
-        rv.setTextViewText(R.id.w_next_label, WidgetData.label(d?.optString("next")))
+        val l = Look(d)
+        val rv = RemoteViews(ctx.packageName, layoutFor(l.font, true))
+        val (bmp, photoDrawn) = cardBitmap(ctx, l, l.markBgHex, l.markRadius)
+        rv.setImageViewBitmap(R.id.w_bg, bmp)
+        val text = textColor(l, photoDrawn)
+        val accent = parseColor(l.accentHex, Color.parseColor("#D9B36A"))
+
+        dates(d, l, rv)
+        weather(ctx, d, l, rv)
+        rv.setTextViewText(R.id.w_next_label, if (l.showDay) WidgetData.label(d?.optString("next")) else "")
+        if (!l.showDay) rv.setViewVisibility(R.id.w_next_label, View.GONE)
         rv.setTextViewText(R.id.w_next_time, d?.optString("nextTime") ?: "--:--")
         rv.setTextViewText(R.id.w_next_in, WidgetData.countdown(d?.optInt("nextIn", 0) ?: 0))
-        rv.setTextViewText(R.id.w_hijri, d?.optString("hijri") ?: "")
-        applyStyle(rv, ctx, d, intArrayOf(R.id.w_next_label, R.id.w_hijri), intArrayOf(R.id.w_next_time, R.id.w_next_in), R.id.w_hijri)
+
+        if (l.iconsOn()) {
+            rv.setImageViewBitmap(R.id.w_bell, iconBitmap(ctx, "bell", l.iconColor(), 14))
+        } else {
+            rv.setViewVisibility(R.id.w_bell, View.GONE)
+        }
+
+        rv.setTextColor(R.id.w_next_label, text)
+        rv.setTextColor(R.id.w_next_time, text)
+        rv.setTextColor(R.id.w_next_in, accent)
+        rv.setTextColor(R.id.w_hijri, parseColor(l.textHex, TEXT_FALLBACK))
+        rv.setTextColor(R.id.w_city, parseColor(l.textHex, TEXT_FALLBACK))
         rv.setOnClickPendingIntent(R.id.w_root, openApp(ctx))
         return rv
     }
 
     fun buildAll(ctx: Context): RemoteViews {
-        val rv = RemoteViews(ctx.packageName, R.layout.widget_all)
         val d = WidgetData.read(ctx)
+        val l = Look(d)
+        val rv = RemoteViews(ctx.packageName, layoutFor(l.font, false))
+        val (bmp, photoDrawn) = cardBitmap(ctx, l, l.prayBgHex, l.prayRadius)
+        rv.setImageViewBitmap(R.id.w_bg, bmp)
+        val text = textColor(l, photoDrawn)
+        val accent = parseColor(l.accentHex, Color.parseColor("#D9B36A"))
         val times = d?.optJSONObject("times")
-        rv.setTextViewText(R.id.w_next_label, WidgetData.label(d?.optString("next")))
+        val nextKey = d?.optString("next", "") ?: ""
+        val mins = d?.optInt("nextIn", 0) ?: 0
+
+        dates(d, l, rv)
+        weather(ctx, d, l, rv)
+        rv.setTextViewText(R.id.w_next_label, WidgetData.label(nextKey))
         rv.setTextViewText(R.id.w_next_time, d?.optString("nextTime") ?: "--:--")
-        rv.setTextViewText(R.id.w_hijri, d?.optString("hijri") ?: "")
-        rv.setTextViewText(R.id.w_fajr, times?.optString("fajr") ?: "--:--")
-        rv.setTextViewText(R.id.w_dhuhr, times?.optString("dhuhr") ?: "--:--")
-        rv.setTextViewText(R.id.w_asr, times?.optString("asr") ?: "--:--")
-        rv.setTextViewText(R.id.w_maghrib, times?.optString("maghrib") ?: "--:--")
-        rv.setTextViewText(R.id.w_isha, times?.optString("isha") ?: "--:--")
-        rv.setTextViewText(R.id.w_wird, d?.optString("wird") ?: "")
-        applyStyle(
-            rv, ctx, d,
-            intArrayOf(R.id.w_next_label, R.id.w_hijri, R.id.w_fajr, R.id.w_dhuhr, R.id.w_asr, R.id.w_maghrib, R.id.w_isha),
-            intArrayOf(R.id.w_next_time, R.id.w_wird),
-            R.id.w_hijri
+
+        val cols = listOf(
+            Triple("fajr", R.id.w_col_fajr, R.id.w_fajr),
+            Triple("dhuhr", R.id.w_col_dhuhr, R.id.w_dhuhr),
+            Triple("asr", R.id.w_col_asr, R.id.w_asr),
+            Triple("maghrib", R.id.w_col_maghrib, R.id.w_maghrib),
+            Triple("isha", R.id.w_col_isha, R.id.w_isha)
         )
+        val icons = mapOf(
+            "fajr" to R.id.w_icon_fajr,
+            "dhuhr" to R.id.w_icon_dhuhr,
+            "asr" to R.id.w_icon_asr,
+            "maghrib" to R.id.w_icon_maghrib,
+            "isha" to R.id.w_icon_isha
+        )
+        val kinds = mapOf(
+            "fajr" to "sunrise",
+            "dhuhr" to "sun",
+            "asr" to "sun",
+            "maghrib" to "sunset",
+            "isha" to "moon"
+        )
+        for ((key, colId, valueId) in cols) {
+            if (!l.rowVisible(key)) {
+                rv.setViewVisibility(colId, View.GONE)
+                continue
+            }
+            val isNext = key == nextKey
+            val value = if (isNext && l.countdown) WidgetData.shortCountdown(mins) else times?.optString(key) ?: "--:--"
+            rv.setTextViewText(valueId, value)
+            rv.setTextColor(valueId, if (isNext && l.highlight) accent else text)
+            val iconId = icons[key]
+            if (iconId != null && l.iconsOn()) {
+                rv.setImageViewBitmap(iconId, iconBitmap(ctx, kinds[key] ?: "sun", l.iconColor(), 13))
+            } else if (iconId != null) {
+                rv.setViewVisibility(iconId, View.GONE)
+            }
+        }
+
+        rv.setTextViewText(R.id.w_wird, d?.optString("wird") ?: "")
+        rv.setTextColor(R.id.w_next_label, text)
+        rv.setTextColor(R.id.w_next_time, text)
+        rv.setTextColor(R.id.w_hijri, parseColor(l.textHex, TEXT_FALLBACK))
+        rv.setTextColor(R.id.w_city, parseColor(l.textHex, TEXT_FALLBACK))
+        rv.setTextColor(R.id.w_wird, accent)
         rv.setOnClickPendingIntent(R.id.w_root, openApp(ctx))
         return rv
     }
@@ -161,7 +400,11 @@ object Widgets {
     fun buildQuran(ctx: Context): RemoteViews {
         val rv = RemoteViews(ctx.packageName, R.layout.widget_quran)
         val d = WidgetData.read(ctx)
+        val l = Look(d)
         val q = d?.optJSONObject("quran")
+        val (bmp, photoDrawn) = cardBitmap(ctx, l, l.bgHex, l.radius)
+        rv.setImageViewBitmap(R.id.w_bg, bmp)
+        val text = textColor(l, photoDrawn)
         rv.setTextViewText(R.id.w_q_title, q?.optString("title")?.takeIf { it.isNotEmpty() } ?: "تلاوة القرآن")
         rv.setTextViewText(R.id.w_q_reciter, q?.optString("reciter") ?: "اختر سورة من التطبيق")
         rv.setProgressBar(R.id.w_q_progress, 100, q?.optInt("progress", 0) ?: 0, false)
@@ -170,7 +413,8 @@ object Widgets {
             R.id.w_q_toggle,
             if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
         )
-        applyStyle(rv, ctx, d, intArrayOf(R.id.w_q_title), intArrayOf(R.id.w_q_reciter), null)
+        rv.setTextColor(R.id.w_q_title, text)
+        rv.setTextColor(R.id.w_q_reciter, parseColor(l.accentHex, Color.parseColor("#D9B36A")))
         rv.setOnClickPendingIntent(R.id.w_q_toggle, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 11))
         rv.setOnClickPendingIntent(R.id.w_q_prev, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS, 12))
         rv.setOnClickPendingIntent(R.id.w_q_next, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_NEXT, 13))

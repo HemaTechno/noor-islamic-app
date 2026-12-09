@@ -1,10 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../audio.dart';
+import '../location.dart';
+import '../widget_ui.dart';
 import '../icons.dart';
 import 'prayer.dart' show homeShapes;
 import '../prayer.dart' hide fardKeys;
@@ -30,8 +35,8 @@ const _adhans = <({String id, String label})>[
   (id: 'none', label: 'بدون صوت'),
 ];
 
-const _appVersion = '0.6.0';
-const _appBuild = '250';
+const _appVersion = '0.7.0';
+const _appBuild = '251';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -44,6 +49,12 @@ class SettingsView extends StatefulWidget {
 
 class _SettingsViewState extends State<SettingsView> {
   String _tab = 'look';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWeather();
+  }
 
   void _commit(void Function(Settings s) f) {
     HapticFeedback.selectionClick();
@@ -414,8 +425,114 @@ class _SettingsViewState extends State<SettingsView> {
     ];
   }
 
-  // ── معلومات ───────────────────────────────────────────────────────────────
+  // ── الويدجت ───────────────────────────────────────────────────────────────
+  WidgetCfg? _wd;
+  bool _wdDirty = false;
+  bool _wMore = false;
+  bool _photoBusy = false;
+  int? _wTemp;
+  int _wCode = 0;
+
+  WidgetCfg get _w => _wd ??= WidgetCfg.fromJson(SettingsStore.current.widget.toJson());
+
+  void _editW(void Function(WidgetCfg c) f) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _wdDirty = true;
+      f(_w);
+    });
+  }
+
+  void _saveW() {
+    SettingsStore.current.widget = _w;
+    SettingsStore.save();
+    pushWidgetStyle();
+    setState(() => _wdDirty = false);
+    _say('الويدجت اتحدّث على الشاشة الرئيسية');
+  }
+
+  Future<void> _loadWeather() async {
+    await refreshWidgetWeather();
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString('widget-weather');
+      if (raw == null) return;
+      final j = jsonDecode(raw);
+      if (j is! Map) return;
+      if (!mounted) return;
+      setState(() {
+        _wTemp = j['t'] is num ? (j['t'] as num).toInt() : null;
+        _wCode = j['c'] is num ? (j['c'] as num).toInt() : 0;
+      });
+    } catch (_) {}
+  }
+
+  String _wIcon(int code) {
+    final h = DateTime.now().hour;
+    final night = h < 6 || h >= 18;
+    if (code <= 1) return night ? 'moon' : 'sun';
+    if (code == 2) return night ? 'moon' : 'cloudSun';
+    return 'cloud';
+  }
+
+  Future<void> _pickWidgetPhoto() async {
+    if (_photoBusy) return;
+    setState(() => _photoBusy = true);
+    try {
+      final picked = await FilePicker.pickFiles(type: FileType.image);
+      if (picked.isEmpty) return;
+      final src = picked.first.path;
+      if (src == null) return;
+      final dir = await getApplicationSupportDirectory();
+      // a new file name every time: a reused name can show the old picture from the cache
+      final dest = File('${dir.path}/widget-bg-${DateTime.now().millisecondsSinceEpoch}.jpg');
+      await File(src).copy(dest.path);
+      final old = _w.photo;
+      _editW((c) {
+        c.photo = dest.path;
+        c.photoZoom = 1;
+        c.photoX = 0.5;
+        c.photoY = 0.5;
+      });
+      if (old != null && old != dest.path) {
+        try {
+          await File(old).delete();
+        } catch (_) {}
+      }
+    } catch (_) {
+      if (mounted) _say('مش عارف أحفظ الصورة، جرّب صورة تانية');
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
+  ({String greg, String hijri, String name, String countdown}) _previewText() {
+    var greg = '';
+    var hijri = '';
+    var name = '';
+    var cd = '';
+    try {
+      final now = DateTime.now();
+      final st = SettingsStore.current;
+      final y = computeDay(Loc.lat, Loc.lon, now.subtract(const Duration(days: 1)), st);
+      final t0 = computeDay(Loc.lat, Loc.lon, now, st);
+      final tm = computeDay(Loc.lat, Loc.lon, now.add(const Duration(days: 1)), st);
+      final np = nextPrayer(t0, now, y, tm);
+      name = prayerNames[np.key] ?? '';
+      final d = np.time.difference(now);
+      String two(int v) => v.toString().padLeft(2, '0');
+      cd = '$name خلال ${d.inHours}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
+      hijri = hijriText(now);
+      greg = gregDay(now);
+    } catch (_) {}
+    return (greg: greg, hijri: hijri, name: name, countdown: cd);
+  }
+
   List<Widget> _widget(AppTheme t) {
+    final w = _w;
+    final pv = _previewText();
+    final hasPhoto = w.photo != null && File(w.photo!).existsSync();
+
     Widget pill(String label, String provider) => Padding(
           padding: const EdgeInsets.only(left: 8, bottom: 8),
           child: GestureDetector(
@@ -445,34 +562,112 @@ class _SettingsViewState extends State<SettingsView> {
           ),
         );
 
+    Widget swatches(List<String> list, String current, void Function(String) pick) {
+      final all = list.any((c) => c.toLowerCase() == current.toLowerCase()) ? list : [current, ...list];
+      return Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [for (final c in all) _swatch(t, c, current.toLowerCase() == c.toLowerCase(), () => pick(c))],
+      );
+    }
+
     return [
+      Glass(
+        t: t,
+        padding: const EdgeInsets.all(14),
+        child: WidgetCardPreview(
+          w: w,
+          t: t,
+          greg: pv.greg,
+          hijri: pv.hijri,
+          nextName: pv.name,
+          countdown: pv.countdown,
+          city: cityLabel(),
+          temp: _wTemp,
+          weatherIcon: _wIcon(_wCode),
+        ),
+      ),
+      const SizedBox(height: 12),
       Glass(
         t: t,
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('ويدجت على شاشة الموبايل', style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Text(
-              'الويدجت بيوريك الصلاة القادمة والعدّاد، والمواقيت الخمسة وورد النهاردة. بيتحدّث لوحده كل ما تفتح التطبيق وتتحسب المواقيت.',
-              textAlign: TextAlign.right,
-              style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.7),
-            ),
-            const SizedBox(height: 14),
+            Text('الكارت — دوس على الاسم وهو يطلب منك تأكيد الحط',
+                textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 12.5)),
+            const SizedBox(height: 10),
             Wrap(
               children: [
-                pill('ويدجت الصلاة', 'PrayerWidgetProvider'),
-                pill('الويدجت الشاملة', 'AllWidgetProvider'),
-                pill('ويدجت التلاوة', 'QuranWidgetProvider'),
+                pill('الصلاة', 'PrayerWidgetProvider'),
+                pill('القرآن', 'QuranWidgetProvider'),
+                pill('الشاملة', 'AllWidgetProvider'),
               ],
             ),
-            const SizedBox(height: 4),
             Text(
-              'ويدجت التلاوة بيشغّل ويوقف ويغيّر السورة من على الشاشة نفسها.',
+              'لو الجهاز مش بيدعم الإضافة من جوه التطبيق، ضيفه من قائمة الويدجت في الشاشة الرئيسية.',
               textAlign: TextAlign.right,
-              style: TextStyle(color: t.muted, fontSize: 12),
+              style: TextStyle(color: t.muted, fontSize: 11),
             ),
+            _label(t, 'لون الكارت'),
+            swatches(widgetBgColors, w.bg, (c) => _editW((x) => x.bg = c)),
+            _label(t, 'الشفافية: ${((w.alpha / 255) * 100).round()}%'),
+            AppSlider(
+              t: t,
+              value: w.alpha / 255,
+              onChanged: (v) => _editW((x) => x.alpha = (v * 255).round()),
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                Chip2('شفاف تمامًا', t: t, on: w.alpha < 12, onTap: () => _editW((x) => x.alpha = 0)),
+                Chip2('معتم', t: t, on: w.alpha >= 12, onTap: () => _editW((x) => x.alpha = 235)),
+              ],
+            ),
+            _label(t, 'اللي يظهر في السطر'),
+            ToggleRow(
+              label: 'المدينة',
+              value: w.showCity,
+              onChange: (v) => _editW((x) => x.showCity = v),
+              t: t,
+            ),
+            ToggleRow(
+              label: 'التاريخ الهجري',
+              value: w.showHijri,
+              onChange: (v) => _editW((x) => x.showHijri = v),
+              t: t,
+            ),
+            ToggleRow(
+              label: 'التاريخ الميلادي',
+              value: w.showGreg,
+              onChange: (v) => _editW((x) => x.showGreg = v),
+              t: t,
+            ),
+            ToggleRow(
+              label: 'درجة الحرارة والأيقونة',
+              value: w.showWeather,
+              onChange: (v) => _editW((x) => x.showWeather = v),
+              t: t,
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Chip2(
+                _wdDirty ? 'حفظ التعديلات' : 'محفوظ',
+                t: t,
+                on: _wdDirty,
+                onTap: _wdDirty ? _saveW : null,
+              ),
+            ),
+            if (_wdDirty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'التعديلات مش هتظهر على الويدجت غير بعد ما تدوس حفظ.',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: t.muted, fontSize: 11.5),
+                ),
+              ),
           ],
         ),
       ),
@@ -483,105 +678,200 @@ class _SettingsViewState extends State<SettingsView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('شكل الكارت', style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w600)),
-            _label(t, 'لون الكارت'),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final c in const ['#0F1D3A', '#0C1216', '#101820', '#1E3A34', '#1B1206', '#000000'])
-                  _swatch(t, c, SettingsStore.current.widget.bg == c, () {
-                    SettingsStore.current.widget.bg = c;
-                    _saveWidget();
-                  }),
+            GestureDetector(
+              onTap: () => setState(() => _wMore = !_wMore),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _wMore ? 'إخفاء' : 'لون الخط، الصورة، الزوايا، الأيقونات، الخط',
+                      textAlign: TextAlign.left,
+                      style: TextStyle(color: t.muted, fontSize: 13),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text('المزيد', style: TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+            if (_wMore) ...[
+              _label(t, 'صورة خلفية للويدجت'),
+              Wrap(
+                spacing: 8,
+                children: [
+                  Chip2(
+                    _photoBusy ? 'جاري التجهيز...' : (hasPhoto ? 'تغيير الصورة' : 'اختيار صورة من الجوال'),
+                    t: t,
+                    on: hasPhoto,
+                    onTap: _pickWidgetPhoto,
+                  ),
+                  if (hasPhoto)
+                    Chip2('إزالة الصورة', t: t, onTap: () => _editW((x) => x.photo = null)),
+                ],
+              ),
+              if (hasPhoto) ...[
+                _label(t, 'قصّ الصورة'),
+                SizedBox(
+                  height: 150,
+                  child: PhotoBox(
+                    path: w.photo!,
+                    zoom: w.photoZoom,
+                    cx: w.photoX,
+                    cy: w.photoY,
+                    radius: w.radius.toDouble(),
+                    dim: 0.25,
+                    hint: true,
+                    t: t,
+                    onMove: (cx, cy) => _editW((x) {
+                      x.photoX = cx;
+                      x.photoY = cy;
+                    }),
+                  ),
+                ),
+                _label(t, 'التكبير'),
+                AppSlider(
+                  t: t,
+                  value: ((w.photoZoom - 1) / 3).clamp(0.0, 1.0),
+                  onChanged: (v) => _editW((x) => x.photoZoom = 1 + v * 3),
+                ),
               ],
-            ),
-            _label(t, 'الشفافية'),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final o in const [('معتم', 235), ('وسط', 160), ('شفاف', 60)])
-                  Chip2(o.$1, t: t, on: SettingsStore.current.widget.alpha == o.$2, onTap: () {
-                    SettingsStore.current.widget.alpha = o.$2;
-                    _saveWidget();
+              _label(t, 'لون الخط'),
+              swatches(widgetTextColors, w.text, (c) => _editW((x) => x.text = c)),
+              ToggleRow(
+                label: 'ألوان تتأقلم مع الخلفية (أسود أو أبيض حسب الصورة)',
+                value: w.auto,
+                onChange: (v) => _editW((x) => x.auto = v),
+                t: t,
+              ),
+              _label(t, 'لون التمييز (الصلاة القادمة)'),
+              swatches(widgetAccentColors, w.accent, (c) => _editW((x) => x.accent = c)),
+              _label(t, 'استدارة الزوايا: ${w.radius}'),
+              AppSlider(
+                t: t,
+                value: (w.radius / 48).clamp(0.0, 1.0),
+                onChanged: (v) => _editW((x) => x.radius = (v * 48).round()),
+              ),
+              _label(t, 'شكل الأيقونات'),
+              Wrap(
+                spacing: 8,
+                children: [
+                  Chip2('بلون التمييز', t: t, on: w.iconStyle == 'accent', onTap: () => _editW((x) => x.iconStyle = 'accent')),
+                  Chip2('بلون النص', t: t, on: w.iconStyle == 'text', onTap: () => _editW((x) => x.iconStyle = 'text')),
+                  Chip2('بدون أيقونات', t: t, on: w.iconStyle == 'none', onTap: () => _editW((x) => x.iconStyle = 'none')),
+                ],
+              ),
+              _label(t, 'خط اسم الصلاة'),
+              Wrap(
+                spacing: 8,
+                children: [
+                  Chip2('المرعي', t: t, on: w.font == 'almarai', onTap: () => _editW((x) => x.font = 'almarai')),
+                  Chip2('رقعة', t: t, on: w.font == 'ruqaa', onTap: () => _editW((x) => x.font = 'ruqaa')),
+                  Chip2('أميري', t: t, on: w.font == 'amiri', onTap: () => _editW((x) => x.font = 'amiri')),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('التلات خطوط مجانية برخصة OFL ومرفقة مع التطبيق.',
+                    textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 11)),
+              ),
+              _label(t, 'لغة اسم المدينة'),
+              Wrap(
+                spacing: 8,
+                children: [
+                  Chip2('عربي', t: t, on: SettingsStore.current.cityLang == 'ar', onTap: () {
+                    setState(() {
+                      SettingsStore.current.cityLang = 'ar';
+                      _wdDirty = true;
+                    });
                   }),
-              ],
-            ),
-            _label(t, 'لون الخط'),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final c in const ['#FFFFFF', '#F4F2EA', '#E8E2D0', '#D9B36A'])
-                  _swatch(t, c, SettingsStore.current.widget.text == c, () {
-                    SettingsStore.current.widget.text = c;
-                    _saveWidget();
+                  Chip2('English', t: t, on: SettingsStore.current.cityLang == 'en', onTap: () {
+                    setState(() {
+                      SettingsStore.current.cityLang = 'en';
+                      _wdDirty = true;
+                    });
                   }),
-              ],
-            ),
-            _label(t, 'لون التمييز'),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final c in const ['#D9B36A', '#3FA98C', '#FFFFFF', '#E2765E'])
-                  _swatch(t, c, SettingsStore.current.widget.accent == c, () {
-                    SettingsStore.current.widget.accent = c;
-                    _saveWidget();
-                  }),
-              ],
-            ),
-            ToggleRow(
-              label: 'التاريخ الهجري في الكارت',
-              value: SettingsStore.current.widget.showHijri,
-              onChange: (v) {
-                SettingsStore.current.widget.showHijri = v;
-                _saveWidget();
-              },
-              t: t,
-            ),
-            _label(t, 'صورة خلفية للويدجت'),
-            Wrap(
-              spacing: 8,
-              children: [
-                _pill(t, SettingsStore.current.widget.photo == null ? 'اختار صورة' : 'غيّر الصورة', () async {
-                  final picked = await FilePicker.pickFiles(type: FileType.image);
-                  if (picked.isEmpty) return;
-                  final src = picked.first.path;
-                  if (src == null) return;
-                  try {
-                    final dir = await getApplicationSupportDirectory();
-                    final dest = File('${dir.path}/widget-bg.jpg');
-                    await File(src).copy(dest.path);
-                    SettingsStore.current.widget.photo = dest.path;
-                    _saveWidget();
-                  } catch (_) {
-                    if (mounted) _say('مش عارف أحفظ الصورة، جرّب صورة تانية');
-                  }
-                }),
-                if (SettingsStore.current.widget.photo != null)
-                  _pill(t, 'شيل الصورة', () {
-                    SettingsStore.current.widget.photo = null;
-                    _saveWidget();
-                  }),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'التعديل بيتحفظ ويظهر على الويدجت على طول.',
-              textAlign: TextAlign.right,
-              style: TextStyle(color: t.muted, fontSize: 11.5),
-            ),
+                ],
+              ),
+              _label(t, 'بطاقة المواقيت'),
+              ToggleRow(
+                label: 'الأيقونات',
+                value: w.showIcons,
+                onChange: (v) => _editW((x) => x.showIcons = v),
+                t: t,
+              ),
+              ToggleRow(
+                label: 'عدّاد تنازلي بدل الساعة',
+                value: w.countdown,
+                onChange: (v) => _editW((x) => x.countdown = v),
+                t: t,
+              ),
+              ToggleRow(
+                label: 'تمييز الصلاة القادمة باللون',
+                value: w.highlight,
+                onChange: (v) => _editW((x) => x.highlight = v),
+                t: t,
+              ),
+              _label(t, 'الصلوات اللي تظهر في الشريط السفلي'),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final p in const [
+                    ('fajr', 'الفجر'),
+                    ('dhuhr', 'الظهر'),
+                    ('asr', 'العصر'),
+                    ('maghrib', 'المغرب'),
+                    ('isha', 'العشاء'),
+                  ])
+                    Chip2(p.$2, t: t, on: w.rowOn[p.$1] != false, onTap: () {
+                      _editW((x) => x.rowOn[p.$1] = x.rowOn[p.$1] == false);
+                    }),
+                ],
+              ),
+              _label(t, 'لون أيقونات بطاقة المواقيت'),
+              swatches(widgetAccentColors, w.iconTint.isEmpty ? w.accent : w.iconTint,
+                  (c) => _editW((x) => x.iconTint = c)),
+              _label(t, 'لون خلفية بطاقة المواقيت'),
+              swatches(widgetBgColors, w.prayBg, (c) => _editW((x) => x.prayBg = c)),
+              _label(t, 'استدارة بطاقة المواقيت: ${w.prayRadius}'),
+              AppSlider(
+                t: t,
+                value: (w.prayRadius / 48).clamp(0.0, 1.0),
+                onChanged: (v) => _editW((x) => x.prayRadius = (v * 48).round()),
+              ),
+              _label(t, 'كارت العدّاد الكبير'),
+              ToggleRow(
+                label: 'اسم الصلاة بخط الرقعة فوق العدّاد',
+                value: w.showDay,
+                onChange: (v) => _editW((x) => x.showDay = v),
+                t: t,
+              ),
+              ToggleRow(
+                label: 'الأيقونات (المنبه والدبوس)',
+                value: w.showIcons,
+                onChange: (v) => _editW((x) => x.showIcons = v),
+                t: t,
+              ),
+              _label(t, 'لون كارت العدّاد'),
+              swatches(widgetBgColors, w.markBg, (c) => _editW((x) => x.markBg = c)),
+              _label(t, 'استدارة كارت العدّاد: ${w.markRadius}'),
+              AppSlider(
+                t: t,
+                value: (w.markRadius / 48).clamp(0.0, 1.0),
+                onChanged: (v) => _editW((x) => x.markRadius = (v * 48).round()),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'لون الخلفية والخط والتمييز والشفافية من فوق بتنطبق على كل الكروت. لو الشفافية صفر، الكارت مش بيرسم أي خلفية والكلام بيبقى أبيض بظل.',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: t.muted, fontSize: 11),
+                ),
+              ),
+            ],
           ],
         ),
       ),
     ];
-  }
-
-  void _saveWidget() {
-    SettingsStore.save();
-    pushWidgetStyle();
-    if (mounted) setState(() {});
   }
 
   Widget _swatch(AppTheme t, String hex, bool on, VoidCallback onTap) {
