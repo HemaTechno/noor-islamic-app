@@ -111,7 +111,14 @@ class _HijriCardBody extends StatelessWidget {
     ];
     final greg = '${ar('${now.day}')} ${months[now.month - 1]} ${ar('${now.year}')}';
 
-    return Container(
+    // A card that scales with a huge system font would clip its own text, so the card
+    // clamps the scale and lets FittedBox do the rest.
+    final mq = MediaQuery.of(context);
+    return MediaQuery(
+      data: mq.copyWith(
+        textScaler: TextScaler.linear(mq.textScaler.scale(1).clamp(0.8, 1.2)),
+      ),
+      child: Container(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
@@ -130,7 +137,12 @@ class _HijriCardBody extends StatelessWidget {
           Positioned.fill(
             child: IgnorePointer(child: CustomPaint(painter: _RingsPainter(t.gold))),
           ),
-          Column(
+          // Width is pinned to the card's content box: a Stack lays a non-positioned child
+          // out with loose constraints, which let the column shrink and sit flush right,
+          // pushing the date past the card's padding and clipping it.
+          SizedBox(
+            width: double.infinity,
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -138,7 +150,7 @@ class _HijriCardBody extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   _Crescent(t: t),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,28 +158,53 @@ class _HijriCardBody extends StatelessWidget {
                         Text('التاريخ الهجري',
                             style: TextStyle(color: t.muted, fontSize: 12, letterSpacing: 0.4)),
                         const SizedBox(height: 3),
-                        Text('$day $month',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color: t.text, fontSize: 30, fontWeight: FontWeight.w700, height: 1.15)),
+                        // Scales down instead of ellipsizing: a long month name never loses letters.
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text('$day $month',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(
+                                  color: t.text, fontSize: 30, fontWeight: FontWeight.w700, height: 1.15)),
+                        ),
                         const SizedBox(height: 2),
                         Text(year, style: TextStyle(color: t.gold, fontSize: 14.5)),
                       ],
                     ),
+                  ),
+                  const SizedBox(width: 10),
+                  // The mark balances the crescent on the other side of the card, small enough
+                  // that the date stays the loudest thing on it.
+                  Opacity(
+                    opacity: 0.85,
+                    // The arch from the mark itself, without the wordmark: at this size the
+                    // word is a smudge, the arch still reads.
+                    child: Image.asset('assets/logo_mark.png', width: 44),
                   ),
                 ],
               ),
               const SizedBox(height: 9),
               Container(height: 1, color: t.glassBorder),
               const SizedBox(height: 9),
-              Text(greg,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(color: t.text, fontSize: 14.5, letterSpacing: 0.2)),
+              // The Gregorian line shrinks to fit rather than running past the card's edge.
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(greg,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(color: t.text, fontSize: 14.5, letterSpacing: 0.2)),
+                ),
+              ),
             ],
+          ),
           ),
         ],
         ),
+      ),
       ),
     );
   }

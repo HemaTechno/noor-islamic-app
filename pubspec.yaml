@@ -43,6 +43,7 @@ flutter:
     - assets/ayahs.json
     - assets/icons/
     - assets/logo.png
+    - assets/logo_mark.png
     - assets/hadith/
   fonts:
     - family: UI

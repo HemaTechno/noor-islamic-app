@@ -2,7 +2,12 @@ package com.hematechno.baseera
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.ContentValues
+import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.os.Environment
+import android.provider.MediaStore
 import android.os.Build
 import android.os.Bundle
 import com.ryanheise.audioservice.AudioServiceActivity
@@ -25,6 +30,25 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // Saving the shared cards and their text copies, and the ringer state so a success
+        // sound never fires in silent mode.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/gallery")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "saveImage" -> {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        val name = call.argument<String>("name") ?: "baseera"
+                        result.success(if (bytes == null) false else saveImage(bytes, name))
+                    }
+                    "saveText" -> {
+                        val text = call.argument<String>("text") ?: ""
+                        val name = call.argument<String>("name") ?: "baseera"
+                        result.success(saveText(text, name))
+                    }
+                    "ringer" -> result.success(ringerMode())
+                    else -> result.notImplemented()
+                }
+            }
         // The launcher icon is an activity-alias per occasion; exactly one is enabled at a time.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/icon")
             .setMethodCallHandler { call, result ->
@@ -34,6 +58,61 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /// Puts the PNG in the phone's gallery (Pictures/Baseera) through MediaStore.
+    private fun saveImage(bytes: ByteArray, name: String): Boolean = try {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.png")
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Baseera")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+        }
+        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        if (uri == null) return false
+        contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            values.clear()
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+            contentResolver.update(uri, values, null, null)
+        }
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    /// Writes the plain text copy next to it, in Downloads/Baseera.
+    private fun saveText(text: String, name: String): Boolean = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.txt")
+                put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Baseera")
+            }
+            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            if (uri == null) return false
+            contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } ?: return false
+            true
+        } else {
+            val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return false
+            val file = java.io.File(dir, "$name.txt")
+            file.writeText(text)
+            true
+        }
+    } catch (e: Exception) {
+        false
+    }
+
+    /// normal / vibrate / silent, so the app can stay quiet when the phone is.
+    private fun ringerMode(): String {
+        val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return "normal"
+        return when (am.ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> "silent"
+            AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
+            else -> "normal"
+        }
     }
 
     private val iconAliases = mapOf(

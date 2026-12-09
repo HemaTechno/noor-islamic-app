@@ -10,6 +10,7 @@ import 'theme.dart';
 import 'util.dart';
 import 'widgets.dart';
 import './clock.dart';
+import 'card_share.dart';
 
 /// حديث اليوم وآية اليوم وسلسلة الصلوات — the three cards main puts under the home shape.
 
@@ -35,12 +36,27 @@ Future<List<_Hadith>> _loadHadith() => _hadithFuture ??= assetLoader('assets/had
       ];
     }).catchError((_) => <_Hadith>[]);
 
-class DailyHadithCard extends StatelessWidget {
+class DailyHadithCard extends StatefulWidget {
   final AppTheme t;
   const DailyHadithCard({super.key, required this.t});
 
   @override
+  State<DailyHadithCard> createState() => _DailyHadithCardState();
+}
+
+class _DailyHadithCardState extends State<DailyHadithCard> {
+  final _cardKey = GlobalKey();
+
+  void _say(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(m), behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final t = widget.t;
     return FutureBuilder<List<_Hadith>>(
       future: _loadHadith(),
       builder: (ctx, snap) {
@@ -55,7 +71,9 @@ class DailyHadithCard extends StatelessWidget {
         final body = '${h.t}\n\n$src\n— بصيرة';
         return Padding(
           padding: const EdgeInsets.only(top: 12),
-          child: Glass(
+          child: RepaintBoundary(
+            key: _cardKey,
+            child: Glass(
             t: t,
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -69,9 +87,15 @@ class DailyHadithCard extends StatelessWidget {
                         style: TextStyle(color: t.gold, fontSize: 14, fontWeight: FontWeight.w700)),
                     const Spacer(),
                     GestureDetector(
-                      onTap: () {
-                        SharePlus.instance.share(ShareParams(text: body)).catchError((_) => const ShareResult('', ShareResultStatus.dismissed));
-                      },
+                      onTap: () => showCardShareSheet(
+                        context,
+                        t: t,
+                        cardKey: _cardKey,
+                        text: body,
+                        name: 'baseera-hadith',
+                        note: 'حديث اليوم — بصيرة',
+                        say: _say,
+                      ),
                       child: Container(
                         width: 30,
                         height: 30,
@@ -91,6 +115,7 @@ class DailyHadithCard extends StatelessWidget {
                 Text(src, textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 11)),
               ],
             ),
+          ),
           ),
         );
       },
@@ -124,6 +149,14 @@ class AyahOfDayCard extends StatefulWidget {
 
 class _AyahOfDayCardState extends State<AyahOfDayCard> {
   bool _liked = false;
+  final _cardKey = GlobalKey();
+
+  void _say(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(m), behavior: SnackBarBehavior.floating),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -135,9 +168,12 @@ class _AyahOfDayCardState extends State<AyahOfDayCard> {
         if (list == null || list.isEmpty) return const SizedBox.shrink();
         final days = clockNow().millisecondsSinceEpoch ~/ 86400000;
         final a = list[days % list.length];
+        final body = '${a.text}\n\n${a.ref}\n${a.meaning}\n— بصيرة';
         return Padding(
           padding: const EdgeInsets.only(top: 12),
-          child: Glass(
+          child: RepaintBoundary(
+            key: _cardKey,
+            child: Glass(
             t: t,
             strong: true,
             padding: const EdgeInsets.all(16),
@@ -198,10 +234,15 @@ class _AyahOfDayCardState extends State<AyahOfDayCard> {
                           ),
                           const SizedBox(width: 18),
                           GestureDetector(
-                            onTap: () {
-                              final body = '${a.text}\n\n${a.ref}\n${a.meaning}\n— بصيرة';
-                              SharePlus.instance.share(ShareParams(text: body)).catchError((_) => const ShareResult('', ShareResultStatus.dismissed));
-                            },
+                            onTap: () => showCardShareSheet(
+                              context,
+                              t: t,
+                              cardKey: _cardKey,
+                              text: body,
+                              name: 'baseera-ayah',
+                              note: 'آية اليوم — بصيرة',
+                              say: _say,
+                            ),
                             child: Row(
                               children: [
                                 AppIcon('arrowUpRight', size: 21, color: t.muted),
@@ -217,6 +258,7 @@ class _AyahOfDayCardState extends State<AyahOfDayCard> {
                 ),
               ],
             ),
+          ),
           ),
         );
       },

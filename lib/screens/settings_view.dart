@@ -262,6 +262,8 @@ class _SettingsViewState extends State<SettingsView> {
           children: [
             ToggleRow(label: 'تنبيهات الأذان', value: st.alertsOn, t: t,
                 onChange: (v) => _commit((s) => s.alertsOn = v)),
+            ToggleRow(label: 'نغمة قصيرة لما تعلّم صلاة', value: st.doneSound, t: t,
+                onChange: (v) => _commit((s) => s.doneSound = v)),
             ToggleRow(label: 'عدّاد الصلاة القادمة في الإشعارات', value: st.statusNotif, t: t,
                 onChange: (v) => _commit((s) => s.statusNotif = v)),
             ToggleRow(label: 'تذكير كل ٥ دقائق لحد ما تسجّل الصلاة', value: st.nudge, t: t,

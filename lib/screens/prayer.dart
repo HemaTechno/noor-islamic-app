@@ -18,6 +18,7 @@ import '../theme.dart';
 import '../util.dart';
 import '../widgets.dart';
 import '../clock.dart';
+import '../audio.dart';
 
 const _five = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const _icons = {
@@ -172,6 +173,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     );
     if (yes != true) return;
     HapticFeedback.mediumImpact();
+    if (SettingsStore.current.doneSound) Audio.playDone();
     setState(() => _done[key] = true);
     await _persistDone();
   }

@@ -265,6 +265,8 @@ class Settings {
   Map<String, int> iqamaMins = {'fajr': 20, 'dhuhr': 15, 'asr': 15, 'maghrib': 10, 'isha': 15};
   bool statusNotif = true;
   bool alertsOn = true;
+  /// A short tone when a prayer is marked as prayed. On unless he turns it off.
+  bool doneSound = true;
   String cityLang = 'ar';
   bool lock = false;
   int lockMin = 10;
@@ -282,7 +284,7 @@ class Settings {
         'customSounds': [for (final c in customSounds) c.toJson()],
         'method': method, 'madhab': madhab, 'adjust': adjust, 'alert': alert, 'sound': sound,
         'preMin': preMin, 'iqamaSound': iqamaSound, 'iqamaOn': iqamaOn, 'iqamaMins': iqamaMins,
-        'statusNotif': statusNotif, 'alertsOn': alertsOn, 'cityLang': cityLang,
+        'statusNotif': statusNotif, 'alertsOn': alertsOn, 'doneSound': doneSound, 'cityLang': cityLang,
         'lock': lock, 'lockMin': lockMin, 'lockSnooze': lockSnooze,
         'dhikrAudio': [for (final d in dhikrAudio) d.toJson()],
         'nudge': nudge, 'dndBypass': dndBypass,
@@ -328,6 +330,7 @@ class Settings {
     }
     s.statusNotif = _b(j['statusNotif'], d.statusNotif);
     s.alertsOn = _b(j['alertsOn'], d.alertsOn);
+    s.doneSound = _b(j['doneSound'], d.doneSound);
     s.cityLang = _s(j['cityLang'], d.cityLang);
     s.lock = _b(j['lock'], d.lock);
     s.lockMin = _i(j['lockMin'], d.lockMin);

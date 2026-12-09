@@ -384,3 +384,21 @@ Class of bug: a number or name typed into the code that should come from state.
   shows `Quran.pages.length - 1` instead of a typed `604`.
 - The ayah card printed a like count of «١» that never changed → the heart is a private mark now,
   no invented tally.
+
+## Share, success tone, and the hijri card (unreleased, staged for 0.7.5)
+- `lib/card_share.dart`: one sheet for آية اليوم and حديث اليوم — share the card as a picture, save
+  the picture to the gallery, share the words, save the words. The picture is flattened over the
+  theme background (a translucent card would otherwise arrive see-through) and the card is wrapped
+  in a `RepaintBoundary` keyed per card.
+- Native `com.hematechno.baseera/gallery` channel: `saveImage` (MediaStore → Pictures/Baseera),
+  `saveText` (MediaStore → Download/Baseera on Q+, app folder below), `ringer`.
+- Success tone: `assets/sounds/done.mp3` (0.55s, two soft partials, no melody), `Audio.playDone`
+  checks the phone's ringer through the channel and stays quiet on silent/vibrate. Settings →
+  الأذان → «نغمة قصيرة لما تعلّم صلاة» (`Settings.doneSound`, on by default).
+- Hijri card: the content column was a non-positioned Stack child, so it took its width from its
+  own content, sat flush right and pushed the Gregorian year past the card's padding where the
+  ClipRRect cut it. It is now pinned to the content width; the date and the hijri line use
+  FittedBox(scaleDown) instead of ellipsis, and the card clamps the system text scale to 1.2.
+  Rendered at 320dp with a 135% font (`11b_hijri_card_narrow.png`) to prove nothing clips.
+- The card carries the arch from `assets/logo_mark.png` (the mark without the wordmark, cut from
+  logo.png) small on the left, balancing the crescent.

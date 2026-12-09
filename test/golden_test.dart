@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:baseera/app_icon.dart';
+import 'package:baseera/card_share.dart';
 import 'package:baseera/clock.dart';
 import 'package:baseera/asset_io.dart';
 import 'package:baseera/audio.dart';
@@ -421,6 +422,66 @@ void shapes() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/9_settings_icon.png'));
   });
 
+  testWidgets('الإعدادات: نغمة التأكيد', (tester) async {
+    await _fonts();
+    SharedPreferences.setMockInitialValues({'guide-seen': true});
+    await SettingsStore.load();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const BaseeraApp());
+    for (var i = 0; i < 20 && find.text('الإعدادات').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.tap(find.text('الإعدادات').last);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('الأذان').last);
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/16_settings_sound.png'));
+  });
+
+  testWidgets('شيت المشاركة', (tester) async {
+    await _fonts();
+    final th = themeById('nest');
+    final cardKey = GlobalKey();
+    tester.view.physicalSize = const Size(1080, 1400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(fontFamily: 'UI'),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: AppBackground(
+          t: th,
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: Center(
+              child: Builder(
+                builder: (ctx) => GestureDetector(
+                  onTap: () => showCardShareSheet(
+                    ctx,
+                    t: th,
+                    cardKey: cardKey,
+                    text: 'نص للتجربة',
+                    name: 'baseera-test',
+                    note: 'بصيرة',
+                    say: (_) {},
+                  ),
+                  child: Text('افتح', style: TextStyle(color: th.text)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('افتح'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/15_share_sheet.png'));
+  });
+
   testWidgets('شاشة الدخول', (tester) async {
     await _fonts();
     final th = themeById('nest');
@@ -466,8 +527,45 @@ void shapes() {
         ),
       ),
     ));
+    await tester.runAsync(() async {
+      await precacheImage(const AssetImage('assets/logo_mark.png'), tester.element(find.byType(HijriDateCard)));
+    });
     await tester.pump(const Duration(milliseconds: 400));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/11_hijri_card.png'));
+  });
+
+  testWidgets('كارت التاريخ الهجري على شاشة ضيقة وخط كبير', (tester) async {
+    await _fonts();
+    final th = themeById('nest');
+    // 320dp wide with the system font at 135%: the card must shrink its own text, not clip it.
+    tester.view.physicalSize = const Size(880, 900);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(fontFamily: 'UI'),
+      home: MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(1.35)),
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: DefaultTextStyle(
+            style: const TextStyle(fontFamily: 'UI', fontFamilyFallback: ['Amiri'], color: Colors.white),
+            child: AppBackground(
+              t: th,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: HijriDateCard(t: th, now: DateTime(2026, 12, 20)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.runAsync(() async {
+      await precacheImage(const AssetImage('assets/logo_mark.png'), tester.element(find.byType(HijriDateCard)));
+    });
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/11b_hijri_card_narrow.png'));
   });
 
   testWidgets('تحميل التلاوة', (tester) async {

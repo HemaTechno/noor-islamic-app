@@ -1,4 +1,5 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/services.dart';
 
 /// The render tests run without the audio plugin, so nothing touches the platform channel there.
 bool audioPlugin = true;
@@ -22,6 +23,26 @@ class Audio {
   static Future<void> playAdhan(String id) async {
     await stop();
     await player.play(AssetSource('sounds/$id.mp3'));
+  }
+
+  /// The little tone that says «اتسجّلت». Short, quiet, and silent when the phone is.
+  static Future<void> playDone() async {
+    if (!audioPlugin) return;
+    try {
+      if (!await soundAllowed()) return;
+      await player.stop();
+      await player.play(AssetSource('sounds/done.mp3'), volume: 0.7);
+    } catch (_) {}
+  }
+
+  /// normal / vibrate / silent, straight from the phone's own ringer.
+  static Future<bool> soundAllowed() async {
+    try {
+      final mode = await MethodChannel('com.hematechno.baseera/gallery').invokeMethod<String>('ringer');
+      return mode == null || mode == 'normal';
+    } catch (_) {
+      return true;
+    }
   }
 
   static Future<void> playIqama() async {
