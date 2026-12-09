@@ -119,7 +119,8 @@ void main() {
 
     // Quran: the mushaf page, then the surah list.
     await tester.tap(find.text('القرآن').last);
-    for (var i = 0; i < 30 && find.text('المصحف').evaluate().isEmpty; i++) {
+    // The mushaf opens full screen: the way out is the only label on it.
+    for (var i = 0; i < 30 && find.text('رجوع').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
     await tester.pump(const Duration(milliseconds: 500));
@@ -134,6 +135,9 @@ void main() {
     // the next tap, so the run ended on a warning instead of the screenshots after it.
     await tester.tapAt(const Offset(360, 24)); // the sheet's barrier, not a back button
     await tester.pump(const Duration(milliseconds: 600));
+    // Back out of the reader to reach the rail that leads to the other Quran views.
+    await tester.tap(find.text('رجوع').last);
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('السور').last);
     await tester.pump(const Duration(milliseconds: 500));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/2f_quran_list.png'));
@@ -187,7 +191,11 @@ void main() {
     // The same tab with a surah playing, so the player bar is looked at too.
     quranTestPlaying = 2;
     await tester.tap(find.text('المصحف').last);
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('رجوع').last);
+    for (var i = 0; i < 10 && find.text('تلاوة').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
     await tester.tap(find.text('تلاوة').last);
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 200));
@@ -885,7 +893,12 @@ void shapes() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     await tester.tap(find.descendant(of: find.byType(Dock), matching: find.text('القرآن')));
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 20 && find.text('رجوع').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    // Out of the reader first: the rail with «تلاوة» lives on the tab, not on the page.
+    await tester.tap(find.text('رجوع').last);
+    for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
     await tester.tap(find.text('تلاوة').last);
@@ -943,7 +956,7 @@ void shapes() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     await tester.tap(find.text('القرآن').last);
-    for (var i = 0; i < 30 && find.text('المصحف').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 30 && find.text('رجوع').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
     await tester.pump(const Duration(milliseconds: 600));
