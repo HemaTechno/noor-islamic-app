@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'app_icon.dart';
 import 'location.dart';
 import 'rn_migrate.dart';
 import 'player.dart';
@@ -129,6 +130,10 @@ class _BaseeraAppState extends State<BaseeraApp> {
     try {
       seen = await guideSeen();
       if (mounted) setState(() => _guideSeen = seen);
+    } catch (_) {}
+    // The occasion icon follows the Hijri calendar, unless a manual pick is saved.
+    try {
+      await syncAppIcon();
     } catch (_) {}
     // A fresh install gets the guide first; the permission sheet follows it.
     if (seen) {

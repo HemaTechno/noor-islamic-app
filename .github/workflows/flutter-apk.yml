@@ -30,7 +30,7 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: test
-        run: flutter test test/app_test.dart test/backup_test.dart test/rn_migrate_test.dart
+        run: flutter test test/app_test.dart test/backup_test.dart test/rn_migrate_test.dart test/app_icon_test.dart
 
       - name: signing
         env:

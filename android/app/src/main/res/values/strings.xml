@@ -4,4 +4,7 @@
     <string name="widget_prayer_desc">Next prayer and its countdown</string>
     <string name="widget_all_desc">Prayer times and the daily wird</string>
     <string name="widget_quran_desc">The recitation player</string>
+    <string name="icon_ramadan">Basira — Ramadan</string>
+    <string name="icon_fitr">Basira — Eid al-Fitr</string>
+    <string name="icon_adha">Basira — Eid al-Adha</string>
 </resources>

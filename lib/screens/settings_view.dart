@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 
+import '../app_icon.dart';
 import '../audio.dart';
 import '../location.dart';
 import '../perm_sheet.dart';
@@ -201,6 +202,30 @@ class _SettingsViewState extends State<SettingsView> {
                   ),
                 ),
               ),
+          ],
+        ),
+      ),
+      Section('أيقونة التطبيق', icon: 'sparkles', t: t),
+      Glass(
+        t: t,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'الأيقونة بتتغير لوحدها مع المناسبات حسب التقويم الهجري: رمضان، عيد الفطر، عيد الأضحى. '
+              'أو اختار واحدة تفضل زي ما هي.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.7),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                _iconChip(t, st, 'auto', 'تلقائي', null),
+                for (final v in appIconVariants) _iconChip(t, st, v.id, v.label, 'assets/icons/icon_${v.id}.png'),
+              ],
+            ),
           ],
         ),
       ),
@@ -1041,6 +1066,52 @@ class _SettingsViewState extends State<SettingsView> {
         ),
       ),
     ];
+  }
+
+
+  Widget _iconChip(AppTheme t, Settings st, String id, String label, String? asset) {
+    final on = st.iconMode == id;
+    return GestureDetector(
+      onTap: () => _pickIcon(id),
+      child: Container(
+        width: 84,
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: on ? t.gold : t.glassBorder, width: on ? 2 : 1),
+          color: on ? t.gold.withValues(alpha: 0.07) : Colors.transparent,
+        ),
+        child: Column(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: asset == null
+                  ? Container(
+                      width: 56,
+                      height: 56,
+                      alignment: Alignment.center,
+                      color: t.gold.withValues(alpha: 0.12),
+                      child: AppIcon('sparkles', size: 22, color: t.gold),
+                    )
+                  : Image.asset(asset, width: 56, height: 56),
+            ),
+            const SizedBox(height: 6),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: on ? t.text : t.muted, fontSize: 11)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickIcon(String id) async {
+    _commit((s) => s.iconMode = id);
+    await syncAppIcon();
+    _say(id == 'auto'
+        ? 'تمام، الأيقونة هتتغير لوحدها مع المناسبات'
+        : 'اتغيرت أيقونة التطبيق على الشاشة الرئيسية');
   }
 
   Widget _pill(AppTheme t, String label, void Function() onTap) => GestureDetector(

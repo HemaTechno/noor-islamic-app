@@ -353,4 +353,25 @@ void shapes() {
     await tester.pump(const Duration(milliseconds: 500));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/7_guide.png'));
   });
+
+  testWidgets('أيقونة التطبيق في الإعدادات', (tester) async {
+    await _fonts();
+    assetLoader = (p) async => File(p).readAsStringSync();
+    qiblaSensors = false;
+    audioPlugin = false;
+    SharedPreferences.setMockInitialValues({'guide-seen': true});
+    await SettingsStore.load();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const BaseeraApp());
+    for (var i = 0; i < 20 && find.byType(Dock).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.tap(find.descendant(of: find.byType(Dock), matching: find.text('الإعدادات')));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -260));
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/9_settings_icon.png'));
+  });
 }

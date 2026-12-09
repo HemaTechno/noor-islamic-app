@@ -4,4 +4,7 @@
     <string name="widget_prayer_desc">الصلاة القادمة والعدّاد</string>
     <string name="widget_all_desc">المواقيت وورد النهاردة</string>
     <string name="widget_quran_desc">مشغّل التلاوة</string>
+    <string name="icon_ramadan">بصيرة — رمضان</string>
+    <string name="icon_fitr">بصيرة — عيد الفطر</string>
+    <string name="icon_adha">بصيرة — عيد الأضحى</string>
 </resources>

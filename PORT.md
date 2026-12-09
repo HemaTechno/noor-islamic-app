@@ -294,11 +294,3 @@ widget through the `style` block of the `widget-v1` JSON:
   dialogs; shown after the guide, and on demand from Settings → معلومات.
 - **Motion**: `AnimatedSwitcher` between tabs, `FadeSlideIn` (in `lib/motion.dart`) staggering the
   three home cards.
-
-### 0.7.3 release
-- build 254, tag `flutter-0.7.3`, sha `62e60aba9f496785e8353bdf42c5c6fffa15862b`,
-  release id 474748196, asset id 853981397, 76,612,308 B,
-  sha256 `95ae6a90572019a77a4d64d889b9ab4cf681f618cbb57b816028212aa3f50461`,
-  cert `11D38B2C…315E`, anonymous download 200. CI green (analyze, app/backup/rn_migrate tests).
-- Next up: the visual polish pass he asked for (ui-moments gallery: Ripple Pad press feedback,
-  Accordion sections, Step Track, Bloom Toggle). Render before building; build only on main's go-ahead.

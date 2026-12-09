@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_bg_default">#07291C</color>
+    <color name="icon_bg_ramadan">#0C0D1E</color>
+    <color name="icon_bg_fitr">#043028</color>
+    <color name="icon_bg_adha">#22120B</color>
+</resources>

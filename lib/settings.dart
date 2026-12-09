@@ -245,6 +245,8 @@ bool _b(Object? v, bool d) => v is bool ? v : d;
 class Settings {
   String theme = 'nest';
   String homeShape = 'ring'; // ring | list | rail | board | split
+  /// auto | default | ramadan | fitr | adha — which launcher icon is enabled.
+  String iconMode = 'auto';
   List<CustomSound> customSounds = [];
   String method = 'Egyptian';
   String madhab = 'shafi';
@@ -275,7 +277,7 @@ class Settings {
   Reminders reminders = Reminders();
 
   Map<String, dynamic> toJson() => {
-        'theme': theme, 'homeShape': homeShape,
+        'theme': theme, 'homeShape': homeShape, 'iconMode': iconMode,
         'customSounds': [for (final c in customSounds) c.toJson()],
         'method': method, 'madhab': madhab, 'adjust': adjust, 'alert': alert, 'sound': sound,
         'preMin': preMin, 'iqamaSound': iqamaSound, 'iqamaOn': iqamaOn, 'iqamaMins': iqamaMins,
@@ -291,6 +293,7 @@ class Settings {
     final s = Settings();
     s.theme = _s(j['theme'], d.theme);
     s.homeShape = _s(j['homeShape'], d.homeShape);
+    s.iconMode = _s(j['iconMode'], d.iconMode);
     if (j['customSounds'] is List) {
       s.customSounds = [
         for (final e in (j['customSounds'] as List))

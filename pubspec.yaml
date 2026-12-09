@@ -41,6 +41,7 @@ flutter:
     - assets/sounds/
     - assets/quran.json
     - assets/ayahs.json
+    - assets/icons/
     - assets/hadith/
   fonts:
     - family: UI
