@@ -17,6 +17,10 @@ Future<void> showAyahMenu({
   required String tafsirLabel,
   required VoidCallback onRead,
   required VoidCallback onTafsir,
+  /// «شرح»: what this ayah is and where it sits. Optional, so the menu stays two items
+  /// wherever there is nothing more to say.
+  String? helpLabel,
+  VoidCallback? onHelp,
   /// The voice «اقرأها» will use, and how to change it. Shown on the card so the choice is
   /// visible where the reading happens, not buried in the player.
   String? reciterName,
@@ -38,8 +42,9 @@ Future<void> showAyahMenu({
 
   const tail = 7.0;
   final hasReciter = reciterName != null && onPickReciter != null;
+  final hasHelp = helpLabel != null && onHelp != null;
   final menuH = hasReciter ? 82.0 : 52.0;
-  final menuW = 188.0;
+  final menuW = hasHelp ? 232.0 : 188.0;
   final place = menuPlacement(anchor, media.size, media.padding.top,
       menuW: menuW, menuH: menuH, tail: tail, gap: gap);
   final above = place.above;
@@ -130,6 +135,15 @@ Future<void> showAyahMenu({
                                 onTafsir();
                               }),
                             ),
+                            if (hasHelp) ...[
+                              Container(width: 1, height: 26, color: t.glassBorder),
+                              Expanded(
+                                child: _item(t, 'info', helpLabel!, () {
+                                  close();
+                                  onHelp!();
+                                }),
+                              ),
+                            ],
                           ],
                         ),
                       ),

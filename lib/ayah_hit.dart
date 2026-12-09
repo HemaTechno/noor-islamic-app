@@ -16,7 +16,7 @@ import 'dart:ui';
 ({int index, Rect rect, double lineH})? pickAyahAt(
   List<List<Rect>> boxesPerAyah,
   Offset local, {
-  double slack = 14,
+  double slack = 24,
 }) {
   if (boxesPerAyah.isEmpty) return null;
 
@@ -42,7 +42,8 @@ import 'dart:ui';
     if (bestGap == 0) break;
   }
   if (bandTop == null || bandBottom == null) return null;
-  if (bestGap > (bandBottom - bandTop) + 8) return null;
+  // A finger is wider than a line: the gap above and below a line is still that line.
+  if (bestGap > (bandBottom - bandTop) + 16) return null;
 
   // 2. On that line, the ayah whose ink is nearest horizontally.
   int? hit;
@@ -76,7 +77,7 @@ import 'dart:ui';
   // On the line itself, the empty space after the last ayah still belongs to that ayah: that
   // is the "ayah at the end of the line" case he taps all the time. Off the line, the finger
   // has to be near the ink. Either way the page margin is not an ayah.
-  final limit = bestGap == 0 ? (bandBottom - bandTop) * 1.5 : slack;
+  final limit = bestGap == 0 ? (bandBottom - bandTop) * 1.9 : slack;
   if (bestDx > limit) return null;
   return (index: hit, rect: hitRect, lineH: bandBottom - bandTop);
 }

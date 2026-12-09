@@ -36,7 +36,11 @@ const _tabs = <({String id, String label, String icon})>[
 /// القرآن — المصحف صفحة صفحة، وقايمة السور.
 class QuranTab extends StatefulWidget {
   final AppTheme t;
-  const QuranTab({super.key, required this.t});
+
+  /// Told when the reader takes the whole screen and when it hands it back, so the shell
+  /// can drop the dock and the status bar while he is reading.
+  final ValueChanged<bool>? onImmersive;
+  const QuranTab({super.key, required this.t, this.onImmersive});
 
   @override
   State<QuranTab> createState() => _QuranTabState();
@@ -50,11 +54,24 @@ class _QuranTabState extends State<QuranTab> {
   @override
   void initState() {
     super.initState();
+    // The mushaf is where this tab opens, and it opens full screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _ready && _mode == 'mushaf') widget.onImmersive?.call(true);
+    });
     Quran.load().then((_) {
-      if (mounted) setState(() => _ready = true);
+      if (!mounted) return;
+      setState(() => _ready = true);
+      if (_mode == 'mushaf') widget.onImmersive?.call(true);
     }).catchError((Object e) {
       if (mounted) setState(() => _error = '$e');
     });
+  }
+
+  /// The reader's back button, and Android's back: both leave the page for the surah
+  /// index, which is the door to the rest of the Quran's views.
+  void _leaveReader() {
+    setState(() => _mode = 'list');
+    widget.onImmersive?.call(false);
   }
 
   @override
@@ -71,7 +88,13 @@ class _QuranTabState extends State<QuranTab> {
       );
     }
     if (!_ready) return BaseeraLoading(t: t, label: 'بفتح المصحف…');
-    return Stack(
+    return PopScope(
+      canPop: _mode != 'mushaf',
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _mode != 'mushaf') return;
+        _leaveReader();
+      },
+      child: Stack(
       children: [
         Positioned.fill(
           child: _mode == 'list'
@@ -80,15 +103,26 @@ class _QuranTabState extends State<QuranTab> {
                   ? WirdView(t: t)
                   : _mode == 'audio'
                       ? QuranAudioView(t: t)
-                      : Mushaf(t: t),
+                      : Mushaf(
+                          t: t,
+                          fullscreen: true,
+                          onExit: _leaveReader,
+                        ),
         ),
-        Sidebar(
-          items: _tabs,
-          value: _mode,
-          onChange: (v) => setState(() => _mode = v),
-          t: t,
-        ),
+        // Nothing but the page while he reads: the way between the Quran's own views is
+        // the back button, and the dock comes back with it.
+        if (_mode != 'mushaf')
+          Sidebar(
+            items: _tabs,
+            value: _mode,
+            onChange: (v) {
+              setState(() => _mode = v);
+              widget.onImmersive?.call(false);
+            },
+            t: t,
+          ),
       ],
+      ),
     );
   }
 }
@@ -132,7 +166,13 @@ class Mushaf extends StatefulWidget {
   /// Where to open when nothing is saved yet (the saved page still wins). Used by the
   /// screenshot tests so a page can be rendered without tapping through the mushaf.
   final int? startPage;
-  const Mushaf({super.key, required this.t, this.startPage});
+
+  /// Reading mode: no dock, no status bar, no side rail — the page and a way out.
+  final bool fullscreen;
+
+  /// Called by the reader's back button.
+  final VoidCallback? onExit;
+  const Mushaf({super.key, required this.t, this.startPage, this.fullscreen = false, this.onExit});
 
   @override
   State<Mushaf> createState() => _MushafState();
@@ -213,7 +253,10 @@ class _MushafState extends State<Mushaf> {
     if (!_loaded) return const SizedBox();
     return Column(
       children: [
-        SizedBox(height: topPad(context) + ds.bar + 26),
+        if (widget.fullscreen)
+          _readerTop(t)
+        else
+          SizedBox(height: topPad(context) + ds.bar + 26),
         Expanded(
           child: PageView.builder(
             controller: _pc,
@@ -228,12 +271,53 @@ class _MushafState extends State<Mushaf> {
                 _MushafPage(page: i + 1, size: _size, t: t, marked: _mark == i + 1),
           ),
         ),
-        _controls(t),
+        _controls(t, bottom: widget.fullscreen ? 12 + MediaQuery.of(context).padding.bottom : 100),
       ],
     );
   }
 
-  Widget _controls(AppTheme t) {
+  /// The reader's own header: one clear way out, and nothing else competing with the page.
+  Widget _readerTop(AppTheme t) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, 8 + MediaQuery.of(context).padding.top, 12, 2),
+      child: Row(
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              widget.onExit?.call();
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+              decoration: BoxDecoration(
+                color: t.tabBg,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: t.glassBorder),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIcon('chevR', size: 16, color: t.text),
+                  const SizedBox(width: 6),
+                  Text('رجوع',
+                      style: TextStyle(
+                          color: t.text, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
+          ),
+          const Spacer(),
+          Text(
+            _mark == _page ? 'محفوظة' : '',
+            style: TextStyle(color: t.gold, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _controls(AppTheme t, {double bottom = 100}) {
     Widget btn(String icon, VoidCallback tap, {double size = 18}) => GestureDetector(
           onTap: tap,
           child: Container(
@@ -248,7 +332,7 @@ class _MushafState extends State<Mushaf> {
         );
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(14, 6, 14, 100),
+      padding: EdgeInsets.fromLTRB(14, 6, 14, bottom),
       child: Row(
         children: [
           btn('menu', () => _openIndex(t)),
@@ -556,7 +640,28 @@ class _MushafPageState extends State<_MushafPage> {
         surahName: hit.surahName,
         ayahText: hit.text,
       ),
+      helpLabel: 'شرح',
+      onHelp: () => showAyahHelp(
+        context: context,
+        t: widget.t,
+        surah: hit.surah,
+        ayah: hit.ayah + 1,
+        surahName: hit.surahName,
+        ayahText: hit.text,
+      ),
     );
+  }
+
+  /// Warms the recitation of the ayah under the finger the moment it is touched, so the
+  /// download is already under way while the menu is open.
+  void _prefetch(List<List<_AyahRange>> ranges, int bi, Offset global) {
+    if (bi >= _keys.length) return;
+    final ctx = _keys[bi].currentContext;
+    final ro = ctx?.findRenderObject();
+    if (ro is! RenderParagraph) return;
+    final found = _hitAyah(ro, ranges[bi], ro.globalToLocal(global));
+    if (found == null) return;
+    AyahAudio.prepare(_reciter, found.r.surah, found.r.ayah + 1);
   }
 
   /// The voice «اقرأها» uses, chosen from the ayah menu itself.
@@ -747,7 +852,13 @@ class _MushafPageState extends State<_MushafPage> {
                                 }
                                 return GestureDetector(
                                   behavior: HitTestBehavior.opaque,
-                                  // Android's own gesture: hold an ayah to select it.
+                                  // A tap answers at once instead of waiting out the
+                                  // long-press timer, and the touch-down already starts
+                                  // fetching the recitation so «اقرأها» has nothing to wait
+                                  // for.
+                                  onTapDown: (d) => _prefetch(ranges, bi, d.globalPosition),
+                                  onTapUp: (d) => _select(ranges, bi, d.globalPosition),
+                                  // Holding an ayah still works: it is the gesture he knows.
                                   onLongPressStart: (d) =>
                                       _select(ranges, bi, d.globalPosition),
                                   child: Text.rich(

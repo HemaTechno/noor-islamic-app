@@ -63,6 +63,25 @@ String _fold(String s) => s
     .replaceAll('ة', 'ه')
     .replaceAll(RegExp(r'[ؤئ]'), 'ء');
 
+/// Why a hadith came up: the search words that are actually in it. Worked out with the same
+/// folding the search uses, so «الصلاه» explains itself against «الصلاة».
+String _whyShown(String query, String text) {
+  final words = query
+      .split(RegExp(r'\s+'))
+      .map((w) => w.trim())
+      .where((w) => w.length > 1)
+      .toSet();
+  if (words.isEmpty) return '';
+  final folded = _fold(text);
+  final hit = <String>[];
+  for (final w in words) {
+    if (folded.contains(_fold(w))) hit.add(w);
+    if (hit.length == 3) break;
+  }
+  if (hit.isEmpty) return '';
+  return 'ظهرت عشان فيها: ${hit.map((w) => '«$w»').join('، ')}';
+}
+
 /// الحديث — ستة كتب، ٣٤ ألف حديث، كلها على الجهاز بدون إنترنت.
 class HadithView extends StatefulWidget {
   final AppTheme t;
@@ -333,6 +352,7 @@ class _HadithViewState extends State<HadithView> {
           );
         }
         final h = shown[i - 1];
+        final why = _q.trim().isEmpty ? '' : _whyShown(_q, h.text);
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Glass(
@@ -349,6 +369,14 @@ class _HadithViewState extends State<HadithView> {
                   textAlign: TextAlign.right,
                   style: TextStyle(color: t.muted, fontSize: 11.5),
                 ),
+                if (why.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(why,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                            color: t.gold.withValues(alpha: 0.95), fontSize: 11.5)),
+                  ),
               ],
             ),
           ),

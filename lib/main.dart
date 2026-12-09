@@ -105,6 +105,9 @@ class BaseeraApp extends StatefulWidget {
 
 class _BaseeraAppState extends State<BaseeraApp> {
   int _tab = 0;
+
+  /// The Quran reader takes the whole screen: no dock, no status bar.
+  bool _immersive = false;
   // null until the stored flag is read, so the first frame does not flash the app
   // before the guide opens on a fresh install.
   bool? _guideSeen;
@@ -200,6 +203,13 @@ class _BaseeraAppState extends State<BaseeraApp> {
     (id: 'settings', label: 'الإعدادات', icon: 'settings'),
   ];
 
+  void _setImmersive(bool on) {
+    if (on == _immersive) return;
+    setState(() => _immersive = on);
+    SystemChrome.setEnabledSystemUIMode(
+        on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+  }
+
   Widget _screen() {
     final t = _t;
     switch (_tabs[_tab].id) {
@@ -208,7 +218,7 @@ class _BaseeraAppState extends State<BaseeraApp> {
       case 'reminders':
         return RemindersScreen(t: t);
       case 'quran':
-        return QuranTab(t: t);
+        return QuranTab(t: t, onImmersive: _setImmersive);
       case 'azkar':
         return AzkarScreen(t: t);
       case 'settings':
@@ -291,7 +301,7 @@ class _BaseeraAppState extends State<BaseeraApp> {
           return PopScope(
             // Back on a sub-tab returns to الصلوات first; back there leaves the app.
             // The guide and the permission gate are setup screens: back does not skip them.
-            canPop: _tab == 0 && !firstRun && !gated,
+            canPop: _tab == 0 && !firstRun && !gated && !_immersive,
             onPopInvokedWithResult: (didPop, _) {
               if (didPop || firstRun || gated) return;
               setState(() => _tab = 0);
@@ -329,7 +339,7 @@ class _BaseeraAppState extends State<BaseeraApp> {
               ),
               // A soft floor behind the dock: whatever scrolls under it fades out instead
               // of showing through the bar or leaking past its bottom edge.
-              if (!firstRun && !gated)
+              if (!firstRun && !gated && !_immersive)
                 Positioned(
                   left: 0,
                   right: 0,
@@ -348,12 +358,16 @@ class _BaseeraAppState extends State<BaseeraApp> {
                     ),
                   ),
                 ),
-              if (!firstRun && !gated)
+              if (!firstRun && !gated && !_immersive)
                 Dock(
                   items: _tabs,
                   index: _tab,
                   t: t,
-                  onTap: (i) => setState(() => _tab = i),
+                  onTap: (i) {
+                    setState(() => _tab = i);
+                    // Leaving the Quran tab always gives the shell its bars back.
+                    if (_immersive) _setImmersive(false);
+                  },
                 ),
             ],
             ),

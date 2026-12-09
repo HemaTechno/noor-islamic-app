@@ -40,14 +40,42 @@ class AyahAudio {
   static String voiceFor(String reciterId) =>
       reciterById(hasOwnVoice(reciterId) ? reciterId : fallback).name;
 
+  /// The ayah the player already holds, so a second «اقرأها» does not fetch it again.
+  static String? _ready;
+
+  /// Warms one ayah while the menu is still open: the download and the player's own
+  /// preparation happen on touch-down, so the recitation starts on the tap instead of a
+  /// second later. It never cuts off something already playing.
+  static Future<void> prepare(String reciterId, int surah, int ayah) async {
+    if (!audioPlugin) return;
+    final url = urlFor(reciterId, surah, ayah);
+    if (_ready == url) return;
+    try {
+      if (Audio.player.state == PlayerState.playing) return;
+      await Audio.player.setSource(UrlSource(url));
+      _ready = url;
+    } catch (_) {
+      _ready = null;
+    }
+  }
+
   /// Plays one ayah. False when the phone could not start it (no network, for one).
   static Future<bool> play(String reciterId, int surah, int ayah) async {
     if (!audioPlugin) return false;
+    final url = urlFor(reciterId, surah, ayah);
     try {
+      // Already prepared: resume instead of stopping the player and fetching again, which
+      // is what made the first second late.
+      if (_ready == url) {
+        _ready = null;
+        await Audio.player.resume();
+        return true;
+      }
       await Audio.stop();
-      await Audio.player.play(UrlSource(urlFor(reciterId, surah, ayah)));
+      await Audio.player.play(UrlSource(url));
       return true;
     } catch (_) {
+      _ready = null;
       return false;
     }
   }
