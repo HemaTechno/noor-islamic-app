@@ -144,6 +144,18 @@ class NextPrayer {
   const NextPrayer(this.key, this.time, this.previous);
 }
 
+/// The prayer whose adhan has just gone and whose iqama has not come yet, with the iqama
+/// instant. Null when we are not inside that window, so the standing notification knows which
+/// countdown to show.
+({String key, DateTime at})? iqamaWindow(PrayerDay today, DateTime now, Settings s) {
+  if (!s.iqamaOn) return null;
+  for (final k in fardKeys) {
+    final at = today[k].add(Duration(minutes: s.iqamaMins[k] ?? 15));
+    if (!now.isBefore(today[k]) && now.isBefore(at)) return (key: k, at: at);
+  }
+  return null;
+}
+
 NextPrayer nextPrayer(PrayerDay today, DateTime now, PrayerDay? yesterday, PrayerDay? tomorrow) {
   for (final k in prayerKeys) {
     if (today[k].isAfter(now)) {
@@ -166,6 +178,19 @@ class StreakWeek {
   const StreakWeek(this.label, this.count, this.full, this.today);
 }
 
+/// The sunnah streak, kept apart from the fard one as he asked: a day counts only when every
+/// sunnah row of that day is ticked.
+StreakStats sunnahStreakStats(Map<String, bool> done, DateTime now, int rows) {
+  final counts = <String, int>{};
+  done.forEach((key, v) {
+    final m = RegExp(r'^(\d+)-(\d+)-(\d+)-(.+)$').firstMatch(key);
+    if (m == null || !m.group(4)!.startsWith('sun-')) return;
+    final dk = '${m.group(1)}-${m.group(2)}-${m.group(3)}';
+    counts[dk] = (counts[dk] ?? 0) + (v ? 1 : 0);
+  });
+  return _streakFrom(counts, now, rows <= 0 ? 1 : rows);
+}
+
 class StreakStats {
   final int cur, best, doneToday;
   final List<StreakWeek> week;
@@ -176,15 +201,22 @@ const fardKeys = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
 String dkOf(DateTime d) => '${d.year}-${d.month}-${d.day}';
 
+/// The fard streak. Only the five prayers count: a sunnah row («sun-fajr» and the rest) used to
+/// pass the same regex and was counted as a fard, so five sunnah marks made a "full day".
 StreakStats streakStats(Map<String, bool> done, DateTime now) {
   final counts = <String, int>{};
   done.forEach((key, v) {
     final m = RegExp(r'^(\d+)-(\d+)-(\d+)-(.+)$').firstMatch(key);
-    if (m == null || m.group(4) == 'sunrise') return;
+    if (m == null || !fardKeys.contains(m.group(4))) return;
     final dk = '${m.group(1)}-${m.group(2)}-${m.group(3)}';
     counts[dk] = (counts[dk] ?? 0) + (v ? 1 : 0);
   });
-  final full = counts.entries.where((e) => e.value >= fardKeys.length).map((e) => e.key).toSet();
+  return _streakFrom(counts, now, fardKeys.length);
+}
+
+/// The shared streak maths: a day is "full" when it reached [need] marks.
+StreakStats _streakFrom(Map<String, int> counts, DateTime now, int need) {
+  final full = counts.entries.where((e) => e.value >= need).map((e) => e.key).toSet();
   DateTime toDate(String dk) {
     final p = dk.split('-').map(int.parse).toList();
     return DateTime(p[0], p[1], p[2]);

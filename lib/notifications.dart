@@ -124,6 +124,96 @@ class Notify {
   );
 
 
+  /// The standing notification: the next prayer, its time, and how long is left, ticking on the
+  /// phone's own clock. Between the adhan and the iqama it turns into the iqama countdown, which
+  /// is the number he actually watches. It was a setting with nothing behind it until now.
+  static const _statusId = 800;
+  static String _statusKey = '';
+  static Map<String, Object?>? _statusLast;
+
+  static AndroidNotificationDetails _statusAndroid(int whenMs) => AndroidNotificationDetails(
+        'status_next',
+        'الصلاة القادمة',
+        channelDescription: 'إشعار ثابت فيه الصلاة القادمة والوقت الفاضل عليها وعلى الإقامة',
+        importance: Importance.low,
+        priority: Priority.low,
+        playSound: false,
+        enableVibration: false,
+        ongoing: true,
+        autoCancel: false,
+        onlyAlertOnce: true,
+        showWhen: true,
+        when: whenMs,
+        usesChronometer: true,
+        chronometerCountDown: true,
+        category: AndroidNotificationCategory.status,
+        visibility: NotificationVisibility.public,
+      );
+
+  /// [mode] is 'adhan' for the wait to the next prayer, 'iqama' for the wait to its iqama.
+  static Future<void> status({
+    required bool on,
+    required String mode,
+    required String name,
+    required String timeText,
+    required DateTime at,
+    int iqamaMins = 0,
+  }) async {
+    if (!ready) return;
+    try {
+      if (!on) {
+        if (_statusKey.isNotEmpty) {
+          await _p.cancel(id: _statusId);
+          _statusKey = '';
+          _statusLast = null;
+        }
+        return;
+      }
+      _statusLast = {
+        'mode': mode,
+        'name': name,
+        'timeText': timeText,
+        'at': at.millisecondsSinceEpoch,
+        'iqamaMins': iqamaMins,
+      };
+      final key = '$mode|$name|$timeText|${at.millisecondsSinceEpoch}|$iqamaMins';
+      if (key == _statusKey) return;
+      _statusKey = key;
+      final title = mode == 'iqama'
+          ? 'صلاة $name · الإقامة $timeText'
+          : 'الصلاة القادمة: $name · $timeText';
+      final body = mode == 'iqama'
+          ? 'فاضل على الإقامة'
+          : (iqamaMins > 0
+              ? 'فاضل على الأذان · الإقامة بعد الأذان ${ar('$iqamaMins')} دقيقة'
+              : 'فاضل على الأذان');
+      await _p.show(
+        id: _statusId,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(android: _statusAndroid(at.millisecondsSinceEpoch)),
+      );
+    } catch (e) {
+      debugPrint('status: $e');
+    }
+  }
+
+  /// Cancelling everything (a reschedule does) takes the standing notification with it: put it
+  /// back from the last thing it said.
+  static Future<void> restoreStatus() async {
+    final m = _statusLast;
+    if (m == null) return;
+    _statusKey = '';
+    await status(
+      on: true,
+      mode: '${m['mode']}',
+      name: '${m['name']}',
+      timeText: '${m['timeText']}',
+      at: DateTime.fromMillisecondsSinceEpoch(m['at'] as int),
+      iqamaMins: (m['iqamaMins'] as int?) ?? 0,
+    );
+  }
+
   /// The id of the adhan or iqama notification that opened the app, if one did.
   /// Adhan ids are day*10 + prayer index; iqama ids are 900 above those.
   static Future<int?> launchedByAlarm() async {
@@ -223,5 +313,7 @@ class Notify {
         }
       }
     }
+    // cancelAll took the standing notification with it; it goes back on the same screen.
+    await restoreStatus();
   }
 }

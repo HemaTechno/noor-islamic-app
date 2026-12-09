@@ -208,6 +208,22 @@ class _HijriCardBody extends StatelessWidget {
           Positioned.fill(
             child: IgnorePointer(child: CustomPaint(painter: HijriRingsPainter(t.gold))),
           ),
+          // The app's own logo file, small and quiet, in the corner of the card.
+          PositionedDirectional(
+            top: 6,
+            end: 8,
+            child: IgnorePointer(
+              // A gold silhouette of the same file: the logo's own dark green vanished into a
+              // dark card, and this reads on every theme without drawing a copy of it.
+              child: ColorFiltered(
+                colorFilter: ColorFilter.mode(t.gold, BlendMode.srcIn),
+                child: Opacity(
+                  opacity: 0.85,
+                  child: Image.asset('assets/logo.png', width: 26, height: 26),
+                ),
+              ),
+            ),
+          ),
           // Width is pinned to the card's content box: a Stack lays a non-positioned child
           // out with loose constraints, which let the column shrink and sit flush right,
           // pushing the date past the card's padding and clipping it.

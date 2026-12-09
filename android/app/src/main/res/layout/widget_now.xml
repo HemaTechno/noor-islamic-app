@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One widget: the next-prayer countdown is the hero, one line of dates, one line of
-     reciter and surah, and five controls. Sizes come from lib/widget_now.dart; keep them in step. -->
+<!-- The home widget, in the same order as the big ring card on the home screen: «الصلاة القادمة»,
+     the prayer's name big, the countdown, the adhan time, then the day's times. The countdown is a
+     Chronometer so the launcher ticks it without waking the app. Sizes come from
+     lib/widget_now.dart; keep them in step. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent"
@@ -17,6 +19,19 @@
         android:scaleType="fitCenter"
         android:src="@drawable/allah_watermark" />
 
+    <!-- The app's own logo file, quiet in the corner, on every widget. -->
+    <ImageView
+        android:id="@+id/w_logo"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="7dp"
+        android:layout_marginEnd="8dp"
+        android:alpha="0.75"
+        android:contentDescription="@null"
+        android:scaleType="fitCenter"
+        android:src="@drawable/logo" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -31,12 +46,24 @@
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:maxLines="1"
-            android:text="المغرب"
+            android:text="الصلاة القادمة"
             android:textColor="#E8C87A"
             android:textSize="11sp" />
 
-        <!-- A Chronometer, not a TextView: the system redraws it every second in Latin digits
-             without waking the app or refreshing the widget. -->
+        <TextView
+            android:id="@+id/w_now_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="العصر"
+            android:textColor="#F6F1E7"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
         <Chronometer
             android:id="@+id/w_now_count"
             android:layout_width="match_parent"
@@ -50,29 +77,30 @@
             android:text="00:00"
             android:textColor="#F6F1E7"
             android:textDirection="ltr"
-            android:textSize="40sp"
+            android:textSize="34sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/w_now_dates"
+            android:id="@+id/w_now_adhan"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:gravity="center"
             android:maxLines="1"
+            android:text="الأذان ٢:٣٦ م"
             android:textColor="#9FAFA8"
-            android:textSize="9sp" />
+            android:textSize="10sp" />
 
         <TextView
-            android:id="@+id/w_now_names"
+            android:id="@+id/w_now_times"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="1dp"
             android:ellipsize="end"
             android:gravity="center"
             android:maxLines="1"
             android:textColor="#C9D3CE"
-            android:textSize="9sp" />
+            android:textSize="8.5sp" />
 
         <ProgressBar
             android:id="@+id/w_now_progress"
@@ -88,7 +116,7 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="38dp"
+            android:layout_height="34dp"
             android:layout_marginTop="2dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">

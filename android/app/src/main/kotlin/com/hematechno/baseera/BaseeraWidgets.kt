@@ -86,6 +86,14 @@ object WidgetData {
         return ar("${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}")
     }
 
+    /** The countdown in Latin digits, for the widget's own ticking clock and its fallback. */
+    fun clockLatin(mins: Int): String {
+        if (mins <= 0) return "00:00"
+        val h = mins / 60
+        val m = mins % 60
+        return if (h > 0) "$h:${m.toString().padStart(2, '0')}" else "$m:00"
+    }
+
     fun shortCountdown(mins: Int): String {
         if (mins <= 0) return "دلوقتي"
         val h = mins / 60
@@ -202,10 +210,93 @@ private fun cardBitmap(
         val bg = parseColor(bgHex, Color.parseColor("#0F1D3A"))
         c.drawColor(Color.argb(l.alpha, Color.red(bg), Color.green(bg), Color.blue(bg)))
     }
+    // The app's own logo file, in the corner of every card: the same mark as the launcher icon
+    // and the splash, not a drawing of it.
+    try {
+        val logo = BitmapFactory.decodeResource(ctx.resources, R.drawable.logo)
+        if (logo != null) {
+            val size = 22f * density
+            val pad = 9f * density
+            val dst = RectF(pad, h - size - pad, pad + size, h - pad)
+            val lp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            // The logo's own green disappears into a dark card, so it is tinted to the accent
+            // colour he chose: the same file, still legible on every card.
+            val tint = parseColor(l.accentHex, Color.parseColor("#D9B36A"))
+            lp.colorFilter = android.graphics.PorterDuffColorFilter(tint, android.graphics.PorterDuff.Mode.SRC_IN)
+            lp.alpha = 235
+            c.drawBitmap(logo, null, dst, lp)
+        }
+    } catch (_: Throwable) {
+    }
     return Pair(bmp, drew)
 }
 
 /** Small vector icons, drawn here so no icon font or drawable has to be bundled. */
+/// The countdown is a Chronometer: the launcher redraws it every second on its own, in Latin
+/// digits, so the widget neither wakes the app nor refreshes itself to keep time.
+private fun countDown(rv: RemoteViews, id: Int, atMs: Long, fallback: String) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && atMs > 0L) {
+        val left = (atMs - System.currentTimeMillis()).coerceAtLeast(0L)
+        rv.setChronometerCountDown(id, true)
+        rv.setChronometer(id, android.os.SystemClock.elapsedRealtime() + left, null, true)
+    } else {
+        rv.setTextViewText(id, fallback)
+    }
+}
+
+/// The player widget's banner square: the surah's name on the app's green, drawn once per name
+/// and kept, because the widget refreshes every couple of seconds while a surah plays.
+private val artCache = HashMap<String, Bitmap>()
+
+private fun artBitmap(title: String, accent: Int): Bitmap {
+    val key = "$title|$accent"
+    artCache[key]?.let { return it }
+    if (artCache.size > 8) artCache.clear()
+    val s = 108
+    val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    val rr = RectF(1f, 1f, s - 1f, s - 1f)
+    p.shader = android.graphics.LinearGradient(
+        0f, 0f, 0f, s.toFloat(),
+        Color.parseColor("#164A42"), Color.parseColor("#09201D"),
+        android.graphics.Shader.TileMode.CLAMP
+    )
+    c.drawRoundRect(rr, s * 0.24f, s * 0.24f, p)
+    p.shader = null
+    p.style = Paint.Style.STROKE
+    p.strokeWidth = 2f
+    p.color = accent
+    c.drawRoundRect(rr, s * 0.24f, s * 0.24f, p)
+    p.style = Paint.Style.FILL
+    val tp = Paint(Paint.ANTI_ALIAS_FLAG)
+    tp.color = Color.parseColor("#F6F1E7")
+    tp.textAlign = Paint.Align.CENTER
+    tp.typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
+    var size = s * 0.34f
+    tp.textSize = size
+    while (size > 9f && tp.measureText(title) > s * 0.76f) {
+        size -= 1f
+        tp.textSize = size
+    }
+    val fm = tp.fontMetrics
+    c.drawText(title, s / 2f, s / 2f - (fm.ascent + fm.descent) / 2f, tp)
+    p.color = accent
+    p.strokeWidth = 1.5f
+    c.drawLine(s * 0.32f, s * 0.74f, s * 0.68f, s * 0.74f, p)
+    artCache[key] = bmp
+    return bmp
+}
+
+private fun seekIntent(ctx: Context, ms: Long, id: Int): PendingIntent {
+    val i = Intent(ctx, MainActivity::class.java)
+        .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        .putExtra("seekMs", ms)
+    val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+        (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+    return PendingIntent.getActivity(ctx, id, i, flags)
+}
+
 private fun iconBitmap(ctx: Context, kind: String, color: Int, sizeDp: Int = 16): Bitmap {
     val s = (sizeDp * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(8)
     val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
@@ -465,35 +556,53 @@ object Widgets {
     fun buildNow(ctx: Context): RemoteViews {
         val d = WidgetData.read(ctx)
         val rv = RemoteViews(ctx.packageName, R.layout.widget_now)
-        val nextKey = d?.optString("next", "") ?: ""
+        val freshNow = WidgetData.nextNow(d)
+        val nextKey = freshNow?.first ?: d?.optString("next", "") ?: ""
         val mins = d?.optInt("nextIn", 0) ?: 0
-        rv.setTextViewText(R.id.w_now_label, WidgetData.label(nextKey))
-        rv.setTextViewText(R.id.w_now_count, WidgetData.clock(mins))
-
-        val parts = ArrayList<String>()
-        d?.optString("hijri", "").orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
-        d?.optString("greg", "").orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
-        d?.optString("city", "").orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
-        rv.setTextViewText(R.id.w_now_dates, parts.joinToString(" · "))
+        // The home card's order: «الصلاة القادمة», the name big, the countdown, then the adhan
+        // time and the day's times under it.
+        rv.setTextViewText(R.id.w_now_label, "الصلاة القادمة")
+        rv.setTextViewText(R.id.w_now_name, WidgetData.label(nextKey))
+        countDown(
+            rv,
+            R.id.w_now_count,
+            freshNow?.second ?: (d?.optLong("nextAt", 0L) ?: 0L),
+            WidgetData.clockLatin(mins)
+        )
+        val nextTimeText = freshNow?.third?.takeIf { it.isNotEmpty() }
+            ?: d?.optString("nextTime") ?: "--:--"
+        rv.setTextViewText(R.id.w_now_adhan, "الأذان $nextTimeText")
+        val times = d?.optJSONObject("times")
+        if (times != null) {
+            val parts = ArrayList<String>()
+            for (k in arrayOf("fajr", "dhuhr", "asr", "maghrib", "isha")) {
+                val t = times.optString(k, "")
+                if (t.isNotEmpty()) parts.add("${WidgetData.label(k)} $t")
+            }
+            rv.setTextViewText(R.id.w_now_times, parts.joinToString(" · "))
+        }
 
         val q = d?.optJSONObject("quran")
-        val reciter = q?.optString("reciter", "").orEmpty()
-        val title = q?.optString("title", "").orEmpty()
-        val names = listOf(reciter, title).filter { it.isNotEmpty() }.joinToString(" · ")
-        rv.setTextViewText(
-            R.id.w_now_names,
-            if (names.isEmpty()) "اختار سورة من التطبيق" else names
-        )
         val playing = q?.optBoolean("playing", false) ?: false
         rv.setImageViewResource(
             R.id.w_now_toggle,
             if (playing) R.drawable.ic_w_pause else R.drawable.ic_w_play
         )
+        if (playing) {
+            rv.setProgressBar(R.id.w_now_progress, 100, q?.optInt("progress", 0) ?: 0, false)
+            rv.setViewVisibility(R.id.w_now_progress, View.VISIBLE)
+        } else {
+            rv.setViewVisibility(R.id.w_now_progress, View.GONE)
+        }
         rv.setOnClickPendingIntent(R.id.w_now_toggle, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 21))
         rv.setOnClickPendingIntent(R.id.w_now_surah_next, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_NEXT, 22))
         rv.setOnClickPendingIntent(R.id.w_now_surah_prev, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS, 23))
         rv.setOnClickPendingIntent(R.id.w_now_reciter_next, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, 24))
         rv.setOnClickPendingIntent(R.id.w_now_reciter_prev, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_REWIND, 25))
+        // One alarm at the prayer itself, so the widget turns to the next one even with the app
+        // closed. The ticking in between costs nothing.
+        val nextAt = freshNow?.second ?: (d?.optLong("nextAt", 0L) ?: 0L)
+        if (nextAt > 0L) WidgetTick.arm(ctx, nextAt)
         rv.setOnClickPendingIntent(R.id.w_root, openApp(ctx))
         return rv
     }
@@ -510,7 +619,12 @@ object Widgets {
         val mins = d?.optInt("nextIn", 0) ?: 0
         rv.setTextViewText(R.id.w_t_label, WidgetData.label(nextKey))
         rv.setTextColor(R.id.w_t_label, accent)
-        rv.setTextViewText(R.id.w_t_count, WidgetData.clock(mins))
+        countDown(
+            rv,
+            R.id.w_t_count,
+            WidgetData.nextNow(d)?.second ?: (d?.optLong("nextAt", 0L) ?: 0L),
+            WidgetData.clockLatin(mins)
+        )
         rv.setTextColor(R.id.w_t_count, text)
         rv.setTextViewText(R.id.w_t_city, d?.optString("city", "").orEmpty())
 
@@ -576,24 +690,40 @@ object Widgets {
         val (bmp, photoDrawn) = cardBitmap(ctx, l, l.bgHex, l.radius, 480, 256)
         rv.setImageViewBitmap(R.id.w_bg, bmp)
         val text = textColor(l, photoDrawn)
-        rv.setTextViewText(R.id.w_q_title, q?.optString("title")?.takeIf { it.isNotEmpty() } ?: "تلاوة القرآن")
-        rv.setTextViewText(R.id.w_q_reciter, q?.optString("reciter") ?: "اختر سورة من التطبيق")
+        val accent = parseColor(l.accentHex, Color.parseColor("#D9B36A"))
+        val title = q?.optString("title")?.takeIf { it.isNotEmpty() } ?: "تلاوة القرآن"
+        val reciter = q?.optString("reciter")?.takeIf { it.isNotEmpty() } ?: "اختار سورة من التطبيق"
+        rv.setImageViewBitmap(R.id.w_q_art, artBitmap(title, accent))
+        rv.setTextViewText(R.id.w_q_title, title)
+        rv.setTextViewText(R.id.w_q_reciter, reciter)
         rv.setProgressBar(R.id.w_q_progress, 100, q?.optInt("progress", 0) ?: 0, false)
+        rv.setTextViewText(R.id.w_q_pos, q?.optString("elapsed") ?: "0:00")
+        rv.setTextViewText(R.id.w_q_total, q?.optString("total") ?: "0:00")
         val playing = q?.optBoolean("playing", false) ?: false
         rv.setImageViewResource(
             R.id.w_q_toggle,
-            if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
+            if (playing) R.drawable.ic_w_pause else R.drawable.ic_w_play
         )
         rv.setTextColor(R.id.w_q_title, text)
-        rv.setTextColor(R.id.w_q_reciter, parseColor(l.accentHex, Color.parseColor("#D9B36A")))
+        rv.setTextColor(R.id.w_q_reciter, accent)
+        rv.setTextColor(R.id.w_q_pos, parseColor(l.textHex, TEXT_FALLBACK))
+        rv.setTextColor(R.id.w_q_total, parseColor(l.textHex, TEXT_FALLBACK))
         rv.setOnClickPendingIntent(R.id.w_q_toggle, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 11))
         rv.setOnClickPendingIntent(R.id.w_q_prev, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS, 12))
+        // A drag inside a RemoteViews progress bar is impossible, so the two steps are buttons.
+        rv.setOnClickPendingIntent(R.id.w_q_back, seekIntent(ctx, -30_000L, 14))
+        rv.setOnClickPendingIntent(R.id.w_q_fwd, seekIntent(ctx, 30_000L, 15))
         rv.setOnClickPendingIntent(R.id.w_q_next, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_NEXT, 13))
         rv.setOnClickPendingIntent(R.id.w_root, openApp(ctx))
         return rv
     }
 
     fun refreshAll(ctx: Context) {
+        // Every refresh carries a fresh payload: re-arm the adhan alarms from it.
+        try {
+            AdhanAlarm.arm(ctx)
+        } catch (_: Throwable) {
+        }
         val mgr = AppWidgetManager.getInstance(ctx)
         val p = mgr.getAppWidgetIds(ComponentName(ctx, PrayerWidgetProvider::class.java))
         if (p.isNotEmpty()) mgr.updateAppWidget(p, buildPrayer(ctx))

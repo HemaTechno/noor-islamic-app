@@ -1,6 +1,7 @@
 # بصيرة — state (last updated 9 Dec, 3:20 PM EET)
 
 ## Shipped
+- **0.7.9** (`flutter-0.7.9`, commit d097b57, release 475391479, asset 855948406, 80,009,162 bytes, cert 11d38b2c…): widget counters Latin Chronometer in all three styles, Hijri day turns at maghrib everywhere (widget, app icon, home, Hijri card), the adhan plays from the app's own MediaPlayer service with a 0-100 level, 2.2s fade-in, preview and stop (silent notification channel; falls back to the old sounded channel if the service cannot start), and the player widget has a banner, a live progress line, elapsed/total and ±30s steps. `/tmp/repo2` is at 0.7.9 now.
 - **0.7.8** (`flutter-0.7.8`, +259, cert 11d38b2c…, release 475136214, asset 855245539): cards resized to 2.18:1, Hijri card first, «مضى ١٧٦ يوم» back under the bar, lower-left arcs off the Hijri card, dim moons lifted.
 - /tmp/repo2 (push repo) is at 0.7.8. Do not re-release.
 
@@ -27,7 +28,15 @@ All tests green: 46 passing (goldens + clock, wird, streak letters, app icon, ba
 
 Caveat: `test/perm_gate_shot_test.dart` «شاشة الأذان» golden failed once under the full parallel run and passed on rerun and standalone. Flaky under load, not a layout change — check it before a release build.
 
+## In the tree after 0.7.9 (not released)
+1. **Standing notification** (`Notify.status`, id 800, channel `status_next`): the next prayer and its time with a ticking countdown, and between the adhan and the iqama it becomes «صلاة X · الإقامة HH:MM» counting to the iqama. `iqamaWindow()` in `lib/prayer.dart` decides which one (tested in `test/status_notif_test.dart`). It re-posts itself after `cancelAll` in `reschedule`. The setting `statusNotif` existed since before with nothing behind it — that was his bug.
+2. **Logo** `assets/logo.png` (the app's own file) at 26dp / 0.65 opacity on the Hijri card and the Ramadan banner; on the widgets as `res/drawable/logo.png` — corner ImageView `w_logo` in `widget_now`/`widget_now_tiles`, and drawn into `cardBitmap()` for prayer/all/quran.
+3. **Ayah hit test by painted boxes** (`_hitAyah` in `lib/screens/quran.dart`): the character offset used to land on the neighbour at boundaries and on the rosette; now the finger must be inside the ayah's own painted box (or within 12px of it). No more `orElse: last`.
+4. **Reciter picker on the ayah menu**: `lib/reciter_picker.dart` (shared with the surah player), a footer row on the menu card showing the voice, persisted to `quran-reciter`.
+
 ## Next
+- **App icon: shapes, colours, occasion art** (he asked 5:02 PM, deferred by his own choice). Needs one activity-alias + a static mipmap set per variant (e.g. 3 shapes x 6 colours + lantern/sheep/kahk), a picker screen, and a warning that some launchers (Xiaomi, Samsung, older ones) refresh late or not at all.
+- **Widget rework, remaining**: shared tree for both styles and every size, artwork on all of them, surah/reciter picker from the widget.
 - **Widget rework**: native RemoteViews `Chronometer` countdown (`setChronometer` base = `SystemClock.elapsedRealtime() + remaining`, `setChronometerCountDown(true)`), re-arm on boot/time change, h:mm:ss, one shared tree for both styles and every size, artwork on all of them, surah/reciter picker from the widget. Needs a real launcher; cannot be verified here.
 - **Mushaf**: real 15-line Madani page. No page/line data in the repo — generate the asset from quran.com word/line data, draw exact lines, page number stated plainly, peek + fade at the edges.
 - **Wird range**: per the group's goal type (khatma → surah to surah, juz → juz to juz, pages → page to page); each member sets their range inside the group range; the group sees who has not set one.

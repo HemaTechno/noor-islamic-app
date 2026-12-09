@@ -10,6 +10,20 @@
     android:layoutDirection="rtl"
     android:padding="6dp">
 
+    <!-- The app's own logo file, quiet in the corner, on every widget. -->
+    <ImageView
+        android:id="@+id/w_logo"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="7dp"
+        android:layout_marginEnd="8dp"
+        android:alpha="0.6"
+        android:contentDescription="@null"
+        android:scaleType="fitCenter"
+        android:src="@drawable/logo" />
+
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"

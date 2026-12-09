@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../loading.dart';
 import '../icons.dart';
 import '../location.dart';
+import '../notifications.dart';
 import '../prayer.dart';
 import '../widget_bridge.dart';
 import '../daily.dart';
@@ -295,6 +296,17 @@ class _PrayerScreenState extends State<PrayerScreen> {
     );
     final np = nextPrayer(today, _now, yesterday, tomorrow);
     pushWidgetData(today: today, tomorrow: tomorrow, next: np, hijri: hijriText(_now, withYear: true, maghrib: today.maghrib));
+    // The standing notification: the next prayer and the wait to it, and between the adhan and
+    // the iqama the wait to the iqama. It only rewrites itself when what it says changes.
+    final iq = iqamaWindow(today, _now, st);
+    Notify.status(
+      on: st.statusNotif,
+      mode: iq == null ? 'adhan' : 'iqama',
+      name: prayerNames[iq?.key ?? np.key] ?? '',
+      timeText: fmtTime(iq == null ? np.time : iq.at),
+      at: iq == null ? np.time : iq.at,
+      iqamaMins: iq == null && st.iqamaOn ? (st.iqamaMins[np.key] ?? 15) : 0,
+    );
     final span = np.time.difference(np.previous).inMilliseconds;
     final progress = span <= 0
         ? 0.0

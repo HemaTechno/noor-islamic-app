@@ -165,6 +165,19 @@ class _RamadanCardState extends State<RamadanCard> {
               Positioned.fill(
                 child: IgnorePointer(child: CustomPaint(painter: HijriRingsPainter(t.gold))),
               ),
+              PositionedDirectional(
+                top: 6,
+                end: 8,
+                child: IgnorePointer(
+                  child: ColorFiltered(
+                    colorFilter: ColorFilter.mode(t.gold, BlendMode.srcIn),
+                    child: Opacity(
+                      opacity: 0.85,
+                      child: Image.asset('assets/logo.png', width: 26, height: 26),
+                    ),
+                  ),
+                ),
+              ),
               SizedBox(
                 width: double.infinity,
                 child: Column(

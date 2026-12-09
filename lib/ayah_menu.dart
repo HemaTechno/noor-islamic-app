@@ -17,6 +17,10 @@ Future<void> showAyahMenu({
   required String tafsirLabel,
   required VoidCallback onRead,
   required VoidCallback onTafsir,
+  /// The voice «اقرأها» will use, and how to change it. Shown on the card so the choice is
+  /// visible where the reading happens, not buried in the player.
+  String? reciterName,
+  VoidCallback? onPickReciter,
   double gap = 14,
 }) {
   final overlay = Overlay.of(context, rootOverlay: true);
@@ -33,7 +37,8 @@ Future<void> showAyahMenu({
   }
 
   const tail = 7.0;
-  const menuH = 52.0;
+  final hasReciter = reciterName != null && onPickReciter != null;
+  final menuH = hasReciter ? 82.0 : 52.0;
   final menuW = 188.0;
   final place = menuPlacement(anchor, media.size, media.padding.top,
       menuW: menuW, menuH: menuH, tail: tail, gap: gap);
@@ -107,21 +112,57 @@ Future<void> showAyahMenu({
                       ),
                     ],
                   ),
-                  child: Row(
+                  child: Column(
                     children: [
                       Expanded(
-                        child: _item(t, 'volume', readLabel, () {
-                          close();
-                          onRead();
-                        }),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _item(t, 'volume', readLabel, () {
+                                close();
+                                onRead();
+                              }),
+                            ),
+                            Container(width: 1, height: 26, color: t.glassBorder),
+                            Expanded(
+                              child: _item(t, 'book', tafsirLabel, () {
+                                close();
+                                onTafsir();
+                              }),
+                            ),
+                          ],
+                        ),
                       ),
-                      Container(width: 1, height: 26, color: t.glassBorder),
-                      Expanded(
-                        child: _item(t, 'book', tafsirLabel, () {
-                          close();
-                          onTafsir();
-                        }),
-                      ),
+                      if (hasReciter)
+                        InkWell(
+                          onTap: () {
+                            close();
+                            onPickReciter!();
+                          },
+                          child: Container(
+                            height: 30,
+                            decoration: BoxDecoration(
+                              border: Border(top: BorderSide(color: t.glassBorder)),
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            child: Row(
+                              children: [
+                                AppIcon('mic', size: 13, color: t.gold),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    reciterName!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textDirection: TextDirection.rtl,
+                                    style: TextStyle(color: t.muted, fontSize: 11),
+                                  ),
+                                ),
+                                AppIcon('chevL', size: 12, color: t.muted),
+                              ],
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),

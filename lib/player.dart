@@ -26,6 +26,9 @@ Future<void> initQuranPlayer() async {
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.hematechno.baseera.quran',
       androidNotificationChannelName: 'تلاوة القرآن',
+      // Our own 24dp monochrome glyph, not the colour launcher icon scaled down.
+      androidNotificationIcon: 'drawable/ic_stat_quran',
+      androidNotificationClickStartsActivity: true,
       // The panel stays up when the recitation is paused, so it is always the way back to
       // play. audio_service does not allow a non-swipable notification in that mode, so the
       // panel can be swiped away instead of vanishing on its own the moment playback stops.
@@ -86,11 +89,23 @@ class QuranPlayer extends BaseAudioHandler {
   }
 
   PlaybackState _state(PlaybackEvent e) => PlaybackState(
+        // Our own 24dp monochrome glyphs, drawn in the app's own stroke: the media library's
+        // defaults are the stock Android triangles, which is what looked foreign on his phone.
         controls: [
-          MediaControl.skipToPrevious,
-          if (_p.playing) MediaControl.pause else MediaControl.play,
-          MediaControl.skipToNext,
-          MediaControl.stop,
+          const MediaControl(
+              androidIcon: 'drawable/ic_np_prev',
+              label: 'السورة السابقة',
+              action: MediaAction.skipToPrevious),
+          if (_p.playing)
+            const MediaControl(
+                androidIcon: 'drawable/ic_np_pause', label: 'إيقاف مؤقت', action: MediaAction.pause)
+          else
+            const MediaControl(
+                androidIcon: 'drawable/ic_np_play', label: 'تشغيل', action: MediaAction.play),
+          const MediaControl(
+              androidIcon: 'drawable/ic_np_next',
+              label: 'السورة التالية',
+              action: MediaAction.skipToNext),
         ],
         systemActions: const {MediaAction.seek},
         androidCompactActionIndices: const [0, 1, 2],

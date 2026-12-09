@@ -17,6 +17,7 @@ import '../loading.dart';
 import '../icons.dart';
 import '../quran_full.dart';
 import '../quran_audio.dart';
+import '../reciter_picker.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets.dart';
@@ -494,30 +495,24 @@ class _MushafPageState extends State<_MushafPage> {
     }).catchError((_) {});
   }
 
-  /// The floating menu: read the ayah aloud, or open its tafsir.
-  Future<void> _select(List<List<_AyahRange>> ranges, int bi, Offset global) async {
-    if (bi >= _keys.length) return;
-    final ctx = _keys[bi].currentContext;
-    if (ctx == null) return;
-    final ro = ctx.findRenderObject();
-    if (ro is! RenderParagraph) return;
-    final local = ro.globalToLocal(global);
-    final pos = ro.getPositionForOffset(local);
-    final list = ranges[bi];
-    if (list.isEmpty) return;
-    final hit = list.firstWhere((r) => pos.offset >= r.start && pos.offset < r.end,
-        orElse: () => list.last);
-
-    // Full line height, not the tight glyph box: Arabic letters and their marks run above
-    // and below the ink, and a card placed off the tight box cuts through them.
-    final boxes = ro.getBoxesForSelection(
-      TextSelection(baseOffset: hit.start, extentOffset: hit.end),
-      boxHeightStyle: BoxHeightStyle.max,
-    );
-    Rect rect;
-    if (boxes.isEmpty) {
-      rect = Rect.fromLTWH(0, 0, ro.size.width, ro.size.height);
-    } else {
+  /// The ayah under the finger, found from the boxes the text was actually painted in.
+  ///
+  /// The first version used the character offset the paragraph reports, which put the box on
+  /// the neighbour whenever the finger landed on a boundary, on the ayah rosette, or in the
+  /// margin — the box looked wrong because it was on the wrong ayah. A box hit test cannot
+  /// pick a neighbour: the finger has to be inside that ayah's own painted line.
+  ({_AyahRange r, Rect rect, double lineH})? _hitAyah(
+      RenderParagraph ro, List<_AyahRange> list, Offset local) {
+    ({_AyahRange r, Rect rect, double lineH})? best;
+    var bestD = double.infinity;
+    for (final r in list) {
+      // Full line height, not the tight glyph box: Arabic letters and their marks run above
+      // and below the ink, and a card placed off the tight box cuts through them.
+      final boxes = ro.getBoxesForSelection(
+        TextSelection(baseOffset: r.start, extentOffset: r.end),
+        boxHeightStyle: BoxHeightStyle.max,
+      );
+      if (boxes.isEmpty) continue;
       var top = boxes.first.top, bottom = boxes.first.bottom;
       var left = boxes.first.left, right = boxes.first.right;
       for (final b in boxes) {
@@ -526,11 +521,52 @@ class _MushafPageState extends State<_MushafPage> {
         if (b.left < left) left = b.left;
         if (b.right > right) right = b.right;
       }
-      rect = Rect.fromLTRB(left, top, right, bottom);
+      final rect = Rect.fromLTRB(left, top, right, bottom);
+      final lineH = boxes.first.bottom - boxes.first.top;
+      // A box of this very ayah holds the finger: that is the answer, no guessing.
+      for (final b in boxes) {
+        final r2 = Rect.fromLTRB(b.left, b.top, b.right, b.bottom).inflate(2);
+        if (r2.contains(local)) {
+          return (r: r, rect: rect, lineH: lineH);
+        }
+      }
+      // Otherwise remember the nearest, so a finger in the gap between two lines still lands
+      // on the line it was actually on.
+      var d = 0.0;
+      for (final b in boxes) {
+        final dx = local.dx < b.left
+            ? b.left - local.dx
+            : (local.dx > b.right ? local.dx - b.right : 0.0);
+        final dy = local.dy < b.top
+            ? b.top - local.dy
+            : (local.dy > b.bottom ? local.dy - b.bottom : 0.0);
+        final bd = dx + dy;
+        if (d == 0.0 || bd < d) d = bd;
+      }
+      if (d < bestD) {
+        bestD = d;
+        best = (r: r, rect: rect, lineH: lineH);
+      }
     }
-    // One whole line of clearance: a card whose edge lands inside the line above slices
-    // the letters in half, which is what it looked like on the first render.
-    final lineH = boxes.isEmpty ? 26.0 : boxes.first.bottom - boxes.first.top;
+    // A near miss on the same line is the ayah he meant; further away is not a tap on the text.
+    if (best != null && bestD <= 12) return best;
+    return null;
+  }
+
+  /// The floating menu: read the ayah aloud, or open its tafsir.
+  Future<void> _select(List<List<_AyahRange>> ranges, int bi, Offset global) async {
+    if (bi >= _keys.length) return;
+    final ctx = _keys[bi].currentContext;
+    if (ctx == null) return;
+    final ro = ctx.findRenderObject();
+    if (ro is! RenderParagraph) return;
+    final list = ranges[bi];
+    if (list.isEmpty) return;
+    final found = _hitAyah(ro, list, ro.globalToLocal(global));
+    if (found == null) return;
+    final hit = found.r;
+    final rect = found.rect;
+    final lineH = found.lineH;
     final origin = ro.localToGlobal(rect.topLeft);
     final anchor = Rect.fromLTWH(origin.dx, origin.dy, rect.width, rect.height);
 
@@ -541,6 +577,8 @@ class _MushafPageState extends State<_MushafPage> {
       label: 'آية ${ar('${hit.ayah + 1}')}',
       readLabel: 'اقرأها',
       tafsirLabel: 'تفسير',
+      reciterName: reciters.firstWhere((r) => r.id == _reciter, orElse: () => reciters.first).name,
+      onPickReciter: _pickVoice,
       gap: lineH - 7,
       onRead: () => _read(hit.surah, hit.ayah + 1),
       onTafsir: () => showAyahTafsir(
@@ -552,6 +590,17 @@ class _MushafPageState extends State<_MushafPage> {
         ayahText: hit.text,
       ),
     );
+  }
+
+  /// The voice «اقرأها» uses, chosen from the ayah menu itself.
+  Future<void> _pickVoice() async {
+    final id = await showReciterPicker(context, widget.t, _reciter);
+    if (id == null || !mounted) return;
+    setState(() => _reciter = id);
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setString('quran-reciter', id);
+    } catch (_) {}
   }
 
   Future<void> _read(int surah, int ayah) async {

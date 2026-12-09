@@ -11,6 +11,7 @@ import '../player.dart';
 import '../widget_bridge.dart';
 import '../motion.dart';
 import '../quran_audio.dart';
+import '../reciter_picker.dart';
 import '../quran_full.dart';
 import '../theme.dart';
 import '../util.dart';
@@ -789,55 +790,8 @@ class _QuranAudioViewState extends State<QuranAudioView> {
     );
   }
 
-  void _pickReciter(AppTheme t) {
-    HapticFeedback.selectionClick();
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: t.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (c) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: Container(
-          padding: const EdgeInsets.only(top: 14, bottom: 24),
-          decoration: BoxDecoration(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border.all(color: t.glassBorder),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('اختر القارئ', style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 10),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final r in reciters)
-                      GestureDetector(
-                        onTap: () {
-                          _setReciter(r.id);
-                          Navigator.of(c).pop();
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                          color: r.id == _reciter ? t.gold.withValues(alpha: 0.09) : Colors.transparent,
-                          child: Row(
-                            children: [
-                              if (r.id == _reciter) AppIcon('check', size: 18, color: t.gold),
-                              const Spacer(),
-                              Text(r.name,
-                                  style: TextStyle(color: r.id == _reciter ? t.gold : t.text, fontSize: 15.5)),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  Future<void> _pickReciter(AppTheme t) async {
+    final id = await showReciterPicker(context, t, _reciter);
+    if (id != null && mounted) _setReciter(id);
   }
 }
