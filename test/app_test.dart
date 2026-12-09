@@ -37,7 +37,7 @@ void main() {
 
     await tester.tap(find.text('أدوات').last);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('الصلاة ﷺ').last);
+    await tester.tap(find.text('الصلاة').last);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 600));
 
