@@ -48,6 +48,7 @@ flutter:
     - assets/calligraphy_allah.png
     - assets/kaaba.png
     - assets/hadith/
+    - assets/qasidas/
   fonts:
     - family: UI
       fonts:
