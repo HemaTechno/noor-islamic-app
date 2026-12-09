@@ -179,6 +179,13 @@ class _PrayerScreenState extends State<PrayerScreen> {
     if (SettingsStore.current.doneSound) Audio.playDone();
     setState(() => _done[key] = true);
     await _persistDone();
+    // Marked done: stop the quarter-hour nudges for this prayer.
+    try {
+      // The five fard only: the nudges are scheduled per fard index.
+      const order = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+      final idx = order.indexOf(k);
+      if (idx >= 0) await Notify.cancelMissed(idx);
+    } catch (_) {}
   }
 
   Future<void> _toggleSunnah(String k) async {

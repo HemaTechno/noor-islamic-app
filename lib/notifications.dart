@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import 'prayer.dart';
@@ -325,7 +328,36 @@ class Notify {
   }
 
   /// Wipes and rebuilds the next [days] days. Cheap: a few dozen local alarms.
-  static Future<void> reschedule(Settings s, double lat, double lon, {int days = 7}) async {
+  /// The prayers he has already marked done, read where the reminder schedule needs it.
+  static Future<Map<String, bool>> loadDoneMap() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      final raw = sp.getString('prayer-done');
+      if (raw == null) return const {};
+      final j = jsonDecode(raw);
+      if (j is Map) {
+        return j.map((k, v) => MapEntry('$k', v == true));
+      }
+    } catch (_) {}
+    return const {};
+  }
+
+  /// Ids for the quarter-hour nudges after a prayer. Their own range, so marking the prayer
+  /// done can cancel exactly them and nothing else.
+  static int _missedId(int day, int j, int k) => 2000 + day * 100 + j * 10 + k;
+
+  /// Stops the nudges for one prayer once he marks it done.
+  static Future<void> cancelMissed(int prayerIndex, {int day = 0}) async {
+    if (!ready) return;
+    for (var k = 0; k < 8; k++) {
+      try {
+        await _p.cancel(id: _missedId(day, prayerIndex, k));
+      } catch (_) {}
+    }
+  }
+
+  static Future<void> reschedule(Settings s, double lat, double lon,
+      {int days = 7, Map<String, bool> done = const {}}) async {
     if (!ready) return;
     try {
       await _p.cancelAll();
@@ -368,6 +400,21 @@ class Notify {
                 body: 'حان الآن وقت إقامة صلاة ${prayerNames[k]}',
                 at: iq,
                 details: _iqamaDetails(s.iqamaSound, s.iqamaTone),
+              );
+            }
+          }
+          // A prayer that came and was not marked done: keep nudging every quarter of an hour
+          // for two hours, and stop the moment he marks it. Today only.
+          if (i == 0 && (s.alert[k] ?? true) && s.alertsOn && done['${dkOf(now)}-$k'] != true) {
+            for (var m = 1; m <= 8; m++) {
+              final nudge = at.add(Duration(minutes: 15 * m));
+              if (!nudge.isAfter(now)) continue;
+              await _sched(
+                id: _missedId(i, j, m - 1),
+                title: 'لسه ما علّمتش صلاة ${prayerNames[k]}',
+                body: 'لو صليت، علّم عليها في بصيرة وخلاص.',
+                at: nudge,
+                details: _reminderDetails,
               );
             }
           }

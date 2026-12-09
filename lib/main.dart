@@ -179,7 +179,8 @@ class _BaseeraAppState extends State<BaseeraApp> {
       } catch (_) {}
       if (await Loc.refresh()) {
         try {
-          await Notify.reschedule(SettingsStore.current, Loc.lat, Loc.lon);
+          await Notify.reschedule(SettingsStore.current, Loc.lat, Loc.lon,
+              done: await Notify.loadDoneMap());
         } catch (_) {}
         Bus.fire();
       }
