@@ -10,12 +10,14 @@ import '../quran_full.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets.dart';
+import 'quran_audio_view.dart';
 import 'wird.dart';
 
 const _tabs = <({String id, String label, String icon})>[
   (id: 'mushaf', label: 'المصحف', icon: 'book'),
   (id: 'list', label: 'السور', icon: 'list'),
   (id: 'wird', label: 'الورد اليومي', icon: 'flame'),
+  (id: 'audio', label: 'تلاوة', icon: 'volume'),
 ];
 
 /// القرآن — المصحف صفحة صفحة، وقايمة السور.
@@ -63,7 +65,9 @@ class _QuranTabState extends State<QuranTab> {
               ? SurahList(t: t)
               : _mode == 'wird'
                   ? WirdView(t: t)
-                  : Mushaf(t: t),
+                  : _mode == 'audio'
+                      ? QuranAudioView(t: t)
+                      : Mushaf(t: t),
         ),
         Sidebar(
           items: _tabs,

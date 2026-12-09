@@ -7,10 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:baseera/asset_io.dart';
+import 'package:baseera/audio.dart';
 import 'package:baseera/main.dart';
 import 'package:baseera/prayer.dart';
 import 'package:baseera/screens/prayer.dart';
 import 'package:baseera/screens/qibla.dart';
+import 'package:baseera/screens/quran_audio_view.dart';
 import 'package:baseera/screens/wird.dart';
 import 'package:baseera/wird.dart' as wd;
 import 'package:baseera/settings.dart';
@@ -44,6 +46,7 @@ void main() {
     await _fonts();
     assetLoader = (p) async => File(p).readAsStringSync();
     qiblaSensors = false;
+    audioPlugin = false;
     qiblaTestHeading = 40;
     SharedPreferences.setMockInitialValues({'guide-seen': true});
     await SettingsStore.load();
@@ -105,6 +108,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/2h_wird_group.png'));
     wirdTestGroup = null;
+
+    // The recitation tab.
+    await tester.tap(find.text('تلاوة').last);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/2i_quran_audio.png'));
+
+    // The same tab with a surah playing, so the player bar is looked at too.
+    quranTestPlaying = 2;
+    await tester.tap(find.text('المصحف').last);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('تلاوة').last);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/2j_quran_playing.png'));
+    quranTestPlaying = null;
 
     for (final entry in {
       '3_azkar': 'الأذكار',

@@ -1,5 +1,8 @@
 import 'package:audioplayers/audioplayers.dart';
 
+/// The render tests run without the audio plugin, so nothing touches the platform channel there.
+bool audioPlugin = true;
+
 /// One player for the whole app: previews and recitation never overlap.
 class Audio {
   static final AudioPlayer player = AudioPlayer();
@@ -29,7 +32,7 @@ class Audio {
   /// A short dhikr clip from the owner's own recordings (dhikr_1..3).
   static Future<void> playDhikr(String clip) async {
     await stop();
-    await player.play(AssetSource('sounds/\$clip.mp3'));
+    await player.play(AssetSource('sounds/$clip.mp3'));
   }
 
   static Future<void> playUrl(String url) async {

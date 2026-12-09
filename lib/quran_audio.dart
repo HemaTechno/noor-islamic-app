@@ -65,6 +65,19 @@ class Downloads {
     if (await f.exists()) await f.delete();
   }
 
+  /// The surah numbers already on the phone for this reciter.
+  static Future<Set<int>> list(String reciterId) async {
+    final d = await dir();
+    final out = <int>{};
+    for (final f in d.listSync().whereType<File>()) {
+      final name = f.path.split('/').last;
+      if (!name.startsWith('$reciterId-')) continue;
+      final n = int.tryParse(name.substring(reciterId.length + 1).replaceAll('.mp3', ''));
+      if (n != null) out.add(n);
+    }
+    return out;
+  }
+
   static Future<int> count(String reciterId) async {
     final d = await dir();
     final files = d.listSync().whereType<File>().where((f) => f.path.contains('/$reciterId-')).length;

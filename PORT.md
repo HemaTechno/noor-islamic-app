@@ -115,3 +115,18 @@ Never attach the APK; link only. Report to main in short Egyptian Arabic.
   test/golden_test.dart -> goldens/2h_wird_group.png) and was inspected; the network paths are still
   unexercised. Members' streak numbers are plain digits like main's {m.streak}; goal/share labels are
   Arabic-Indic like main's toLocaleString('ar-EG').
+
+## Tilawa (lib/screens/quran_audio_view.dart) — ported after 0.5.0
+- Quran tab rail is now المصحف / السور / الورد اليومي / تلاوة (main's four).
+- banner (now playing / reciter / كل السور | المفضلة / sleep timer 15-30-60), reciter picker bottom
+  sheet (19 reciters, same ids and CDN bases as src/quranAudio.ts), bulk download with the same
+  warning text, surah rows (badge, آية count, أون لاين / محفوظة على الجهاز, favourite star, per-surah
+  download with % progress, long-press to delete), player bar (title · reciter, saved/online line,
+  times, seek by tap, prev/next, play/pause, close).
+- player: audioplayers (the app's single Audio.player), streaming from the mp3quran CDN or the saved
+  file. RN used a Kotlin foreground service with lock-screen controls; there is NO lock-screen /
+  notification player here yet, and playback stops when Android kills the app.
+- audioPlugin flag in lib/audio.dart lets the render tests build the tab without the plugin.
+- ALSO FIXED: Audio.playDhikr had an escaped `\$clip`, so dhikr audio looked for a file literally
+  named "$clip.mp3". It now interpolates.
+- NOT tested: actual playback, seek, downloads (no device, no network here). Only the layout was rendered.
