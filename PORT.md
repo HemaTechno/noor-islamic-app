@@ -130,3 +130,13 @@ Never attach the APK; link only. Report to main in short Egyptian Arabic.
 - ALSO FIXED: Audio.playDhikr had an escaped `\$clip`, so dhikr audio looked for a file literally
   named "$clip.mp3". It now interpolates.
 - NOT tested: actual playback, seek, downloads (no device, no network here). Only the layout was rendered.
+
+## Background recitation (lib/player.dart) — audio_service + just_audio
+- QuranPlayer is a BaseAudioHandler: the mushaf is one queue per reciter (saved files or CDN urls),
+  media notification with play/pause, previous, next and stop, lock-screen controls, keeps playing
+  with the screen off or the app closed (foreground service, mediaPlayback type).
+- initQuranPlayer() runs in main() inside try/catch; audioPlugin=false in tests skips it.
+- sleep timer now lives in the service (setSleepTimer), so it still stops after the app is closed.
+- MainActivity now extends AudioServiceActivity; manifest has the AudioService service,
+  MediaButtonReceiver, FOREGROUND_SERVICE and FOREGROUND_SERVICE_MEDIA_PLAYBACK.
+- NOT verified on a device: notification, lock-screen controls, surviving a kill.

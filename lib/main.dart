@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'location.dart';
+import 'player.dart';
 import 'notifications.dart';
 import 'screens/guide.dart';
 import 'screens/pending.dart';
@@ -34,6 +35,11 @@ Future<void> main() async {
     await Loc.load();
   } catch (e) {
     debugPrint('loc: $e');
+  }
+  try {
+    await initQuranPlayer();
+  } catch (e) {
+    debugPrint('player: $e');
   }
   try {
     await Notify.init();

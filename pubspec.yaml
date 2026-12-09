@@ -8,6 +8,7 @@ environment:
 
 dependencies:
   adhan_dart: ^2.0.2
+  audio_service: ^0.18.19
   audioplayers: ^6.8.1
   file_picker: ^13.6.0
   flutter:
@@ -18,6 +19,7 @@ dependencies:
   geolocator: ^14.2.0
   hijri: ^3.0.1
   http: ^1.6.0
+  just_audio: ^0.10.6
   material_ui: ^1.1.0
   path_provider: ^2.1.6
   sensors_plus: ^7.1.1

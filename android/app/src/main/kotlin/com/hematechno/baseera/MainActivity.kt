@@ -1,5 +1,7 @@
 package com.hematechno.baseera
 
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 
-class MainActivity : FlutterActivity()
+/// AudioServiceActivity keeps the recitation service alive across configuration changes and
+/// lets the media notification reopen the app.
+class MainActivity : AudioServiceActivity()

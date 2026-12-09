@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../audio.dart';
 import '../icons.dart';
+import '../player.dart';
 import '../motion.dart';
 import '../quran_audio.dart';
 import '../quran_full.dart';
@@ -28,7 +28,7 @@ class QuranAudioView extends StatefulWidget {
 }
 
 class _QuranAudioViewState extends State<QuranAudioView> {
-  AudioPlayer? _player;
+  QuranPlayer? _player;
   final List<StreamSubscription> _subs = [];
 
   String _reciter = reciters.first.id;
@@ -58,22 +58,21 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       _pos = const Duration(seconds: 47);
     }
     if (!audioPlugin) return;
-    final p = Audio.player;
+    final p = quranPlayer;
+    if (p == null) return;
     _player = p;
-    _subs.add(p.onPositionChanged.listen((v) {
+    _subs.add(p.positions.listen((v) {
       if (mounted) setState(() => _pos = v);
     }));
-    _subs.add(p.onDurationChanged.listen((d) {
-      if (mounted) setState(() => _dur = d);
+    _subs.add(p.durations.listen((d) {
+      if (d != null && mounted) setState(() => _dur = d);
     }));
-    _subs.add(p.onPlayerStateChanged.listen((s) {
-      if (mounted) setState(() => _playing = s == PlayerState.playing);
+    _subs.add(p.playingStream.listen((v) {
+      if (mounted) setState(() => _playing = v);
     }));
-    _subs.add(p.onPlayerComplete.listen((_) {
-      if (mounted) setState(() {
-        _playing = false;
-        _pos = Duration.zero;
-      });
+    _subs.add(p.mediaItem.listen((m) {
+      final n = m?.extras?['n'];
+      if (n is int && mounted) setState(() => _cur = n);
     }));
   }
 
@@ -137,12 +136,7 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       return;
     }
     try {
-      await pl.stop();
-      if (await Downloads.has(_reciter, n)) {
-        await pl.play(DeviceFileSource(await Downloads.pathFor(_reciter, n)));
-      } else {
-        await pl.play(UrlSource(surahUrl(_reciter, n)));
-      }
+      await pl.playAll(reciter: _reciter, startIndex: n - 1, downloaded: _downloaded);
       if (!mounted) return;
       setState(() {
         _cur = n;
@@ -164,12 +158,13 @@ class _QuranAudioViewState extends State<QuranAudioView> {
     if (_playing) {
       await pl.pause();
     } else {
-      await pl.resume();
+      await pl.play();
     }
   }
 
   Future<void> _stop() async {
     await _player?.stop();
+    _player?.setSleepTimer(null);
     if (!mounted) return;
     setState(() {
       _cur = 0;
@@ -180,11 +175,21 @@ class _QuranAudioViewState extends State<QuranAudioView> {
   }
 
   void _next() {
+    final pl = _player;
+    if (pl != null) {
+      pl.skipToNext();
+      return;
+    }
     final n = _cur == 0 ? 1 : (_cur % 114) + 1;
     _play(n);
   }
 
   void _prev() {
+    final pl = _player;
+    if (pl != null) {
+      pl.skipToPrevious();
+      return;
+    }
     final n = _cur <= 1 ? 114 : _cur - 1;
     _play(n);
   }
@@ -200,14 +205,16 @@ class _QuranAudioViewState extends State<QuranAudioView> {
     _sleepTick?.cancel();
     if (minutes <= 0) {
       setState(() => _sleepAt = null);
+      _player?.setSleepTimer(null);
       return;
     }
     setState(() => _sleepAt = DateTime.now().millisecondsSinceEpoch + minutes * 60000);
+    // the service owns the timer, so it still stops after the app is closed
+    _player?.setSleepTimer(Duration(minutes: minutes));
     _sleepTick = Timer.periodic(const Duration(seconds: 15), (tm) {
       final at = _sleepAt;
       if (at == null) return;
       if (DateTime.now().millisecondsSinceEpoch >= at) {
-        if (audioPlugin) Audio.stop();
         tm.cancel();
         if (mounted) setState(() => _sleepAt = null);
       } else if (mounted) {
