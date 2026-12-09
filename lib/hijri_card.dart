@@ -213,15 +213,9 @@ class _HijriCardBody extends StatelessWidget {
             top: 6,
             end: 8,
             child: IgnorePointer(
-              // A gold silhouette of the same file: the logo's own dark green vanished into a
-              // dark card, and this reads on every theme without drawing a copy of it.
-              child: ColorFiltered(
-                colorFilter: ColorFilter.mode(t.gold, BlendMode.srcIn),
-                child: Opacity(
-                  opacity: 0.85,
-                  child: Image.asset('assets/logo.png', width: 26, height: 26),
-                ),
-              ),
+              // The real logo, in its own colours. Tinting it to one colour turned بصيرة into
+              // what looked like a generic mosque icon, so it is drawn as it is.
+              child: Image.asset('assets/logo.png', width: 30, height: 30),
             ),
           ),
           // Width is pinned to the card's content box: a Stack lays a non-positioned child

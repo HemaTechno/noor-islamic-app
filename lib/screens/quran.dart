@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../ayah_audio.dart';
+import '../ayah_hit.dart';
 import '../ayah_menu.dart';
 import '../ayah_sheet.dart';
 import '../motion.dart';
@@ -18,6 +19,7 @@ import '../icons.dart';
 import '../quran_full.dart';
 import '../quran_audio.dart';
 import '../reciter_picker.dart';
+import '../ayah_hit.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets.dart';
@@ -503,54 +505,19 @@ class _MushafPageState extends State<_MushafPage> {
   /// pick a neighbour: the finger has to be inside that ayah's own painted line.
   ({_AyahRange r, Rect rect, double lineH})? _hitAyah(
       RenderParagraph ro, List<_AyahRange> list, Offset local) {
-    ({_AyahRange r, Rect rect, double lineH})? best;
-    var bestD = double.infinity;
+    final boxes = <List<Rect>>[];
     for (final r in list) {
-      // Full line height, not the tight glyph box: Arabic letters and their marks run above
-      // and below the ink, and a card placed off the tight box cuts through them.
-      final boxes = ro.getBoxesForSelection(
-        TextSelection(baseOffset: r.start, extentOffset: r.end),
-        boxHeightStyle: BoxHeightStyle.max,
-      );
-      if (boxes.isEmpty) continue;
-      var top = boxes.first.top, bottom = boxes.first.bottom;
-      var left = boxes.first.left, right = boxes.first.right;
-      for (final b in boxes) {
-        if (b.top < top) top = b.top;
-        if (b.bottom > bottom) bottom = b.bottom;
-        if (b.left < left) left = b.left;
-        if (b.right > right) right = b.right;
-      }
-      final rect = Rect.fromLTRB(left, top, right, bottom);
-      final lineH = boxes.first.bottom - boxes.first.top;
-      // A box of this very ayah holds the finger: that is the answer, no guessing.
-      for (final b in boxes) {
-        final r2 = Rect.fromLTRB(b.left, b.top, b.right, b.bottom).inflate(2);
-        if (r2.contains(local)) {
-          return (r: r, rect: rect, lineH: lineH);
-        }
-      }
-      // Otherwise remember the nearest, so a finger in the gap between two lines still lands
-      // on the line it was actually on.
-      var d = 0.0;
-      for (final b in boxes) {
-        final dx = local.dx < b.left
-            ? b.left - local.dx
-            : (local.dx > b.right ? local.dx - b.right : 0.0);
-        final dy = local.dy < b.top
-            ? b.top - local.dy
-            : (local.dy > b.bottom ? local.dy - b.bottom : 0.0);
-        final bd = dx + dy;
-        if (d == 0.0 || bd < d) d = bd;
-      }
-      if (d < bestD) {
-        bestD = d;
-        best = (r: r, rect: rect, lineH: lineH);
-      }
+      boxes.add(ro
+          .getBoxesForSelection(
+            TextSelection(baseOffset: r.start, extentOffset: r.end),
+            boxHeightStyle: BoxHeightStyle.max,
+          )
+          .map((b) => Rect.fromLTRB(b.left, b.top, b.right, b.bottom))
+          .toList());
     }
-    // A near miss on the same line is the ayah he meant; further away is not a tap on the text.
-    if (best != null && bestD <= 12) return best;
-    return null;
+    final found = pickAyahAt(boxes, local);
+    if (found == null) return null;
+    return (r: list[found.index], rect: found.rect, lineH: found.lineH);
   }
 
   /// The floating menu: read the ayah aloud, or open its tafsir.

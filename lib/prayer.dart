@@ -110,6 +110,8 @@ String fmtTime(DateTime d) {
 
 /// The Hijri day starts at maghrib, not at midnight: once the maghrib the app itself
 /// computed has passed, the date shown is the next Hijri day.
+/// The Hijri day turns at maghrib: the Islamic day starts there, so after maghrib the card
+/// already shows the next day's date. [maghrib] is the day's own maghrib instant.
 DateTime hijriDayAt(DateTime now, DateTime? maghrib) =>
     (maghrib != null && !now.isBefore(maghrib))
         ? DateTime(now.year, now.month, now.day + 1)

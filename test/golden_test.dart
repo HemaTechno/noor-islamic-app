@@ -606,6 +606,7 @@ void shapes() {
                 surah: surah,
                 big: big,
                 glass: glass,
+                progress: 0.42,
               )),
             ),
           ),

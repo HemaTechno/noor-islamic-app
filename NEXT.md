@@ -1,6 +1,8 @@
 # بصيرة — state (last updated 9 Dec, 3:20 PM EET)
 
 ## Shipped
+- **0.8.0** (`flutter-0.8.0`, commit fd91d4e, release 475457315, asset 856133048, 79,967,266 bytes): standing prayer notification with the iqama countdown, the adhan really armed (AdhanAlarm.arm in refreshAll — 0.7.9 shipped with a silent adhan), Chronometer widget counters, the widget in the home card's order, the player widget banner/progress/±30s, ayah hit test by painted boxes, reciter picker on the ayah menu, tinted logo on the cards and widgets, our monochrome media-notification icons, and the sunnah streak separated from the fard one.
+- **0.7.9 was deleted** (release, asset and tag): it shipped with a silent adhan and a frozen widget counter because a scripted edit silently failed. Never trust an edit: read the file back before building.
 - **0.7.9** (`flutter-0.7.9`, commit d097b57, release 475391479, asset 855948406, 80,009,162 bytes, cert 11d38b2c…): widget counters Latin Chronometer in all three styles, Hijri day turns at maghrib everywhere (widget, app icon, home, Hijri card), the adhan plays from the app's own MediaPlayer service with a 0-100 level, 2.2s fade-in, preview and stop (silent notification channel; falls back to the old sounded channel if the service cannot start), and the player widget has a banner, a live progress line, elapsed/total and ±30s steps. `/tmp/repo2` is at 0.7.9 now.
 - **0.7.8** (`flutter-0.7.8`, +259, cert 11d38b2c…, release 475136214, asset 855245539): cards resized to 2.18:1, Hijri card first, «مضى ١٧٦ يوم» back under the bar, lower-left arcs off the Hijri card, dim moons lifted.
 - /tmp/repo2 (push repo) is at 0.7.8. Do not re-release.

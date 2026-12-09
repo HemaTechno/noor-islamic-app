@@ -169,13 +169,8 @@ class _RamadanCardState extends State<RamadanCard> {
                 top: 6,
                 end: 8,
                 child: IgnorePointer(
-                  child: ColorFiltered(
-                    colorFilter: ColorFilter.mode(t.gold, BlendMode.srcIn),
-                    child: Opacity(
-                      opacity: 0.85,
-                      child: Image.asset('assets/logo.png', width: 26, height: 26),
-                    ),
-                  ),
+                  // The real logo, in its own colours, not a one-colour silhouette of it.
+                  child: Image.asset('assets/logo.png', width: 30, height: 30),
                 ),
               ),
               SizedBox(

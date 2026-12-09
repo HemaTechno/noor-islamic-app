@@ -42,4 +42,25 @@ void main() {
     expect(w.streak, 1, reason: 'hitting the target starts the streak');
     expect(w.best, 1, reason: 'best follows the streak');
   });
+  test('with no daily goal set, pages alone never start a streak', () async {
+    SharedPreferences.setMockInitialValues({});
+    var w = await loadWird();
+    w.target = 0;
+    w = await addPages(w, 3);
+    expect(w.pagesOn(todayKey()), 3, reason: 'the pages still count');
+    expect(w.streak, 0, reason: 'no goal means no complete day, so no streak');
+  });
+
+  test('a day counts only when the whole goal is done, and extra pages are fine', () async {
+    SharedPreferences.setMockInitialValues({});
+    var w = await loadWird();
+    w.target = 5;
+    w = await addPages(w, 4);
+    expect(w.streak, 0, reason: '4 of 5 is not a day');
+    w = await addPages(w, 1);
+    expect(w.streak, 1, reason: '5 of 5 is a day');
+    w = await addPages(w, 7);
+    expect(w.streak, 1, reason: 'extra pages do not double the day');
+    expect(w.pagesOn(todayKey()), 12);
+  });
 }

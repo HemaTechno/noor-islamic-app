@@ -273,7 +273,13 @@ const _groupKey = 'wird-group-v1';
 
 int streakOf(Map<String, int> days, int target, Map<String, int> goals) {
   int need(String d) => goals[d] ?? target;
-  bool ok(String d) => (days[d] ?? 0) >= need(d) && (days[d] ?? 0) > 0;
+  // اليوم بيتحسب كامل لما الهدف اليومي كله يخلص. لو مفيش هدف (صفر) مفيش يوم كامل،
+  // عشان مايبقاش أي صفحة واحدة بتفتح استريك من غير هدف.
+  bool ok(String d) {
+    final n = need(d);
+    if (n <= 0) return false;
+    return (days[d] ?? 0) >= n;
+  }
   final t = todayKey();
   var cursor = ok(t) ? t : shiftDay(t, -1);
   var n = 0;

@@ -108,6 +108,82 @@ private fun parseColor(hex: String?, fallback: Int): Int = try {
     fallback
 }
 
+/** How much of the interval has passed since the previous prayer, 0..100, for the widget's arc.
+ *  Same meaning as the ring on the home card: empty straight after a prayer, full at the next. */
+/** Today's Hijri line. The app leaves a table of the coming 45 days plus the minute the date
+ *  turns at maghrib, so the widget is right for weeks with the app shut and still turns at
+ *  maghrib; an older payload without the table falls back to its single line. */
+private fun hijriLine(d: JSONObject?): String {
+    val now = System.currentTimeMillis()
+    val table = d?.optJSONObject("hijriDays")
+    if (table != null) {
+        val c = java.util.Calendar.getInstance()
+        c.timeInMillis = now
+        val key = String.format(
+            java.util.Locale.US,
+            "%04d-%02d-%02d",
+            c.get(java.util.Calendar.YEAR),
+            c.get(java.util.Calendar.MONTH) + 1,
+            c.get(java.util.Calendar.DAY_OF_MONTH)
+        )
+        // Past maghrib the date is tomorrow's, the same rule the app uses.
+        val flip = d.optInt("hijriFlipMinute", -1)
+        val minute = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+        val day = if (flip >= 0 && minute >= flip) {
+            val n = java.util.Calendar.getInstance()
+            n.timeInMillis = now
+            n.add(java.util.Calendar.DAY_OF_MONTH, 1)
+            String.format(
+                java.util.Locale.US,
+                "%04d-%02d-%02d",
+                n.get(java.util.Calendar.YEAR),
+                n.get(java.util.Calendar.MONTH) + 1,
+                n.get(java.util.Calendar.DAY_OF_MONTH)
+            )
+        } else key
+        val v = table.optString(day, "")
+        if (v.isNotEmpty()) return v
+    }
+    val maghribAt = d?.optLong("maghribAt", 0L) ?: 0L
+    val flipped = maghribAt > 0L && now >= maghribAt
+    return if (flipped) d?.optString("hijriNext", "") ?: "" else d?.optString("hijri", "") ?: ""
+}
+
+private fun arcPercent(d: JSONObject?): Int {
+    val now = System.currentTimeMillis()
+    val nextAt = WidgetData.nextNow(d)?.second ?: (d?.optLong("nextAt", 0L) ?: 0L)
+    if (nextAt <= 0L) return 0
+    var prevAt = d?.optLong("prevAt", 0L) ?: 0L
+    if (prevAt <= 0L || prevAt >= nextAt) {
+        // Nothing stored (or a stale value): take the latest of today's instants that has passed.
+        val times = d?.optJSONObject("timesMs")
+        if (times != null) for (k in times.keys()) {
+            val ms = times.optJSONObject(k)?.optLong("ms", 0L) ?: 0L
+            if (ms > 0L && ms <= now && ms < nextAt && ms > prevAt) prevAt = ms
+        }
+    }
+    if (prevAt <= 0L || nextAt <= prevAt) return 0
+    val share = (now - prevAt).toDouble() / (nextAt - prevAt).toDouble()
+    return (share.coerceIn(0.0, 1.0) * 100.0).toInt()
+}
+
+/** Puts the interval arc on a ring ProgressBar, in the theme's own gold where Android allows it. */
+private fun arc(rv: RemoteViews, id: Int, d: JSONObject?) {
+    rv.setProgressBar(id, 100, arcPercent(d), false)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        try {
+            val accent = parseColor(d?.optJSONObject("style")?.optString("accent"), 0xFFD9B36A.toInt())
+            rv.setColorStateList(id, "setProgressTintList", android.content.res.ColorStateList.valueOf(accent))
+            rv.setColorStateList(
+                id,
+                "setProgressBackgroundTintList",
+                android.content.res.ColorStateList.valueOf(0x38FFFFFF)
+            )
+        } catch (_: Throwable) {
+        }
+    }
+}
+
 /** Everything the widget tab can change, read once per redraw. */
 private class Look(d: JSONObject?) {
     private val st = d?.optJSONObject("style")
@@ -215,15 +291,12 @@ private fun cardBitmap(
     try {
         val logo = BitmapFactory.decodeResource(ctx.resources, R.drawable.logo)
         if (logo != null) {
-            val size = 22f * density
-            val pad = 9f * density
+            val size = 26f * density
+            val pad = 8f * density
             val dst = RectF(pad, h - size - pad, pad + size, h - pad)
             val lp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            // The logo's own green disappears into a dark card, so it is tinted to the accent
-            // colour he chose: the same file, still legible on every card.
-            val tint = parseColor(l.accentHex, Color.parseColor("#D9B36A"))
-            lp.colorFilter = android.graphics.PorterDuffColorFilter(tint, android.graphics.PorterDuff.Mode.SRC_IN)
-            lp.alpha = 235
+            // The logo in its own colours: tinting it to one colour made بصيرة read as a plain
+            // mosque icon instead of the app's own mark.
             c.drawBitmap(logo, null, dst, lp)
         }
     } catch (_: Throwable) {
@@ -415,9 +488,7 @@ object Widgets {
         if (l.showGreg) d?.optString("greg", "").orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
         if (l.showHijri) {
             // The Hijri day starts at maghrib: after the instant the app computed, show the next day.
-            val maghribAt = d?.optLong("maghribAt", 0L) ?: 0L
-            val flipped = maghribAt > 0L && System.currentTimeMillis() >= maghribAt
-            val line = if (flipped) d?.optString("hijriNext", "") else d?.optString("hijri", "")
+            val line = hijriLine(d)
             line.orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
         }
         val line = parts.joinToString("  •  ")
@@ -582,6 +653,8 @@ object Widgets {
             rv.setTextViewText(R.id.w_now_times, parts.joinToString(" · "))
         }
 
+        arc(rv, R.id.w_now_ring, d)
+
         val q = d?.optJSONObject("quran")
         val playing = q?.optBoolean("playing", false) ?: false
         rv.setImageViewResource(
@@ -603,6 +676,7 @@ object Widgets {
         // closed. The ticking in between costs nothing.
         val nextAt = freshNow?.second ?: (d?.optLong("nextAt", 0L) ?: 0L)
         if (nextAt > 0L) WidgetTick.arm(ctx, nextAt)
+        WidgetTick.armQuarter(ctx)
         rv.setOnClickPendingIntent(R.id.w_root, openApp(ctx))
         return rv
     }
@@ -627,6 +701,7 @@ object Widgets {
         )
         rv.setTextColor(R.id.w_t_count, text)
         rv.setTextViewText(R.id.w_t_city, d?.optString("city", "").orEmpty())
+        arc(rv, R.id.w_t_ring, d)
 
         val q = d?.optJSONObject("quran")
         val names = listOf(
@@ -638,7 +713,7 @@ object Widgets {
             if (names.isEmpty()) "اختار سورة من التطبيق" else names
         )
         val dates = listOf(
-            d?.optString("hijri", "").orEmpty(),
+            hijriLine(d),
             d?.optString("greg", "").orEmpty()
         ).filter { it.isNotEmpty() }.joinToString(" · ")
         rv.setTextViewText(R.id.w_t_dates, dates)
@@ -679,6 +754,7 @@ object Widgets {
             }
         }
         rv.setOnClickPendingIntent(R.id.w_root, openApp(ctx))
+        WidgetTick.armQuarter(ctx)
         return rv
     }
 
@@ -774,6 +850,28 @@ class NowTilesWidgetProvider : AppWidgetProvider() {
 /// from the day's instants the app left behind. No app process, no polling.
 object WidgetTick {
     private const val REQ = 7101
+    private const val REQ_QUARTER = 7102
+
+    /** The arc only moves when the widget is redrawn, so a cheap quarter-hour refresh keeps it
+     *  honest between prayers. Inexact and not a wakeup: it costs nothing on battery. */
+    fun armQuarter(ctx: Context) {
+        val mgr = ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val pi = PendingIntent.getBroadcast(
+            ctx,
+            REQ_QUARTER,
+            Intent(ctx, WidgetTickReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        try {
+            mgr.setInexactRepeating(
+                android.app.AlarmManager.RTC,
+                System.currentTimeMillis() + 900_000L,
+                android.app.AlarmManager.INTERVAL_FIFTEEN_MINUTES,
+                pi
+            )
+        } catch (_: Throwable) {
+        }
+    }
 
     fun arm(ctx: Context, at: Long) {
         val whenAt = at + 1_500

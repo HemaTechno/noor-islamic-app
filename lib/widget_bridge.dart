@@ -160,6 +160,18 @@ List<Map<String, Object?>> adhanPlan(DateTime now) {
 /// The city name in the language chosen on the widget tab.
 String cityLabel() => SettingsStore.current.cityLang == 'en' ? (_cityEn[Loc.label] ?? Loc.label) : Loc.label;
 
+/// The Hijri line per civil day, today plus 45, so the widget never shows a frozen date.
+Map<String, String> hijriDaysTable(DateTime now) {
+  final out = <String, String>{};
+  for (var i = 0; i <= 45; i++) {
+    final d = DateTime(now.year, now.month, now.day + i);
+    final key = '${d.year.toString().padLeft(4, '0')}-'
+        '${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    out[key] = hijriText(d, withYear: true);
+  }
+  return out;
+}
+
 Future<void> pushWidgetData({
   required PrayerDay today,
   PrayerDay? tomorrow,
@@ -176,8 +188,13 @@ Future<void> pushWidgetData({
     var weather = p.getString('widget-weather');
     final payload = <String, Object?>{
       'hijri': hijri,
-      // The same line after maghrib: the widget flips the Hijri day on its own at the
-      // maghrib instant the app computed, even with the app closed.
+      // The Hijri line for the coming 45 civil days, keyed by the Gregorian day, plus the minute
+      // of the day the Hijri date turns at maghrib. The widget picks its line from the table, so
+      // it stays right for weeks with the app shut instead of freezing on the day the app was
+      // last opened, and it still turns at maghrib.
+      'hijriDays': hijriDaysTable(clockNow()),
+      'hijriFlipMinute': today.maghrib.hour * 60 + today.maghrib.minute,
+      // The same line after maghrib, for an old widget payload.
       'hijriNext': hijriText(
         DateTime(today.maghrib.year, today.maghrib.month, today.maghrib.day + 1),
         withYear: true,
@@ -191,6 +208,9 @@ Future<void> pushWidgetData({
       // The exact instant, so the widget's own chronometer can count down by itself
       // instead of being redrawn every minute.
       'nextAt': next.time.millisecondsSinceEpoch,
+      // The previous prayer's instant, so the widget's arc can show how much of the interval
+      // has passed without the app running.
+      'prevAt': next.previous.millisecondsSinceEpoch,
       // The whole day's instants with the app's own labels, so the widget can move to the
       // next prayer by itself when the app is not running.
       'timesMs': {

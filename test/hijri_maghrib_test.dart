@@ -41,6 +41,14 @@ void main() {
     expect(hijriText(noon), hijriText(noon, maghrib: DateTime(2026, 12, 9, 23, 59)));
   });
 
+  test('the widget table holds the coming days, so the widget is not stuck on an old date', () {
+    final t = hijriDaysTable(DateTime(2026, 12, 9, 9, 0));
+    expect(t.length, 46);
+    expect(t['2026-12-09'], isNotEmpty);
+    expect(t['2027-01-23'], isNotEmpty, reason: '45 days after 9 December');
+    expect(t['2026-12-09'], isNot(t['2026-12-10']));
+  });
+
   test('the widget clock text is Latin, with hours only when there are hours', () {
     expect(quranClock(0), '0:00');
     expect(quranClock(65000), '1:05');

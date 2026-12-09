@@ -64,21 +64,40 @@
             android:textSize="20sp"
             android:textStyle="bold" />
 
-        <Chronometer
-            android:id="@+id/w_now_count"
+        <!-- The arc and the countdown on one line: the arc is the share of the interval that
+             has passed since the previous prayer, the same ring and colours as the home card. -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:countDown="true"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="00:00"
-            android:textColor="#F6F1E7"
-            android:textDirection="ltr"
-            android:textSize="34sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ProgressBar
+                android:id="@+id/w_now_ring"
+                style="@style/BaseeraRing"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:indeterminate="false"
+                android:max="100"
+                android:progress="0" />
+
+            <Chronometer
+                android:id="@+id/w_now_count"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:countDown="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="00:00"
+                android:textColor="#F6F1E7"
+                android:textDirection="ltr"
+                android:textSize="32sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/w_now_adhan"

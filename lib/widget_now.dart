@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'icons.dart';
@@ -20,6 +22,10 @@ class NowWidgetPreview extends StatelessWidget {
   final bool playing;
   final bool big;
 
+  /// The share of the interval that has passed since the previous prayer, 0..1: the arc
+  /// beside the countdown. The native widget draws the same ring as a ProgressBar.
+  final double progress;
+
   /// none = the card as shipped in 0.7.5; dark / light = the glass looks, where what is behind
   /// the widget shows through the card instead of the card being a solid block.
   final String glass;
@@ -39,6 +45,7 @@ class NowWidgetPreview extends StatelessWidget {
     this.playing = true,
     this.big = false,
     this.glass = 'none',
+    this.progress = 0,
   });
 
   @override
@@ -93,11 +100,23 @@ class NowWidgetPreview extends StatelessWidget {
                   style: TextStyle(
                       color: goldText, fontSize: small + 1, fontWeight: FontWeight.w600)),
               Expanded(
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      countdown,
+                child: Row(
+                  children: [
+                    // The interval arc, the same ring as the home card: track in the card's
+                    // border colour, arc in the theme gold, stroke a tenth of the diameter.
+                    SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: CustomPaint(
+                        painter: _ArcRing(t: t, progress: progress, light: glass == 'light'),
+                      ),
+                    ),
+                    Expanded(
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            countdown,
                       maxLines: 1,
                       // A countdown is a number: force LTR so the bidi algorithm never swaps
                       // the minutes and the seconds in an Arabic paragraph.
@@ -111,6 +130,9 @@ class NowWidgetPreview extends StatelessWidget {
                       ),
                     ),
                   ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               FittedBox(
@@ -386,4 +408,46 @@ class TilesWidgetPreview extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The widget's interval arc: a ring that fills from the top as the next prayer comes closer,
+/// drawn exactly like the ring on the home card (same colours, same tenth-of-the-diameter
+/// stroke), so the widget and the card read as one design.
+class _ArcRing extends CustomPainter {
+  final AppTheme t;
+  final double progress;
+  final bool light;
+
+  _ArcRing({required this.t, required this.progress, this.light = false});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final r = size.width / 2 - size.width / 20;
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = size.width / 10
+        ..color = light ? const Color(0x33000000) : t.glassBorder,
+    );
+    final p = progress.clamp(0.0, 1.0);
+    if (p <= 0) return;
+    canvas.drawArc(
+      Rect.fromCircle(center: c, radius: r),
+      -math.pi / 2,
+      2 * math.pi * p,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = size.width / 10
+        ..strokeCap = StrokeCap.round
+        ..color = light ? const Color(0xFF8A5F00) : t.gold,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ArcRing old) =>
+      old.progress != progress || old.t.id != t.id || old.light != light;
 }
