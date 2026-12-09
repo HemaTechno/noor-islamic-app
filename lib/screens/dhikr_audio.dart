@@ -104,19 +104,26 @@ class _DhikrAudioViewState extends State<DhikrAudioView> {
                       style: TextStyle(color: t.text, fontSize: 16, height: 1.5)),
                 ),
                 GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: () {
                     HapticFeedback.mediumImpact();
                     Audio.playDhikr(clip);
                   },
-                  child: Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: t.glass,
-                      border: Border.all(color: t.glassBorder),
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Center(
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: t.glass,
+                          border: Border.all(color: t.glassBorder),
+                        ),
+                        child: Center(child: AppIcon('volume', size: 17, color: t.gold)),
+                      ),
                     ),
-                    child: Center(child: AppIcon('volume', size: 17, color: t.gold)),
                   ),
                 ),
               ],
@@ -156,16 +163,23 @@ class _DhikrAudioViewState extends State<DhikrAudioView> {
   }
 
   Widget _stepBtn(AppTheme t, String icon, VoidCallback tap) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: tap,
-        child: Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: t.glass,
-            border: Border.all(color: t.glassBorder),
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: t.glass,
+                border: Border.all(color: t.glassBorder),
+              ),
+              child: Center(child: AppIcon(icon, size: 16, color: t.text)),
+            ),
           ),
-          child: Center(child: AppIcon(icon, size: 16, color: t.text)),
         ),
       );
 }

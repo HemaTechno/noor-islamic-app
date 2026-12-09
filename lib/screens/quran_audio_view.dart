@@ -358,7 +358,14 @@ class _QuranAudioViewState extends State<QuranAudioView> {
     final n = _cur;
     if (n <= 0 || n > Quran.surahs.length) return;
     final pct = _dur.inMilliseconds > 0 ? (_pos.inMilliseconds / _dur.inMilliseconds).clamp(0.0, 1.0) : 0.0;
-    pushQuranNow(title: Quran.surahs[n - 1].name, reciter: _recName, playing: _playing, progress: pct);
+    pushQuranNow(
+      title: Quran.surahs[n - 1].name,
+      reciter: _recName,
+      playing: _playing,
+      progress: pct,
+      posMs: _pos.inMilliseconds,
+      durMs: _dur.inMilliseconds,
+    );
   }
 
   @override
@@ -727,7 +734,15 @@ class _QuranAudioViewState extends State<QuranAudioView> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                GestureDetector(onTap: _prev, child: AppIcon('chevR', size: 20, color: t.text)),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _prev,
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Center(child: AppIcon('chevR', size: 20, color: t.text)),
+                  ),
+                ),
                 const SizedBox(width: 24),
                 GestureDetector(
                   onTap: _toggle,
@@ -757,7 +772,15 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                   ),
                 ),
                 const SizedBox(width: 24),
-                GestureDetector(onTap: _next, child: AppIcon('chevL', size: 20, color: t.text)),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _next,
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Center(child: AppIcon('chevL', size: 20, color: t.text)),
+                  ),
+                ),
               ],
             ),
           ],

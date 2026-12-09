@@ -168,7 +168,10 @@ class _TasbihViewState extends State<TasbihView> {
             target: goal,
             inRound: inRound,
             progress: progress,
-            sub: '${ar('$inRound')} / ${ar('${goal > 0 ? goal : 33}')}',
+            // Arabic-Indic zero is a dot, so a bare ٠ reads like a bullet: say it in words.
+            sub: inRound == 0
+                ? 'لسه ما بدأتش'
+                : '${ar('$inRound')} / ${ar('${goal > 0 ? goal : 33}')}',
             onTap: _tap,
             onLongPress: _reset,
           ),
@@ -187,7 +190,7 @@ class _TasbihViewState extends State<TasbihView> {
                     },
                     child: Container(
                       width: 54,
-                      height: 40,
+                      height: 44,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: target == g ? t.gold : t.glass,
@@ -221,7 +224,7 @@ class _TasbihViewState extends State<TasbihView> {
                     t,
                     'repeat',
                     t.primary,
-                    ar('$rounds'),
+                    rounds == 0 ? 'ولا جولة' : ar('$rounds'),
                     'جولات النهارده',
                   ),
                 ),
@@ -231,7 +234,7 @@ class _TasbihViewState extends State<TasbihView> {
                     t,
                     'tasbih',
                     t.gold,
-                    ar('$total'),
+                    total == 0 ? 'ولا مرة' : ar('$total'),
                     'الإجمالي الكلي',
                   ),
                 ),

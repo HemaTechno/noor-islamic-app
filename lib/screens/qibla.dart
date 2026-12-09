@@ -206,16 +206,23 @@ class _QiblaViewState extends State<QiblaView> {
   }
 
   Widget _calBtn(AppTheme t, String icon, VoidCallback tap) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: tap,
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: t.glass,
-            border: Border.all(color: t.glassBorder),
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: t.glass,
+                border: Border.all(color: t.glassBorder),
+              ),
+              child: Center(child: AppIcon(icon, size: 16, color: t.text)),
+            ),
           ),
-          child: Center(child: AppIcon(icon, size: 16, color: t.text)),
         ),
       );
 }

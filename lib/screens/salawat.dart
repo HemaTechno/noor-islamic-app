@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../motion.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -99,7 +101,7 @@ class _SalawatViewState extends State<SalawatView> with SingleTickerProviderStat
     Future.delayed(const Duration(milliseconds: 60), () {
       if (mounted) setState(() => _scale = 1);
     });
-    if (hit) _flash.forward(from: 0);
+    if (hit && !reduceMotion(context)) _flash.forward(from: 0);
     _put(_St(
       count: count,
       total: st.total + 1,
@@ -215,7 +217,7 @@ class _SalawatViewState extends State<SalawatView> with SingleTickerProviderStat
                   )),
                   child: Container(
                     width: 54,
-                    height: 40,
+                    height: 44,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: st.target == target ? t.gold : t.glass,

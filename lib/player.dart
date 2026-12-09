@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,6 +15,10 @@ import 'widget_bridge.dart';
 /// and lock-screen controls drive it.
 QuranPlayer? quranPlayer;
 
+/// The player widget's «±٣٠» buttons: a RemoteViews progress bar cannot be dragged, so the two
+/// steps come back here and the app does the arithmetic.
+const quranChannel = MethodChannel('com.hematechno.baseera/quran');
+
 Future<void> initQuranPlayer() async {
   if (quranPlayer != null) return;
   quranPlayer = await AudioService.init(
@@ -21,15 +26,37 @@ Future<void> initQuranPlayer() async {
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.hematechno.baseera.quran',
       androidNotificationChannelName: 'تلاوة القرآن',
-      androidNotificationOngoing: true,
-      androidStopForegroundOnPause: true,
+      // The panel stays up when the recitation is paused, so it is always the way back to
+      // play. audio_service does not allow a non-swipable notification in that mode, so the
+      // panel can be swiped away instead of vanishing on its own the moment playback stops.
+      androidNotificationOngoing: false,
+      androidStopForegroundOnPause: false,
     ),
   );
+  quranChannel.setMethodCallHandler((call) async {
+    if (call.method == 'seekBy') {
+      final ms = call.arguments;
+      if (ms is int && ms != 0) {
+        await quranPlayer?.seekBy(Duration(milliseconds: ms));
+      }
+    }
+    return null;
+  });
+  // A tap that landed while the app was still starting.
+  try {
+    final pending = await quranChannel.invokeMethod<int>('pending');
+    if (pending != null && pending != 0) {
+      await quranPlayer?.seekBy(Duration(milliseconds: pending));
+    }
+  } catch (_) {}
 }
 
 class QuranPlayer extends BaseAudioHandler {
   final _p = AudioPlayer();
   Timer? _sleep;
+  /// The widget's progress line is redrawn from here every couple of seconds while a surah
+  /// plays: the player's own events only fire when the state changes, not as time passes.
+  Timer? _tick;
   String _reciter = reciters.first.id;
 
   QuranPlayer() {
@@ -40,6 +67,12 @@ class QuranPlayer extends BaseAudioHandler {
       },
       onError: (Object e, StackTrace s) {},
     );
+    _p.playingStream.listen((on) {
+      _tick?.cancel();
+      _tick = null;
+      if (!on) return;
+      _tick = Timer.periodic(const Duration(seconds: 2), (_) => _pushWidget());
+    });
     _p.currentIndexStream.listen((i) {
       final q = queue.value;
       if (i != null && i >= 0 && i < q.length) mediaItem.add(q[i]);
@@ -133,6 +166,17 @@ class QuranPlayer extends BaseAudioHandler {
   @override
   Future<void> seek(Duration position) => _p.seek(position);
 
+  /// The widget's «−٣٠ / +٣٠» buttons land here: a drag inside a RemoteViews progress bar is not
+  /// possible, so the widget offers two steps and the app does the arithmetic.
+  Future<void> seekBy(Duration by) async {
+    final dur = _p.duration ?? Duration.zero;
+    var t = _p.position + by;
+    if (t < Duration.zero) t = Duration.zero;
+    if (dur > Duration.zero && t > dur) t = dur;
+    await _p.seek(t);
+    _pushWidget();
+  }
+
   @override
   Future<void> stop() async {
     _sleep?.cancel();
@@ -167,6 +211,8 @@ class QuranPlayer extends BaseAudioHandler {
         reciter: item?.artist ?? '',
         playing: _p.playing,
         progress: dur <= 0 ? 0 : (pos / dur).clamp(0.0, 1.0),
+        posMs: pos,
+        durMs: dur,
       );
     } catch (_) {}
   }

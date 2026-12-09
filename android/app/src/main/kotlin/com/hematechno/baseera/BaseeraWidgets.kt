@@ -46,6 +46,24 @@ object WidgetData {
         "isha" to "العشاء"
     )
 
+
+    /** The next prayer from the day's own instants, so the widget keeps going with the app shut. */
+    fun nextNow(d: JSONObject?): Triple<String, Long, String>? {
+        val now = System.currentTimeMillis()
+        var best: Triple<String, Long, String>? = null
+        // Today's five first, then tomorrow's: at night the widget moves to fajr on its own.
+        for (name in arrayOf("timesMs", "timesTomorrow")) {
+            val times = d?.optJSONObject(name) ?: continue
+            for (k in times.keys()) {
+                val o = times.optJSONObject(k) ?: continue
+                val ms = o.optLong("ms", 0L)
+                if (ms <= now) continue
+                if (best == null || ms < best!!.second) best = Triple(k, ms, o.optString("label", ""))
+            }
+        }
+        return best
+    }
+
     fun label(key: String?): String = labels[key ?: ""] ?: "الصلاة القادمة"
 
     fun countdown(mins: Int): String {
@@ -304,7 +322,13 @@ object Widgets {
     private fun dates(d: JSONObject?, l: Look, rv: RemoteViews) {
         val parts = ArrayList<String>()
         if (l.showGreg) d?.optString("greg", "").orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
-        if (l.showHijri) d?.optString("hijri", "").orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+        if (l.showHijri) {
+            // The Hijri day starts at maghrib: after the instant the app computed, show the next day.
+            val maghribAt = d?.optLong("maghribAt", 0L) ?: 0L
+            val flipped = maghribAt > 0L && System.currentTimeMillis() >= maghribAt
+            val line = if (flipped) d?.optString("hijriNext", "") else d?.optString("hijri", "")
+            line.orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+        }
         val line = parts.joinToString("  •  ")
         rv.setTextViewText(R.id.w_hijri, line)
         if (line.isEmpty()) rv.setViewVisibility(R.id.w_hijri, View.GONE)
@@ -321,10 +345,30 @@ object Widgets {
 
         dates(d, l, rv)
         weather(ctx, d, l, rv)
-        rv.setTextViewText(R.id.w_next_label, if (l.showDay) WidgetData.label(d?.optString("next")) else "")
+        val fresh = WidgetData.nextNow(d)
+        val nextKey = fresh?.first ?: d?.optString("next")
+        rv.setTextViewText(R.id.w_next_label, if (l.showDay) WidgetData.label(nextKey) else "")
         if (!l.showDay) rv.setViewVisibility(R.id.w_next_label, View.GONE)
-        rv.setTextViewText(R.id.w_next_time, d?.optString("nextTime") ?: "--:--")
-        rv.setTextViewText(R.id.w_next_in, WidgetData.countdown(d?.optInt("nextIn", 0) ?: 0))
+        val nextTimeText = fresh?.third?.takeIf { it.isNotEmpty() } ?: d?.optString("nextTime") ?: "--:--"
+        rv.setTextViewText(R.id.w_next_time, nextTimeText)
+        // The countdown ticks on the widget's own clock: the system redraws it every second
+        // without waking the app or refreshing the widget.
+        val nextAt = fresh?.second ?: (d?.optLong("nextAt", 0L) ?: 0L)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && nextAt > 0L) {
+            val left = (nextAt - System.currentTimeMillis()).coerceAtLeast(0L)
+            rv.setChronometerCountDown(R.id.w_next_in, true)
+            rv.setChronometer(
+                R.id.w_next_in,
+                android.os.SystemClock.elapsedRealtime() + left,
+                null,
+                true
+            )
+        } else {
+            rv.setTextViewText(R.id.w_next_in, WidgetData.countdown(d?.optInt("nextIn", 0) ?: 0))
+        }
+        // One alarm at the prayer itself, so the widget turns to the next one even with the
+        // app closed. The ticking in between costs nothing.
+        if (nextAt > 0L) WidgetTick.arm(ctx, nextAt)
 
         if (l.iconsOn()) {
             rv.setImageViewBitmap(R.id.w_bell, iconBitmap(ctx, "bell", l.iconColor(), 14))
@@ -592,5 +636,43 @@ class NowWidgetProvider : AppWidgetProvider() {
 class NowTilesWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
         mgr.updateAppWidget(ids, Widgets.buildNowTiles(context))
+    }
+}
+
+
+/// Keeps the widget alive on its own: one alarm at the next prayer, then it rebuilds itself
+/// from the day's instants the app left behind. No app process, no polling.
+object WidgetTick {
+    private const val REQ = 7101
+
+    fun arm(ctx: Context, at: Long) {
+        val whenAt = at + 1_500
+        if (whenAt <= System.currentTimeMillis()) return
+        val mgr = ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val pi = PendingIntent.getBroadcast(
+            ctx,
+            REQ,
+            Intent(ctx, WidgetTickReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        try {
+            mgr.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, whenAt, pi)
+        } catch (_: SecurityException) {
+            mgr.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, whenAt, pi)
+        }
+    }
+}
+
+class WidgetTickReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent?) {
+        try {
+            Widgets.refreshAll(ctx)
+        } catch (_: Throwable) {
+        }
+        // A reboot or an app update wipes pending alarms: re-arm from the stored day.
+        try {
+            WidgetData.read(ctx)?.let { d -> WidgetData.nextNow(d)?.let { WidgetTick.arm(ctx, it.second) } }
+        } catch (_: Throwable) {
+        }
     }
 }

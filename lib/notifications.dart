@@ -12,6 +12,10 @@ import './clock.dart';
 
 /// Adhan notifications, scheduled at the exact minute, offline, rescheduled on every open
 /// and after a reboot by the plugin's boot receiver.
+/// Set by the render tests so a screenshot can show the state a real phone would be in.
+bool? notifTestOk;
+bool? exactTestOk;
+
 class Notify {
   static final FlutterLocalNotificationsPlugin _p = FlutterLocalNotificationsPlugin();
   static bool ready = false;
@@ -48,18 +52,61 @@ class Notify {
     }
   }
 
-  /// One channel per adhan recording: Android locks a channel's sound when it is first created,
-  /// so choosing another muezzin has to mean another channel.
+  /// What Settings shows instead of guessing: can a notification be posted at all,
+  /// and can it be posted at an exact minute.
+  static Future<bool> notificationsAllowed() async {
+    final fake = notifTestOk;
+    if (fake != null) return fake;
+    try {
+      return await _android?.areNotificationsEnabled() ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<bool> exactAllowed() async {
+    final fake = exactTestOk;
+    if (fake != null) return fake;
+    try {
+      return await _android?.canScheduleExactNotifications() ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// The adhan notification is the screen and the record; the sound comes from the app's own
+  /// player (see `lib/adhan_sound.dart`), which is the only way the level in the settings can
+  /// mean anything. One channel per recording is no longer needed, but the id keeps the
+  /// per-recording channels from old builds alive so nothing is left dangling on the phone.
   static NotificationDetails _adhanDetails(String sound) => NotificationDetails(
         android: AndroidNotificationDetails(
-          'adhan_$sound',
+          'adhan_play',
           'الأذان',
-          channelDescription: 'صوت الأذان عند دخول الوقت',
+          channelDescription: 'شاشة الأذان عند دخول الوقت. الصوت من مشغل التطبيق نفسه.',
           importance: Importance.max,
           priority: Priority.high,
-          playSound: true,
-          sound: RawResourceAndroidNotificationSound(sound),
+          playSound: false,
           enableVibration: true,
+          fullScreenIntent: true,
+          category: AndroidNotificationCategory.alarm,
+        ),
+      );
+
+  /// The iqama is its own channel for the same reason the adhan is: the sound is locked
+  /// when a channel is first created, so the silent iqama and the sounded one cannot share.
+  static NotificationDetails _iqamaDetails(bool sound, bool tone) => NotificationDetails(
+        android: AndroidNotificationDetails(
+          !sound ? 'iqama_silent' : (tone ? 'iqama_tone' : 'iqama_sound'),
+          !sound ? 'الإقامة (بدون صوت)' : 'الإقامة (بصوت)',
+          channelDescription: 'تنبيه دخول وقت الإقامة بعد الأذان',
+          importance: sound ? Importance.max : Importance.high,
+          priority: Priority.high,
+          playSound: sound,
+          sound: !sound
+              ? null
+              : RawResourceAndroidNotificationSound(tone ? 'iqama_tone' : 'iqama_1'),
+          enableVibration: true,
+          fullScreenIntent: true,
           category: AndroidNotificationCategory.alarm,
         ),
       );
@@ -75,6 +122,35 @@ class Notify {
       category: AndroidNotificationCategory.reminder,
     ),
   );
+
+
+  /// The id of the adhan or iqama notification that opened the app, if one did.
+  /// Adhan ids are day*10 + prayer index; iqama ids are 900 above those.
+  static Future<int?> launchedByAlarm() async {
+    try {
+      final d = await _p.getNotificationAppLaunchDetails();
+      if (d == null || !d.didNotificationLaunchApp) return null;
+      final id = d.notificationResponse?.id;
+      if (id == null) return null;
+      if (id >= 900 || id < 500) return id;
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Stopping the adhan is cancelling its notification: the sound belongs to it.
+  static Future<void> cancel(int id) async {
+    try {
+      await _p.cancel(id: id);
+    } catch (_) {}
+  }
+
+  static Future<void> cancelAll() async {
+    try {
+      await _p.cancelAll();
+    } catch (_) {}
+  }
 
   /// Wipes and rebuilds the next [days] days. Cheap: a few dozen local alarms.
   static Future<void> reschedule(Settings s, double lat, double lon, {int days = 7}) async {
@@ -110,6 +186,25 @@ class Notify {
             notificationDetails: _adhanDetails((s.sound[k] ?? 'default')),
             androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           );
+          // Iqama: the adhan plus the minutes set for this prayer. Nothing used to be
+          // scheduled here at all, so iqama never fired.
+          if (s.iqamaOn) {
+            final iq = at.add(Duration(minutes: s.iqamaMins[k] ?? 15));
+            if (iq.isAfter(now)) {
+              try {
+                await _p.zonedSchedule(
+                  id: 900 + id,
+                  title: 'إقامة صلاة ${prayerNames[k]}',
+                  body: 'حان الآن وقت إقامة صلاة ${prayerNames[k]}',
+                  scheduledDate: tz.TZDateTime.from(iq, tz.local),
+                  notificationDetails: _iqamaDetails(s.iqamaSound, s.iqamaTone),
+                  androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+                );
+              } catch (e) {
+                debugPrint('iqama $k: $e');
+              }
+            }
+          }
           if (s.preMin > 0) {
             final before = at.subtract(Duration(minutes: s.preMin));
             if (before.isAfter(now)) {

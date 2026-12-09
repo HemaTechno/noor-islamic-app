@@ -29,6 +29,7 @@ import 'package:baseera/icons.dart';
 import 'package:baseera/hijri_carousel.dart';
 import 'package:baseera/power.dart';
 import 'package:baseera/splash.dart';
+import 'package:baseera/tafsir.dart';
 import 'package:baseera/theme.dart';
 import 'package:baseera/util.dart';
 import 'package:baseera/widgets.dart';
@@ -920,5 +921,39 @@ void shapes() {
     await tester.pumpAndSettle();
     await expectLater(
         find.byType(MaterialApp), matchesGoldenFile('goldens/2e2_mushaf_baqarah.png'));
+  });
+  // The ayah menu: hold an ayah on the mushaf page and the floating card appears above it.
+  testWidgets('منيو الآية', (tester) async {
+    await _fonts();
+    assetLoader = (p) async => File(p).readAsStringSync();
+    qiblaSensors = false;
+    audioPlugin = false;
+    SharedPreferences.setMockInitialValues({'guide-seen': true});
+    await SettingsStore.load();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const BaseeraApp());
+    for (var i = 0; i < 20 && find.text('القرآن').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.tap(find.text('القرآن').last);
+    for (var i = 0; i < 30 && find.text('المصحف').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pump(const Duration(milliseconds: 600));
+    // The tafsir file is a real asset read: do it outside the fake clock, the way the app does.
+    await tester.runAsync(() => Tafsir.load());
+    final page = find.byWidgetPredicate((w) =>
+        w is Text && w.style?.fontFamily == 'AmiriQuran' && (w.textSpan?.toPlainText().length ?? 0) > 40);
+    expect(page, findsWidgets);
+    await tester.longPress(page.first);
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/qa_ayah_menu.png'));
+    await tester.tap(find.text('تفسير').last);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/qa_ayah_tafsir.png'));
   });
 }

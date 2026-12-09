@@ -12,6 +12,7 @@ import android.media.AudioManager
 import android.os.Environment
 import android.provider.MediaStore
 import android.os.Build
+import android.view.KeyEvent
 import android.os.Bundle
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -48,8 +49,118 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
+    // The adhan screen tells us when it is up; while it is, the volume keys stop the adhan
+    // instead of changing the volume.
+    private var adhanShowing = false
+    private var adhanChannel: MethodChannel? = null
+    /// A «±٣٠» tap on the player widget before the app was up: held until Dart asks for it.
+    private var pendingSeek = 0L
+    private var quranChannel: MethodChannel? = null
+
+    private fun readSeek(i: Intent?) {
+        val ms = i?.getLongExtra("seekMs", 0L) ?: 0L
+        if (ms == 0L) return
+        i?.removeExtra("seekMs")
+        pendingSeek += ms
+        quranChannel?.invokeMethod("seekBy", pendingSeek)
+        pendingSeek = 0L
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        readSeek(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readSeek(intent)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (adhanShowing && event.action == KeyEvent.ACTION_DOWN &&
+            (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+        ) {
+            adhanChannel?.invokeMethod("stopped", null)
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // The dhikr island: a heads-up pill with a custom layout, posted from Dart.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/island")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "show" -> {
+                        val i = call.argument<Int>("index") ?: 0
+                        val text = call.argument<String>("text") ?: Island.phrase(i)
+                        Island.show(this, text, i)
+                        result.success(true)
+                    }
+                    "hide" -> {
+                        Island.hide(this)
+                        result.success(true)
+                    }
+                    "schedule" -> {
+                        val mins = (call.argument<Int>("minutes") ?: 30).toLong()
+                        this.getSharedPreferences("baseera_island", MODE_PRIVATE)
+                            .edit().putLong("every_ms", mins * 60_000L).apply()
+                        Island.arm(this)
+                        result.success(true)
+                    }
+                    "stop" -> {
+                        Island.disarm(this)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        adhanChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/adhan")
+        adhanChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "showing" -> {
+                    adhanShowing = call.argument<Boolean>("value") ?: false
+                    result.success(true)
+                }
+                // The adhan sound is the app's own player, so the settings can set its level
+                // and fade it in; the notification only opens the screen.
+                "play" -> {
+                    AdhanService.play(
+                        this,
+                        call.argument<String>("sound"),
+                        call.argument<Boolean>("preview") ?: false
+                    )
+                    result.success(true)
+                }
+                "stop" -> {
+                    AdhanService.stop(this)
+                    result.success(true)
+                }
+                "volume" -> {
+                    AdhanService.setVolume(this, call.argument<Int>("pct") ?: 80)
+                    result.success(true)
+                }
+                "arm" -> {
+                    AdhanAlarm.arm(this)
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        // The player widget's seek buttons land here.
+        quranChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/quran")
+        quranChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "pending" -> {
+                    val v = pendingSeek
+                    pendingSeek = 0L
+                    result.success(v)
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/widget")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

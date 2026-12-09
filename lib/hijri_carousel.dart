@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import 'motion.dart';
 import 'package:hijri/hijri_calendar.dart';
 
 import 'hijri_card.dart';
@@ -50,8 +52,10 @@ DateTime nextRamadan(DateTime now) {
 class HijriCarousel extends StatefulWidget {
   final AppTheme t;
   final DateTime? now;
+  /// The maghrib the app computed for that day: the Hijri day turns over at it, not at midnight.
+  final DateTime? maghrib;
   final int initialPage;
-  const HijriCarousel({super.key, required this.t, this.now, this.initialPage = 0});
+  const HijriCarousel({super.key, required this.t, this.now, this.maghrib, this.initialPage = 0});
 
   @override
   State<HijriCarousel> createState() => _HijriCarouselState();
@@ -76,12 +80,12 @@ class _HijriCarouselState extends State<HijriCarousel> {
         // One fixed slot, tall enough for the longer of the two cards, so a swipe never clips
         // and the screen never jumps.
         SizedBox(
-          height: kHijriCardH + 46,
+          height: kHijriCardH + 64,
           child: PageView(
             controller: _p,
             onPageChanged: (i) => setState(() => _page = i),
             children: [
-              HijriDateCard(t: t, now: now),
+              HijriDateCard(t: t, now: now, maghrib: widget.maghrib),
               RamadanCard(t: t, now: now),
             ],
           ),
@@ -92,7 +96,7 @@ class _HijriCarouselState extends State<HijriCarousel> {
           children: [
             for (var i = 0; i < 2; i++)
               AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
+                duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 200),
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 width: _page == i ? 18 : 6,
                 height: 6,

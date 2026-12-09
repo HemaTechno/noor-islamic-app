@@ -2,11 +2,58 @@ import 'package:flutter/material.dart';
 
 import 'icons.dart';
 import 'notifications.dart';
+import 'power.dart';
 import 'theme.dart';
 
-/// Says why the adhan needs notifications and exact alarms before the two system dialogs,
-/// so they arrive with a reason instead of out of nowhere.
+/// Asks for each thing the adhan needs, one at a time and only when it is actually missing:
+/// a reason sheet first, then the one system dialog it belongs to. Nothing is asked in a burst
+/// and nothing already granted is asked again.
 Future<void> showPermissionSheet(BuildContext context, AppTheme t) async {
+  if (!await Notify.notificationsAllowed()) {
+    if (!context.mounted) return;
+    final ok = await _ask(
+      context,
+      t,
+      'عشان الأذان يوصل في وقته',
+      'التطبيق محتاج إذن الإشعارات عشان ينبّهك للأذان والإقامة. '
+          'الصوت والحساب شغالين أوفلاين، والأذكار والقرآن مش محتاجين أي إذن.',
+      'فعّل الإشعارات',
+    );
+    if (ok) await Notify.askPermission();
+  }
+  if (!await Notify.exactAllowed()) {
+    if (!context.mounted) return;
+    final ok = await _ask(
+      context,
+      t,
+      'خطوة كمان: المنبهات الدقيقة',
+      'أندرويد بيأخر الإشعارات العادية دقيقة أو دقيقتين عشان يوفّر البطارية. '
+          'إذن المنبهات الدقيقة بيخلي الأذان يجي في نفس الدقيقة. هتفتحلك شاشة الإعدادات، فعّل «المنبهات والتذكيرات».',
+      'افتح الإعدادات',
+    );
+    if (ok) await Notify.askExact();
+  }
+  if (!await powerUnrestricted()) {
+    if (!context.mounted) return;
+    final ok = await _ask(
+      context,
+      t,
+      'خطوة أخيرة: الشغل في الخلفية',
+      'عشان الأذان والتلاوة ما يتقطعوش لما الشاشة تقفل. على هواوي كمان خلّي «بصيرة» مسموح في '
+          'الإعدادات › البطارية › تشغيل التطبيقات في الخلفية.',
+      'اسمح لبصيرة',
+    );
+    if (ok) await requestPowerExemption();
+  }
+}
+
+Future<bool> _ask(
+  BuildContext context,
+  AppTheme t,
+  String title,
+  String body,
+  String cta,
+) async {
   final ok = await showModalBottomSheet<bool>(
     context: context,
     backgroundColor: Colors.transparent,
@@ -37,7 +84,7 @@ Future<void> showPermissionSheet(BuildContext context, AppTheme t) async {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text('عشان الأذان يوصل في وقته',
+                child: Text(title,
                     textAlign: TextAlign.right,
                     style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w700)),
               ),
@@ -45,8 +92,7 @@ Future<void> showPermissionSheet(BuildContext context, AppTheme t) async {
           ),
           const SizedBox(height: 14),
           Text(
-            'التطبيق محتاج إذن الإشعارات عشان ينبّهك للأذان، وإذن المنبّهات الدقيقة عشان الوقت ما يتأخرش دقيقة أو دقيقتين. '
-            'الصوت والحساب شغالين أوفلاين، والأذكار والقرآن مش محتاجين أي إذن.',
+            body,
             textAlign: TextAlign.right,
             style: TextStyle(color: t.muted, fontSize: 13.5, height: 1.8),
           ),
@@ -57,7 +103,7 @@ Future<void> showPermissionSheet(BuildContext context, AppTheme t) async {
               padding: const EdgeInsets.symmetric(vertical: 15),
               alignment: Alignment.center,
               decoration: BoxDecoration(color: t.gold, borderRadius: BorderRadius.circular(17)),
-              child: Text('فعّل الإشعارات',
+              child: Text(cta,
                   style: TextStyle(color: t.bgTop, fontSize: 15.5, fontWeight: FontWeight.w700)),
             ),
           ),
@@ -75,8 +121,5 @@ Future<void> showPermissionSheet(BuildContext context, AppTheme t) async {
       ),
     ),
   );
-  if (ok == true) {
-    await Notify.askPermission();
-    await Notify.askExact();
-  }
+  return ok == true;
 }

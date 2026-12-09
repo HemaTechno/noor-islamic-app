@@ -41,6 +41,10 @@ String ar(Object? v) {
 
 String pad2(int n) => n.toString().padLeft(2, '0');
 
+/// U+FDFA (the ﷺ ligature) is not in the shipped fonts, so it drew as a box.
+/// The hadith text spells it out instead.
+String salawat(String s) => s.replaceAll('\ufdfa', 'صلى\u00a0الله\u00a0عليه\u00a0وسلم');
+
 /// ٩:٠٥ م
 String fmtHM(int h, int m) {
   final ap = h >= 12 ? 'م' : 'ص';

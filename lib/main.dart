@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import 'motion.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -7,8 +9,12 @@ import 'location.dart';
 import 'rn_migrate.dart';
 import 'player.dart';
 import 'notifications.dart';
+import 'island.dart';
+import 'power.dart';
 import 'perm_sheet.dart';
 import 'screens/guide.dart';
+import 'screens/perm_gate.dart';
+import 'screens/adhan_screen.dart';
 import 'screens/pending.dart';
 import 'screens/azkar.dart';
 import 'screens/prayer.dart';
@@ -101,6 +107,7 @@ class _BaseeraAppState extends State<BaseeraApp> {
   // null until the stored flag is read, so the first frame does not flash the app
   // before the guide opens on a fresh install.
   bool? _guideSeen;
+  bool? _permOk;
   late AppTheme _t = themeById(SettingsStore.current.theme);
 
   @override
@@ -136,13 +143,34 @@ class _BaseeraAppState extends State<BaseeraApp> {
     try {
       await syncAppIcon();
     } catch (_) {}
-    // A fresh install gets the guide first; the permission sheet follows it.
-    if (seen) {
+    // A fresh install gets the guide first; the permission asks follow it one at a time,
+    // and only for whatever is still missing (the sheet itself checks).
+    if (seen && mounted) {
       try {
-        await Notify.askPermission();
-        await Notify.askExact();
+        final n = await Notify.notificationsAllowed();
+        final e = await Notify.exactAllowed();
+        final p = await powerUnrestricted();
+        if (mounted) setState(() => _permOk = n && e && p);
       } catch (_) {}
     }
+    // The dhikr pill lives in a native alarm, so it has to be armed again on every launch.
+    try {
+      if (SettingsStore.current.islandOn) {
+        await Island.schedule(SettingsStore.current.islandMin);
+      }
+    } catch (_) {}
+    // Launched by the adhan notification: that screen is what he came to see.
+    try {
+      final alarm = await Notify.launchedByAlarm();
+      if (alarm != null && mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => AdhanScreen(t: _t, id: alarm),
+          ));
+        });
+      }
+    } catch (_) {}
     try {
       if (await Loc.refresh()) {
         try {
@@ -225,6 +253,7 @@ class _BaseeraAppState extends State<BaseeraApp> {
         t: t,
         child: Builder(builder: (ctx) {
           final firstRun = _guideSeen == false;
+          final gated = _guideSeen == true && _permOk == false;
           final Widget body = _guideSeen == null
               ? BaseeraSplash(t: t)
               : firstRun
@@ -237,16 +266,31 @@ class _BaseeraAppState extends State<BaseeraApp> {
                           _guideSeen = true;
                           _tab = 0;
                         });
-                        // ctx sits under the MaterialApp, so the sheet has localizations.
-                        if (mounted) await showPermissionSheet(ctx, t);
+                        // The gate that follows owns the permission asks now.
+                        try {
+                          final n = await Notify.notificationsAllowed();
+                          final e = await Notify.exactAllowed();
+                          final p = await powerUnrestricted();
+                          if (mounted) setState(() => _permOk = n && e && p);
+                        } catch (_) {}
                       },
                     )
-                  : _screen();
-          return Stack(
+                  : gated
+                      ? PermGate(t: t, onDone: () => setState(() => _permOk = true))
+                      : _screen();
+          return PopScope(
+            // Back on a sub-tab returns to الصلوات first; back there leaves the app.
+            // The guide and the permission gate are setup screens: back does not skip them.
+            canPop: _tab == 0 && !firstRun && !gated,
+            onPopInvokedWithResult: (didPop, _) {
+              if (didPop || firstRun || gated) return;
+              setState(() => _tab = 0);
+            },
+            child: Stack(
             children: [
               Positioned.fill(
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 240),
+                  duration: reduceMotion(ctx) ? Duration.zero : const Duration(milliseconds: 240),
                   switchInCurve: Curves.easeOutCubic,
                   switchOutCurve: Curves.easeInCubic,
                   transitionBuilder: (child, anim) => FadeTransition(
@@ -266,14 +310,16 @@ class _BaseeraAppState extends State<BaseeraApp> {
                         ? 'boot'
                         : _guideSeen == false
                             ? 'guide'
-                            : 'tab-$_tab'),
+                            : gated
+                                ? 'gate'
+                                : 'tab-$_tab'),
                     child: body,
                   ),
                 ),
               ),
               // A soft floor behind the dock: whatever scrolls under it fades out instead
               // of showing through the bar or leaking past its bottom edge.
-              if (!firstRun)
+              if (!firstRun && !gated)
                 Positioned(
                   left: 0,
                   right: 0,
@@ -292,7 +338,7 @@ class _BaseeraAppState extends State<BaseeraApp> {
                     ),
                   ),
                 ),
-              if (!firstRun)
+              if (!firstRun && !gated)
                 Dock(
                   items: _tabs,
                   index: _tab,
@@ -300,6 +346,7 @@ class _BaseeraAppState extends State<BaseeraApp> {
                   onTap: (i) => setState(() => _tab = i),
                 ),
             ],
+            ),
           );
         }),
       ),

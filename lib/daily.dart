@@ -87,6 +87,7 @@ class _DailyHadithCardState extends State<DailyHadithCard> {
                         style: TextStyle(color: t.gold, fontSize: 14, fontWeight: FontWeight.w700)),
                     const Spacer(),
                     GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: () => showCardShareSheet(
                         context,
                         t: t,
@@ -96,21 +97,27 @@ class _DailyHadithCardState extends State<DailyHadithCard> {
                         note: 'حديث اليوم — بصيرة',
                         say: _say,
                       ),
-                      child: Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: t.glass,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: t.glassBorder),
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Center(
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: t.glass,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: t.glassBorder),
+                            ),
+                            child: Center(child: AppIcon('share', size: 15, color: t.gold)),
+                          ),
                         ),
-                        child: Center(child: AppIcon('share', size: 15, color: t.gold)),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text(h.t, textAlign: TextAlign.right, style: TextStyle(color: t.text, fontSize: 17, height: 32 / 17)),
+                Text(salawat(h.t), textAlign: TextAlign.right, style: TextStyle(color: t.text, fontSize: 17, height: 32 / 17)),
                 const SizedBox(height: 10),
                 Text(src, textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 11)),
               ],

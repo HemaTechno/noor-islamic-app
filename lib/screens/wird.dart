@@ -300,9 +300,16 @@ class _WirdViewState extends State<WirdView> {
             children: [
               Row(
                 children: [
-                  Text('${ar(done)} / ${ar(target)}',
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(color: t.text, fontSize: 26, fontWeight: FontWeight.w700)),
+                  // A zero drawn as «٠» is a dot in Arabic numerals and read as a missing
+                  // number, so the empty state says it in words instead.
+                  done == 0
+                      ? Text('ولا صفحة',
+                          style: TextStyle(
+                              color: t.muted, fontSize: 19, fontWeight: FontWeight.w600))
+                      : Text('${ar(done)} / ${ar(target)}',
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                              color: t.text, fontSize: 26, fontWeight: FontWeight.w700)),
                   const Spacer(),
                   Text('صفحات النهاردة', style: TextStyle(color: t.muted, fontSize: 13)),
                 ],
@@ -389,7 +396,14 @@ class _WirdViewState extends State<WirdView> {
 
   Widget _stat(AppTheme t, int v, String label) => Column(
         children: [
-          RollingNumber(ar('$v'), style: TextStyle(color: t.gold, fontSize: 24, fontWeight: FontWeight.w700)),
+          v == 0
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text('لسه ما بدأتش',
+                      style: TextStyle(color: t.muted, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                )
+              : RollingNumber(ar('$v'),
+                  style: TextStyle(color: t.gold, fontSize: 24, fontWeight: FontWeight.w700)),
           const SizedBox(height: 2),
           Text(label, style: TextStyle(color: t.muted, fontSize: 12)),
         ],
@@ -428,30 +442,35 @@ class _WirdViewState extends State<WirdView> {
         ),
       );
 
-  Widget _field(AppTheme t, TextEditingController c, String hint, {TextInputType? keyboard, bool upper = false}) => Container(
-        margin: const EdgeInsets.only(top: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        height: 44,
-        decoration: BoxDecoration(
-          color: t.glass,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: t.glassBorder),
-        ),
-        child: Center(
-          child: TextField(
-            controller: c,
-            keyboardType: keyboard,
-            textAlign: TextAlign.right,
-            textDirection: TextDirection.rtl,
-            textCapitalization: upper ? TextCapitalization.characters : TextCapitalization.none,
-            style: TextStyle(color: t.text, fontSize: 14),
-            decoration: InputDecoration(
-              isDense: true,
-              border: InputBorder.none,
-              hintText: hint,
-              hintStyle: TextStyle(color: t.muted, fontSize: 13.5),
+  // The field's name stays on screen above the box; a hint alone vanishes the moment he types.
+  Widget _field(AppTheme t, TextEditingController c, String label, {TextInputType? keyboard, bool upper = false}) => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(label, textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 12)),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              height: 44,
+              decoration: BoxDecoration(
+                color: t.glass,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: t.glassBorder),
+              ),
+              child: Center(
+                child: TextField(
+                  controller: c,
+                  keyboardType: keyboard,
+                  textAlign: TextAlign.right,
+                  textDirection: TextDirection.rtl,
+                  textCapitalization: upper ? TextCapitalization.characters : TextCapitalization.none,
+                  style: TextStyle(color: t.text, fontSize: 14),
+                  decoration: const InputDecoration(isDense: true, border: InputBorder.none),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       );
 
@@ -545,19 +564,26 @@ class _WirdViewState extends State<WirdView> {
               Text(mine.code, style: TextStyle(color: t.gold, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: 4)),
               const SizedBox(width: 8),
               GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: mine.code));
                   HapticFeedback.selectionClick();
                 },
-                child: Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: t.glass,
-                    border: Border.all(color: t.glassBorder),
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Center(
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: t.glass,
+                        border: Border.all(color: t.glassBorder),
+                      ),
+                      child: Center(child: AppIcon('copy', size: 15, color: t.gold)),
+                    ),
                   ),
-                  child: Center(child: AppIcon('copy', size: 15, color: t.gold)),
                 ),
               ),
             ],

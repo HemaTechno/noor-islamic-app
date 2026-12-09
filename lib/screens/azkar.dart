@@ -181,7 +181,7 @@ class _AzkarScreenState extends State<AzkarScreen> {
                         const SizedBox(height: 6),
                         Text(
                           _doneFor(c) == c.items.length
-                              ? 'تم ✓'
+                              ? 'تم'
                               : '${ar('${_doneFor(c)}')} من ${ar('${c.items.length}')}',
                           style: TextStyle(color: t.muted, fontSize: 11),
                         ),

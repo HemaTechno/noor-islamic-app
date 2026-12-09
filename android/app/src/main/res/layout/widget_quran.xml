@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The recitation player: a now-playing banner on top, a real progress line under it, and five
+     controls. A RemoteViews progress bar cannot be dragged, so the two outer buttons step the
+     playhead by thirty seconds and the app does the seek. Keep this inside 110dp: it is what the
+     launcher gives a 4x2 placement. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent"
@@ -15,72 +19,157 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="14dp">
+        android:padding="9dp">
 
-        <TextView
-            android:id="@+id/w_q_title"
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="right"
-            android:maxLines="1"
-            android:text="تلاوة القرآن"
-            android:textColor="#F4F2EA"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:layout_height="40dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/w_q_reciter"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:gravity="right"
-            android:maxLines="1"
-            android:textColor="#D9B36A"
-            android:textSize="11sp" />
+            <ImageView
+                android:id="@+id/w_q_art"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter" />
 
-        <ProgressBar
-            android:id="@+id/w_q_progress"
-            style="@android:style/Widget.ProgressBar.Horizontal"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:max="100"
-            android:progress="0"
-            android:progressBackgroundTint="#33FFFFFF"
-            android:progressTint="#D9B36A" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="9dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/w_q_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="right"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="تلاوة القرآن"
+                    android:textColor="#F4F2EA"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/w_q_reciter"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="right"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#D9B36A"
+                    android:textSize="10sp" />
+            </LinearLayout>
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/w_q_pos"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="0:00"
+                android:textColor="#9FAFA8"
+                android:textDirection="ltr"
+                android:textSize="8.5sp" />
+
+            <ProgressBar
+                android:id="@+id/w_q_progress"
+                style="@android:style/Widget.ProgressBar.Horizontal"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_marginLeft="6dp"
+                android:layout_marginRight="6dp"
+                android:layout_weight="1"
+                android:max="100"
+                android:progress="0"
+                android:progressBackgroundTint="#33FFFFFF"
+                android:progressTint="#D9B36A" />
+
+            <TextView
+                android:id="@+id/w_q_total"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="0:00"
+                android:textColor="#9FAFA8"
+                android:textDirection="ltr"
+                android:textSize="8.5sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="3dp"
+            android:layout_weight="1"
             android:gravity="center"
             android:orientation="horizontal">
 
-            <ImageView
+            <ImageButton
+                android:id="@+id/w_q_back"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@null"
+                android:contentDescription="ارجع ٣٠ ثانية"
+                android:padding="7dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_w_back30" />
+
+            <ImageButton
                 android:id="@+id/w_q_prev"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@null"
                 android:contentDescription="السورة السابقة"
-                android:padding="9dp"
-                android:src="@android:drawable/ic_media_previous" />
+                android:padding="7dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_w_surah_prev" />
 
-            <ImageView
+            <ImageButton
                 android:id="@+id/w_q_toggle"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginLeft="14dp"
-                android:layout_marginRight="14dp"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1.3"
+                android:background="@null"
                 android:contentDescription="تشغيل أو إيقاف"
-                android:padding="10dp"
-                android:src="@android:drawable/ic_media_play" />
+                android:padding="5dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_w_play" />
 
-            <ImageView
+            <ImageButton
                 android:id="@+id/w_q_next"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@null"
                 android:contentDescription="السورة التالية"
-                android:padding="9dp"
-                android:src="@android:drawable/ic_media_next" />
+                android:padding="7dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_w_surah_next" />
+
+            <ImageButton
+                android:id="@+id/w_q_fwd"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@null"
+                android:contentDescription="قدّم ٣٠ ثانية"
+                android:padding="7dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_w_fwd30" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

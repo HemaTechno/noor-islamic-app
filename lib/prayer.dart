@@ -108,10 +108,17 @@ String fmtTime(DateTime d) {
   return '${ar('$h')}:${ar(m)} $suffix';
 }
 
-String hijriText(DateTime d, {bool withYear = false}) {
+/// The Hijri day starts at maghrib, not at midnight: once the maghrib the app itself
+/// computed has passed, the date shown is the next Hijri day.
+DateTime hijriDayAt(DateTime now, DateTime? maghrib) =>
+    (maghrib != null && !now.isBefore(maghrib))
+        ? DateTime(now.year, now.month, now.day + 1)
+        : now;
+
+String hijriText(DateTime d, {bool withYear = false, DateTime? maghrib}) {
   try {
     HijriCalendar.language = 'ar';
-    final h = HijriCalendar.fromDate(d);
+    final h = HijriCalendar.fromDate(hijriDayAt(d, maghrib));
     final month = h.getLongMonthName();
     final day = ar('${h.hDay}');
     if (withYear) return '$day $month ${ar('${h.hYear}')} هـ';

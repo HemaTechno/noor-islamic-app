@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:hijri/hijri_calendar.dart';
 
+import 'location.dart';
+import 'prayer.dart';
 import 'settings.dart';
 import './clock.dart';
 
@@ -18,10 +20,21 @@ const appIconVariants = <AppIconVariant>[
   AppIconVariant('adha', 'عيد الأضحى'),
 ];
 
+/// Today's maghrib for the saved place, so the icon can turn over with the Hijri day.
+/// Null when no place is saved yet; the icon then follows the plain calendar date.
+DateTime? dayMaghrib(DateTime now) {
+  try {
+    return computeDay(Loc.lat, Loc.lon, now, SettingsStore.current).maghrib;
+  } catch (_) {
+    return null;
+  }
+}
+
 /// The occasion icon for a day, by the Hijri calendar: Ramadan for the whole month, the first
 /// three days of Shawwal for Eid al-Fitr, and 10-13 Dhu al-Hijjah for Eid al-Adha.
+/// The Hijri day turns at maghrib, so the icon changes at maghrib too.
 String autoIconId(DateTime now) {
-  final h = HijriCalendar.fromDate(now);
+  final h = HijriCalendar.fromDate(hijriDayAt(now, dayMaghrib(now)));
   if (h.hMonth == 9) return 'ramadan';
   if (h.hMonth == 10 && h.hDay <= 3) return 'fitr';
   if (h.hMonth == 12 && h.hDay >= 10 && h.hDay <= 13) return 'adha';

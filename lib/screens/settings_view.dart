@@ -7,15 +7,18 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 
+import '../adhan_sound.dart';
 import '../app_icon.dart';
 import '../audio.dart';
 import '../location.dart';
 import '../markaz.dart';
+import '../notifications.dart';
 import '../power.dart';
 import '../perm_sheet.dart';
 import 'guide.dart';
 import '../widget_ui.dart';
 import '../icons.dart';
+import '../island.dart';
 import 'prayer.dart' show homeShapes;
 import '../prayer.dart' hide fardKeys;
 import '../settings.dart';
@@ -43,8 +46,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.7.5';
-const String appBuild = '256';
+const String appVersion = '0.7.9';
+const String appBuild = '260';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -62,6 +65,9 @@ class _SettingsViewState extends State<SettingsView> {
 
   bool? _powerOk;
 
+  bool? _notifOk;
+  bool? _exactOk;
+
   @override
   void initState() {
     super.initState();
@@ -70,6 +76,74 @@ class _SettingsViewState extends State<SettingsView> {
     powerUnrestricted().then((v) {
       if (mounted) setState(() => _powerOk = v);
     });
+    _loadPerms();
+  }
+
+  Future<void> _loadPerms() async {
+    final n = await Notify.notificationsAllowed();
+    final e = await Notify.exactAllowed();
+    if (!mounted) return;
+    setState(() {
+      _notifOk = n;
+      _exactOk = e;
+    });
+  }
+
+  /// One permission, one line: what it is for in plain words, whether it is on, and a
+  /// button that goes straight to the fix. Nothing here asks on its own.
+  Widget _permRow(AppTheme t, String title, String sub, bool? ok, Future<void> Function() fix) {
+    final good = ok == true;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: (good ? t.gold : t.muted).withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: AppIcon(good ? 'check' : 'bell', size: 14, color: good ? t.gold : t.muted),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(title,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 3),
+                Text(sub,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.6)),
+              ],
+            ),
+          ),
+          if (!good) ...[
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: () async {
+                HapticFeedback.selectionClick();
+                await fix();
+                await _loadPerms();
+                final p = await powerUnrestricted();
+                if (mounted) setState(() => _powerOk = p);
+              },
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                backgroundColor: t.gold.withValues(alpha: 0.12),
+              ),
+              child: Text('إصلاح',
+                  style: TextStyle(color: t.gold, fontSize: 12.5, fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Future<void> _checkOldData() async {
@@ -262,6 +336,35 @@ class _SettingsViewState extends State<SettingsView> {
   List<Widget> _alerts(AppTheme t) {
     final st = SettingsStore.current;
     return [
+      Section('الأذونات', icon: 'lock', t: t),
+      Glass(
+        t: t,
+        child: Column(
+          children: [
+            _permRow(
+              t,
+              'إشعارات الموبايل',
+              'من غيرها مفيش أذان ولا إقامة ولا إشعار للتلاوة، حتى لو الصوت نفسه شغال.',
+              _notifOk,
+              () => Notify.askPermission(),
+            ),
+            _permRow(
+              t,
+              'منبهات دقيقة',
+              'من غيرها أندرويد بيأخر إشعار الأذان دقيقة أو دقيقتين عشان البطارية.',
+              _exactOk,
+              () => Notify.askExact(),
+            ),
+            _permRow(
+              t,
+              'الشغل في الخلفية',
+              'عشان الأذان والتلاوة ما يتقطعوش لما الشاشة تقفل أو التطبيق يتقفل.',
+              _powerOk,
+              () => requestPowerExemption(),
+            ),
+          ],
+        ),
+      ),
       Section('التنبيهات والأذان', icon: 'volume', t: t),
       Glass(
         t: t,
@@ -354,6 +457,40 @@ class _SettingsViewState extends State<SettingsView> {
         t: t,
         child: Column(
           children: [
+            _label(t, 'مستوى صوت الأذان داخل التطبيق: ${ar(st.adhanVol)}٪'),
+            AppSlider(
+              t: t,
+              value: st.adhanVol / 100,
+              onChanged: (v) {
+                final pct = (v * 100).round();
+                setState(() => st.adhanVol = pct);
+                // He hears the change on the sound already playing, not after saving.
+                AdhanSound.volume(pct);
+                SettingsStore.save();
+              },
+            ),
+            ToggleRow(
+              label: 'يبدأ هادي ويرتفع في أول ثانيتين',
+              value: st.adhanFade,
+              t: t,
+              onChange: (v) => _commit((s) => s.adhanFade = v),
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
+              children: [
+                Chip2('جرّب الصوت', t: t, onTap: () {
+                  HapticFeedback.selectionClick();
+                  final id = st.sound['fajr'] ?? 'adhan_9';
+                  if (id != 'none') AdhanSound.preview(id);
+                }),
+                Chip2('إيقاف', t: t, onTap: () {
+                  HapticFeedback.selectionClick();
+                  AdhanSound.stop();
+                }),
+              ],
+            ),
             _label(t, 'أذان الفجر'),
             _soundChips(t, ['fajr']),
             _label(t, 'أذان باقي الصلوات'),
@@ -364,6 +501,9 @@ class _SettingsViewState extends State<SettingsView> {
             if (st.iqamaOn) ...[
               ToggleRow(label: 'صوت الإقامة', value: st.iqamaSound, t: t,
                   onChange: (v) => _commit((s) => s.iqamaSound = v)),
+              if (st.iqamaSound)
+                ToggleRow(label: 'نغمة الإقامة الجديدة (تسجيلك)', value: st.iqamaTone, t: t,
+                    onChange: (v) => _commit((s) => s.iqamaTone = v)),
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: GestureDetector(
@@ -392,6 +532,46 @@ class _SettingsViewState extends State<SettingsView> {
                   onChange: (v) => _commit((s) => s.iqamaMins = {...s.iqamaMins, k: v}),
                 ),
             ],
+          ],
+        ),
+      ),
+      Section('الأذكار فوق الشاشة', icon: 'sparkles', t: t),
+      Glass(
+        t: t,
+        child: Column(
+          children: [
+            ToggleRow(label: 'أذكار خفيفة فوق أي تطبيق', value: st.islandOn, t: t,
+                onChange: (v) async {
+                  _commit((s) => s.islandOn = v);
+                  if (v) {
+                    await Island.schedule(SettingsStore.current.islandMin);
+                    await Island.showNow();
+                  } else {
+                    await Island.stop();
+                  }
+                }),
+            if (st.islandOn)
+              AppStepper(
+                label: 'كل كام دقيقة',
+                value: st.islandMin,
+                min: 10,
+                max: 120,
+                step: 10,
+                t: t,
+                onChange: (v) async {
+                  _commit((s) => s.islandMin = v);
+                  await Island.schedule(v);
+                },
+              ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'شريط صغير بيطلع فوق أي تطبيق و بينبّهك بذكر، بيتبدّل بين «صلي على محمد» و «استغفر الله». '
+                'بيشتغل و التطبيق مقفول، و بيحتاج إذن الإشعارات بس.',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: t.muted, fontSize: 11, height: 1.6),
+              ),
+            ),
           ],
         ),
       ),
@@ -741,7 +921,7 @@ class _SettingsViewState extends State<SettingsView> {
           ? hour(hh)
           : '${hour(hh)} و${min(mm)}';
       cd = '$name خلال $left';
-      hijri = hijriText(now);
+      hijri = hijriText(now, maghrib: t0.maghrib);
       greg = gregDay(now);
     } catch (_) {}
     return (greg: greg, hijri: hijri, name: name, countdown: cd);
@@ -1433,6 +1613,8 @@ class _PassDialogState extends State<_PassDialog> {
               style: TextStyle(color: t.muted, fontSize: 13, height: 1.7),
             ),
             const SizedBox(height: 10),
+            Text('باسورد النسخة', textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 12)),
+            const SizedBox(height: 6),
             TextField(
               controller: _a,
               obscureText: true,
@@ -1445,7 +1627,9 @@ class _PassDialogState extends State<_PassDialog> {
               ),
             ),
             if (widget.export) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
+              Text('تأكيد الباسورد', textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 12)),
+              const SizedBox(height: 6),
               TextField(
                 controller: _b,
                 obscureText: true,
@@ -1523,6 +1707,8 @@ class _CityDialogState extends State<_CityDialog> {
               style: TextStyle(color: t.muted, fontSize: 13, height: 1.7),
             ),
             const SizedBox(height: 10),
+            Text('اسم المكان', textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 12)),
+            const SizedBox(height: 6),
             TextField(
               controller: _c,
               autofocus: true,

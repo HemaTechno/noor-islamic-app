@@ -260,7 +260,18 @@ class Settings {
     'asr': 'adhan_9', 'maghrib': 'adhan_9', 'isha': 'adhan_9',
   };
   int preMin = 0;
+  /// The adhan's own level inside the app, 0-100. The app plays the recording itself, so this
+  /// is the real level and not the phone's alarm volume.
+  int adhanVol = 80;
+  /// Start quiet and rise over the first two seconds, so the adhan does not slam in.
+  bool adhanFade = true;
   bool iqamaSound = true;
+  /// The owner's own alert tone for iqama time. iqama_1.mp3 stays as the alternative.
+  bool iqamaTone = true;
+
+  /// The dhikr pill over other apps, and how often it comes up.
+  bool islandOn = false;
+  int islandMin = 30;
   bool iqamaOn = true;
   Map<String, int> iqamaMins = {'fajr': 20, 'dhuhr': 15, 'asr': 15, 'maghrib': 10, 'isha': 15};
   bool statusNotif = true;
@@ -283,7 +294,7 @@ class Settings {
         'theme': theme, 'homeShape': homeShape, 'iconMode': iconMode,
         'customSounds': [for (final c in customSounds) c.toJson()],
         'method': method, 'madhab': madhab, 'adjust': adjust, 'alert': alert, 'sound': sound,
-        'preMin': preMin, 'iqamaSound': iqamaSound, 'iqamaOn': iqamaOn, 'iqamaMins': iqamaMins,
+        'preMin': preMin, 'adhanVol': adhanVol, 'adhanFade': adhanFade, 'iqamaSound': iqamaSound, 'iqamaTone': iqamaTone, 'islandOn': islandOn, 'islandMin': islandMin, 'iqamaOn': iqamaOn, 'iqamaMins': iqamaMins,
         'statusNotif': statusNotif, 'alertsOn': alertsOn, 'doneSound': doneSound, 'cityLang': cityLang,
         'lock': lock, 'lockMin': lockMin, 'lockSnooze': lockSnooze,
         'dhikrAudio': [for (final d in dhikrAudio) d.toJson()],
@@ -321,7 +332,12 @@ class Settings {
       }
     }
     s.preMin = _i(j['preMin'], d.preMin);
+    s.adhanVol = _i(j['adhanVol'], d.adhanVol);
+    s.adhanFade = _b(j['adhanFade'], d.adhanFade);
     s.iqamaSound = _b(j['iqamaSound'], d.iqamaSound);
+    s.iqamaTone = _b(j['iqamaTone'], d.iqamaTone);
+    s.islandOn = _b(j['islandOn'], d.islandOn);
+    s.islandMin = _i(j['islandMin'], d.islandMin);
     s.iqamaOn = _b(j['iqamaOn'], d.iqamaOn);
     if (j['iqamaMins'] is Map) {
       for (final k in fardKeys) {

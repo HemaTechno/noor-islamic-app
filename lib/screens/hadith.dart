@@ -354,43 +354,55 @@ class _HadithViewState extends State<HadithView> {
   }
 
   Widget _searchBox(AppTheme t, String hint) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: t.glass,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: t.glassBorder),
-      ),
-      child: Row(
-        children: [
-          AppIcon('menu', size: 16, color: t.muted),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextField(
-              controller: _search,
-              textAlign: TextAlign.right,
-              textDirection: TextDirection.rtl,
-              onChanged: (v) => setState(() => _q = v),
-              style: TextStyle(color: t.text, fontSize: 14),
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                hintText: hint,
-                hintStyle: TextStyle(color: t.muted, fontSize: 13.5),
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              ),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('البحث', textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 12)),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: t.glass,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: t.glassBorder),
           ),
-          if (_q.isNotEmpty)
-            GestureDetector(
-              onTap: () {
-                _search.clear();
-                setState(() => _q = '');
-              },
-              child: AppIcon('close', size: 16, color: t.muted),
-            ),
-        ],
-      ),
+          child: Row(
+            children: [
+              AppIcon('menu', size: 16, color: t.muted),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _search,
+                  textAlign: TextAlign.right,
+                  textDirection: TextDirection.rtl,
+                  onChanged: (v) => setState(() => _q = v),
+                  style: TextStyle(color: t.text, fontSize: 14),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    border: InputBorder.none,
+                    hintText: hint,
+                    hintStyle: TextStyle(color: t.muted, fontSize: 13.5),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+              if (_q.isNotEmpty)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    _search.clear();
+                    setState(() => _q = '');
+                  },
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Center(child: AppIcon('close', size: 16, color: t.muted)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

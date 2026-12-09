@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'icons.dart';
+import 'prayer.dart';
 import 'theme.dart';
 import 'util.dart';
 import './clock.dart';
@@ -82,19 +83,19 @@ class _CardShareButtonState extends State<CardShareButton> {
       child: GestureDetector(
         onTap: _share,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
           decoration: BoxDecoration(
             color: t.glass,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(15),
             border: Border.all(color: t.glassBorder),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AppIcon('share', size: 14, color: t.gold),
-              const SizedBox(width: 6),
+              AppIcon('share', size: 16, color: t.gold),
+              const SizedBox(width: 10),
               Text(_busy ? 'بجهّز الصورة…' : 'شارك الكارت',
-                  style: TextStyle(color: t.text, fontSize: 12.5)),
+                  style: TextStyle(color: t.text, fontSize: 13.5)),
             ],
           ),
         ),
@@ -108,7 +109,9 @@ class _CardShareButtonState extends State<CardShareButton> {
 class HijriDateCard extends StatefulWidget {
   final AppTheme t;
   final DateTime? now;
-  const HijriDateCard({super.key, required this.t, this.now});
+  /// The maghrib the app computed: the Hijri day turns over at it, not at midnight.
+  final DateTime? maghrib;
+  const HijriDateCard({super.key, required this.t, this.now, this.maghrib});
 
   @override
   State<HijriDateCard> createState() => _HijriDateCardState();
@@ -124,7 +127,8 @@ class _HijriDateCardState extends State<HijriDateCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RepaintBoundary(key: _key, child: _HijriCardBody(t: t, now: now)),
+        RepaintBoundary(
+            key: _key, child: _HijriCardBody(t: t, now: now, maghrib: widget.maghrib)),
         const SizedBox(height: 8),
         CardShareButton(
           t: t,
@@ -140,7 +144,8 @@ class _HijriDateCardState extends State<HijriDateCard> {
 class _HijriCardBody extends StatelessWidget {
   final AppTheme t;
   final DateTime now;
-  const _HijriCardBody({required this.t, required this.now});
+  final DateTime? maghrib;
+  const _HijriCardBody({required this.t, required this.now, this.maghrib});
 
   @override
   Widget build(BuildContext context) {
@@ -151,11 +156,16 @@ class _HijriCardBody extends StatelessWidget {
     var hLen = 30;
     try {
       HijriCalendar.language = 'ar';
-      final h = HijriCalendar.fromDate(now);
+      final h = HijriCalendar.fromDate(hijriDayAt(now, maghrib));
       day = ar('${h.hDay}');
       hDay = h.hDay;
       // 30 unless tomorrow falls in the next month.
-      hLen = HijriCalendar.fromDate(now.add(const Duration(days: 1))).hMonth == h.hMonth ? 30 : 29;
+      hLen = HijriCalendar.fromDate(
+                  hijriDayAt(now, maghrib).add(const Duration(days: 1)))
+              .hMonth ==
+          h.hMonth
+      ? 30
+      : 29;
       month = h.getLongMonthName();
       year = '${ar('${h.hYear}')} هـ';
     } catch (_) {}

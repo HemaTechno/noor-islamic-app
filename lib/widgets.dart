@@ -265,16 +265,24 @@ class AppStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     int clamp(int v) => v < min ? min : (v > max ? max : v);
+    // The circle stays 34 so the row keeps its shape; the tap area is 44.
     Widget btn(String icon, VoidCallback tap) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: tap,
-          child: Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: t.glassBorder),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: t.glassBorder),
+                ),
+                child: Center(child: AppIcon(icon, size: 16, color: t.text)),
+              ),
             ),
-            child: Center(child: AppIcon(icon, size: 16, color: t.text)),
           ),
         );
     return Padding(
@@ -650,7 +658,9 @@ class _RingCounterState extends State<RingCounter> with SingleTickerProviderStat
           onTap: () {
             _down();
             widget.onTap();
-            if (widget.target > 0 && (widget.count + 1) % widget.target == 0) {
+            if (widget.target > 0 &&
+                (widget.count + 1) % widget.target == 0 &&
+                !reduceMotion(context)) {
               _flash.forward(from: 0);
             }
           },

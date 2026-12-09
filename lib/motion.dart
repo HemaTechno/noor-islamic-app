@@ -1,5 +1,16 @@
 import 'package:flutter/material.dart';
 
+/// The phone's own "remove animations" switch (Android: إزالة الرسوم المتحركة).
+/// Everything decorative stands still when it is on. Nothing that carries meaning
+/// depends on motion, so switching it on never hides information.
+bool reduceMotion(BuildContext c) {
+  try {
+    return MediaQuery.maybeOf(c)?.disableAnimations ?? false;
+  } catch (_) {
+    return false;
+  }
+}
+
 /// The motion language of ui-moments, ported to Flutter: numbers roll, checks draw
 /// themselves, switches settle with a spring, progress rises like a tide.
 class RollingNumber extends StatelessWidget {

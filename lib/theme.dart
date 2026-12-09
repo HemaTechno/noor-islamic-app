@@ -145,8 +145,8 @@ final themes = <AppTheme>[
   const AppTheme(
     id: 'light', name: 'فاتح', light: true,
     bgTop: Color(0xFFF4F1E8), bgMid: Color(0xFFEAF3EF), bgBottom: Color(0xFFE3ECF5),
-    primary: Color(0xFF17936F), gold: Color(0xFF9A6B00),
-    text: Color(0xFF14231F), muted: Color(0x9914231F),
+    primary: Color(0xFF0E7A5A), gold: Color(0xFF8A5F00),
+    text: Color(0xFF14231F), muted: Color(0xB314231F),
     glass: Color(0xB3FFFFFF), glassStrong: Color(0xE6FFFFFF),
     glassBorder: Color(0x14000000), glassEdge: Color(0xFFFFFFFF),
     card: Color(0xD1FFFFFF), tabBg: Color(0xEBFFFFFF),

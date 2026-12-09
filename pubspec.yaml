@@ -1,7 +1,7 @@
 name: baseera
 description: بصيرة — مواقيت وأذان وورد وأذكار، بتشتغل أوفلاين بالكامل.
 publish_to: 'none'
-version: 0.7.8+259
+version: 0.7.9+260
 
 environment:
   sdk: ^3.14.2
@@ -41,6 +41,7 @@ flutter:
     - assets/sounds/
     - assets/quran.json
     - assets/ayahs.json
+    - assets/tafsir.json
     - assets/icons/
     - assets/logo.png
     - assets/logo_mark.png

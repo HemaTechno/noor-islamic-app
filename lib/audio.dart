@@ -1,5 +1,6 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
+import 'settings.dart';
 
 /// The render tests run without the audio plugin, so nothing touches the platform channel there.
 bool audioPlugin = true;
@@ -47,7 +48,8 @@ class Audio {
 
   static Future<void> playIqama() async {
     await stop();
-    await player.play(AssetSource('sounds/iqama_1.mp3'));
+    await player.play(AssetSource(
+        SettingsStore.current.iqamaTone ? 'sounds/iqama_tone.mp3' : 'sounds/iqama_1.mp3'));
   }
 
   /// A short dhikr clip from the owner's own recordings (dhikr_1..3).

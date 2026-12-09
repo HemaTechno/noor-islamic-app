@@ -1,13 +1,22 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'dart:ui' show BoxHeightStyle;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+
+import '../ayah_audio.dart';
+import '../ayah_menu.dart';
+import '../ayah_sheet.dart';
+import '../motion.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../loading.dart';
 import '../icons.dart';
 import '../quran_full.dart';
+import '../quran_audio.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets.dart';
@@ -161,6 +170,10 @@ class _MushafState extends State<Mushaf> {
   void _go(int p) {
     final n = p.clamp(1, 604);
     if (!_pc.hasClients) return;
+    if (reduceMotion(context)) {
+      _pc.jumpToPage(n - 1);
+      return;
+    }
     _pc.animateToPage(n - 1,
         duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
   }
@@ -452,7 +465,7 @@ class _MushafState extends State<Mushaf> {
   }
 }
 
-class _MushafPage extends StatelessWidget {
+class _MushafPage extends StatefulWidget {
   final int page;
   final double size;
   final AppTheme t;
@@ -461,7 +474,109 @@ class _MushafPage extends StatelessWidget {
       {required this.page, required this.size, required this.t, this.marked = false});
 
   @override
+  State<_MushafPage> createState() => _MushafPageState();
+}
+
+/// One ayah's place inside a block of spans: the offsets are what the selection menu
+/// needs to know which ayah was pressed and where it sits on the screen.
+typedef _AyahRange = ({int surah, int ayah, int start, int end, String text, String surahName});
+
+class _MushafPageState extends State<_MushafPage> {
+  final _keys = <GlobalKey>[];
+  String _reciter = reciters.first.id;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((sp) {
+      final r = sp.getString('quran-reciter');
+      if (mounted && r != null && reciters.any((x) => x.id == r)) setState(() => _reciter = r);
+    }).catchError((_) {});
+  }
+
+  /// The floating menu: read the ayah aloud, or open its tafsir.
+  Future<void> _select(List<List<_AyahRange>> ranges, int bi, Offset global) async {
+    if (bi >= _keys.length) return;
+    final ctx = _keys[bi].currentContext;
+    if (ctx == null) return;
+    final ro = ctx.findRenderObject();
+    if (ro is! RenderParagraph) return;
+    final local = ro.globalToLocal(global);
+    final pos = ro.getPositionForOffset(local);
+    final list = ranges[bi];
+    if (list.isEmpty) return;
+    final hit = list.firstWhere((r) => pos.offset >= r.start && pos.offset < r.end,
+        orElse: () => list.last);
+
+    // Full line height, not the tight glyph box: Arabic letters and their marks run above
+    // and below the ink, and a card placed off the tight box cuts through them.
+    final boxes = ro.getBoxesForSelection(
+      TextSelection(baseOffset: hit.start, extentOffset: hit.end),
+      boxHeightStyle: BoxHeightStyle.max,
+    );
+    Rect rect;
+    if (boxes.isEmpty) {
+      rect = Rect.fromLTWH(0, 0, ro.size.width, ro.size.height);
+    } else {
+      var top = boxes.first.top, bottom = boxes.first.bottom;
+      var left = boxes.first.left, right = boxes.first.right;
+      for (final b in boxes) {
+        if (b.top < top) top = b.top;
+        if (b.bottom > bottom) bottom = b.bottom;
+        if (b.left < left) left = b.left;
+        if (b.right > right) right = b.right;
+      }
+      rect = Rect.fromLTRB(left, top, right, bottom);
+    }
+    // One whole line of clearance: a card whose edge lands inside the line above slices
+    // the letters in half, which is what it looked like on the first render.
+    final lineH = boxes.isEmpty ? 26.0 : boxes.first.bottom - boxes.first.top;
+    final origin = ro.localToGlobal(rect.topLeft);
+    final anchor = Rect.fromLTWH(origin.dx, origin.dy, rect.width, rect.height);
+
+    await showAyahMenu(
+      context: context,
+      t: widget.t,
+      anchor: anchor,
+      label: 'آية ${ar('${hit.ayah + 1}')}',
+      readLabel: 'اقرأها',
+      tafsirLabel: 'تفسير',
+      gap: lineH - 7,
+      onRead: () => _read(hit.surah, hit.ayah + 1),
+      onTafsir: () => showAyahTafsir(
+        context: context,
+        t: widget.t,
+        surah: hit.surah,
+        ayah: hit.ayah + 1,
+        surahName: hit.surahName,
+        ayahText: hit.text,
+      ),
+    );
+  }
+
+  Future<void> _read(int surah, int ayah) async {
+    final own = AyahAudio.hasOwnVoice(_reciter);
+    final ok = await AyahAudio.play(_reciter, surah, ayah);
+    if (!mounted) return;
+    final msg = !ok
+        ? 'مش قادر يشغّل الآية دلوقتي — اتأكد من الاتصال'
+        : own
+            ? 'بتتقرأ بصوت ${AyahAudio.voiceFor(_reciter)}'
+            : 'قارئك المختار مالوش نسخة آية بآية، فبتتقرأ بصوت ${AyahAudio.voiceFor(_reciter)}';
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      content: Text(msg, style: TextStyle(color: widget.t.text, fontSize: 13)),
+      backgroundColor: widget.t.light ? const Color(0xFFFDFBF3) : const Color(0xFF16211C),
+      duration: const Duration(seconds: 3),
+      behavior: SnackBarBehavior.floating,
+    ));
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final page = widget.page;
+    final size = widget.size;
+    final t = widget.t;
+    final marked = widget.marked;
     final items = page < Quran.pages.length ? Quran.pages[page] : const <({Surah s, int a})>[];
     // The page is paper: warm cream in the light themes, deep ink in the dark ones.
     final paper = t.light ? const Color(0xFFF8F2E1) : const Color(0xFF101A16);
@@ -472,14 +587,22 @@ class _MushafPage extends StatelessWidget {
 
     // Built as spans so the ayah rosettes can carry the gold on their own.
     final blocks = <({Surah? header, List<InlineSpan> spans})>[];
+    final ranges = <List<_AyahRange>>[];
     var cur = <InlineSpan>[];
+    var curRanges = <_AyahRange>[];
+    var off = 0;
     for (final it in items) {
       if (it.a == 0) {
         if (cur.isNotEmpty) {
           blocks.add((header: null, spans: cur));
+          ranges.add(curRanges);
           cur = <InlineSpan>[];
+          curRanges = <_AyahRange>[];
+          off = 0;
         }
         blocks.add((header: it.s, spans: const <InlineSpan>[]));
+        // Keep one entry per block so a block's index finds its own ayahs.
+        ranges.add(<_AyahRange>[]);
         // The basmala is drawn by the header block above and is not in the ayah table, so the
         // first ayah on the page keeps its own number (Al-Baqarah starts at «الم ﴿١﴾»).
       }
@@ -491,13 +614,26 @@ class _MushafPage extends StatelessWidget {
       }
       // A non-breaking space glues the rosette to the last word: an ayah marker alone on a
       // line is unreadable.
-      cur.add(TextSpan(text: '$text\u00A0'));
+      final body = '$text\u00A0';
+      final mark = '\uFD3F${ar('${it.a + 1}')}\uFD3E ';
+      cur.add(TextSpan(text: body));
       // Same size as the ayah text: a smaller span changes the line's metrics and the harakat
       // end up floating off their letters.
-      cur.add(TextSpan(text: '\uFD3F${ar('${it.a + 1}')}\uFD3E ',
-          style: TextStyle(color: t.gold)));
+      cur.add(TextSpan(text: mark, style: TextStyle(color: t.gold)));
+      curRanges.add((
+        surah: it.s.n,
+        ayah: it.a,
+        start: off,
+        end: off + body.length + mark.length,
+        text: text,
+        surahName: it.s.shortName,
+      ));
+      off += body.length + mark.length;
     }
-    if (cur.isNotEmpty) blocks.add((header: null, spans: cur));
+    if (cur.isNotEmpty) {
+      blocks.add((header: null, spans: cur));
+      ranges.add(curRanges);
+    }
 
     Widget plate() => Container(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 2),
@@ -556,8 +692,8 @@ class _MushafPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          for (final b in blocks)
-                            if (b.header != null)
+                          for (var bi = 0; bi < blocks.length; bi++)
+                            if (blocks[bi].header != null)
                               Container(
                                 margin: const EdgeInsets.symmetric(vertical: 12),
                                 padding:
@@ -569,13 +705,13 @@ class _MushafPage extends StatelessWidget {
                                 ),
                                 child: Column(
                                   children: [
-                                    Text(b.header!.name,
+                                    Text(blocks[bi].header!.name,
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                             fontFamily: 'AmiriQuran',
                                             color: t.gold,
                                             fontSize: 22)),
-                                    if (b.header!.n != 1 && b.header!.n != 9)
+                                    if (blocks[bi].header!.n != 1 && blocks[bi].header!.n != 9)
                                       Padding(
                                         padding: const EdgeInsets.only(top: 4),
                                         child: Text(basmala,
@@ -589,17 +725,29 @@ class _MushafPage extends StatelessWidget {
                                 ),
                               )
                             else
-                              Text.rich(
-                                TextSpan(children: b.spans),
-                                textAlign: TextAlign.right,
-                                textDirection: TextDirection.rtl,
-                                style: TextStyle(
-                                  fontFamily: 'AmiriQuran',
-                                  color: ink,
-                                  fontSize: size,
-                                  height: 2,
-                                ),
-                              ),
+                              Builder(builder: (_) {
+                                while (_keys.length <= bi) {
+                                  _keys.add(GlobalKey());
+                                }
+                                return GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  // Android's own gesture: hold an ayah to select it.
+                                  onLongPressStart: (d) =>
+                                      _select(ranges, bi, d.globalPosition),
+                                  child: Text.rich(
+                                    TextSpan(children: blocks[bi].spans),
+                                    key: _keys[bi],
+                                    textAlign: TextAlign.right,
+                                    textDirection: TextDirection.rtl,
+                                    style: TextStyle(
+                                      fontFamily: 'AmiriQuran',
+                                      color: ink,
+                                      fontSize: size,
+                                      height: 2,
+                                    ),
+                                  ),
+                                );
+                              }),
                         ],
                       ),
                     ),

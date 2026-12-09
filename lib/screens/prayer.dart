@@ -13,6 +13,7 @@ import '../widget_bridge.dart';
 import '../daily.dart';
 import '../hijri_card.dart';
 import '../hijri_carousel.dart';
+import '../sunnah_card.dart';
 import '../motion.dart';
 import '../settings.dart';
 import '../theme.dart';
@@ -179,6 +180,13 @@ class _PrayerScreenState extends State<PrayerScreen> {
     await _persistDone();
   }
 
+  Future<void> _toggleSunnah(String k) async {
+    final key = '${dkOf(_now)}-sun-$k';
+    HapticFeedback.selectionClick();
+    setState(() => _done[key] = !(_done[key] ?? false));
+    await _persistDone();
+  }
+
   Future<bool?> _dialog({
     required String title,
     required String body,
@@ -286,7 +294,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
       st,
     );
     final np = nextPrayer(today, _now, yesterday, tomorrow);
-    pushWidgetData(today: today, next: np, hijri: hijriText(_now, withYear: true));
+    pushWidgetData(today: today, tomorrow: tomorrow, next: np, hijri: hijriText(_now, withYear: true, maghrib: today.maghrib));
     final span = np.time.difference(np.previous).inMilliseconds;
     final progress = span <= 0
         ? 0.0
@@ -304,7 +312,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
       onToggleDone: _toggleDone,
       onInbox: () {},
       unseen: 0,
-      hijri: hijriText(_now, withYear: true),
+      hijri: hijriText(_now, withYear: true, maghrib: today.maghrib),
       greg: gregText(_now),
       sourceNote: _source == 'gps'
           ? ''
@@ -321,7 +329,9 @@ class _PrayerScreenState extends State<PrayerScreen> {
       _ => HomeRing(d: d, t: t),
     };
 
-    return SingleChildScrollView(
+    return Stack(
+      children: [
+        SingleChildScrollView(
       primary: false,
       padding: EdgeInsets.fromLTRB(16, topPad(context) + 20, 16, 150),
       child: Column(
@@ -329,13 +339,44 @@ class _PrayerScreenState extends State<PrayerScreen> {
         children: [
           // The Hijri card sits first, a swipe away from the Ramadan countdown, because it is the
           // thing people open the app to look at.
-          FadeSlideIn(index: 0, child: HijriCarousel(t: t, now: _now)),
+          FadeSlideIn(
+              index: 0,
+              child: HijriCarousel(t: t, now: _now, maghrib: _today?.maghrib)),
           body,
           FadeSlideIn(index: 1, child: DailyHadithCard(t: t)),
           FadeSlideIn(index: 2, child: PrayerStreakCard(t: t, stats: streakStats(_done, _now))),
-          FadeSlideIn(index: 3, child: AyahOfDayCard(t: t)),
+          FadeSlideIn(
+            index: 3,
+            child: SunnahCard(
+              t: t,
+              isDone: (k) => _done['${dkOf(_now)}-sun-$k'] ?? false,
+              onToggle: _toggleSunnah,
+            ),
+          ),
+          FadeSlideIn(index: 4, child: AyahOfDayCard(t: t)),
         ],
       ),
+        ),
+        // A short scrim over the status bar only: content scrolling under it fades out
+        // instead of ending on a hard cut.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: IgnorePointer(
+            child: Container(
+              height: 28,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [t.bgTop, t.bgTop.withValues(alpha: 0)],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -431,8 +472,15 @@ class _Check extends StatelessWidget {
                   stroke: 2.6,
                 )
               : locked
-              ? AppIcon('lock', size: 11, color: t.muted)
-              : const SizedBox(),
+              ? AppIcon('clock', size: 11, color: t.muted.withValues(alpha: 0.65))
+              : Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: t.muted.withValues(alpha: 0.45),
+                  ),
+                ),
         ),
       ),
     );
@@ -679,11 +727,16 @@ class _CountdownState extends State<_Countdown> {
 
   @override
   Widget build(BuildContext context) {
-    final h = pad2(_left.inHours);
+    final hrs = _left.inHours;
+    final h = pad2(hrs);
     final m = pad2(_left.inMinutes % 60);
     final s = pad2(_left.inSeconds % 60);
+    // Under an hour the hours field is dropped: «٠٠:٤٥» read as a broken clock, not a countdown.
+    final text = hrs > 0
+        ? (widget.short ? '${ar(h)}:${ar(m)}' : '${ar(h)}:${ar(m)}:${ar(s)}')
+        : (widget.short ? ar(m) : '${ar(m)}:${ar(s)}');
     return Text(
-      widget.short ? '${ar(h)}:${ar(m)}' : '${ar(h)}:${ar(m)}:${ar(s)}',
+      text,
       textDirection: TextDirection.ltr,
       style: widget.style,
     );
@@ -718,7 +771,9 @@ class HomeRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final left = d.nextTime.difference(clockNow());
+    // One clock for the whole screen: the same `now` the rows use, so the header and the
+    // prayer rows can never disagree about what time it is.
+    final left = d.nextTime.difference(d.now);
     return Column(
       children: [
         _Header(d: d, t: t),

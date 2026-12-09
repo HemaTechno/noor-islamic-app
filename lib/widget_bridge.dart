@@ -123,11 +123,46 @@ const _cityEn = {
   'موقعك الحالي': 'Your location',
 };
 
+/// The next seven days of adhan instants, which prayer and which recording, so the Android side
+/// can wake at each one and play it through the app's own player. A week is the same reach the
+/// scheduled notifications already have, so the two never disagree about how far ahead they go.
+List<Map<String, Object?>>? _adhanCache;
+String _adhanKey = '';
+
+List<Map<String, Object?>> adhanPlan(DateTime now) {
+  final s = SettingsStore.current;
+  final key = '${dkOf(now)}|${s.alertsOn}|${s.alert}|${s.sound}';
+  if (_adhanCache != null && _adhanKey == key) return _adhanCache!;
+  final out = <Map<String, Object?>>[];
+  if (s.alertsOn) {
+    for (var i = 0; i < 7; i++) {
+      final d = now.add(Duration(days: i));
+      PrayerDay pd;
+      try {
+        pd = computeDay(Loc.lat, Loc.lon, d, s);
+      } catch (_) {
+        continue;
+      }
+      for (final k in fardKeys) {
+        if (!(s.alert[k] ?? true)) continue;
+        final sound = s.sound[k] ?? 'adhan_9';
+        if (sound == 'none') continue;
+        out.add({'at': pd[k].millisecondsSinceEpoch, 'sound': sound, 'key': k});
+      }
+    }
+  }
+  out.sort((a, b) => (a['at'] as int).compareTo(b['at'] as int));
+  _adhanCache = out;
+  _adhanKey = key;
+  return out;
+}
+
 /// The city name in the language chosen on the widget tab.
 String cityLabel() => SettingsStore.current.cityLang == 'en' ? (_cityEn[Loc.label] ?? Loc.label) : Loc.label;
 
 Future<void> pushWidgetData({
   required PrayerDay today,
+  PrayerDay? tomorrow,
   required NextPrayer next,
   required String hijri,
   String? city,
@@ -141,14 +176,43 @@ Future<void> pushWidgetData({
     var weather = p.getString('widget-weather');
     final payload = <String, Object?>{
       'hijri': hijri,
+      // The same line after maghrib: the widget flips the Hijri day on its own at the
+      // maghrib instant the app computed, even with the app closed.
+      'hijriNext': hijriText(
+        DateTime(today.maghrib.year, today.maghrib.month, today.maghrib.day + 1),
+        withYear: true,
+      ),
+      'maghribAt': today.maghrib.millisecondsSinceEpoch,
       'greg': gregDay(clockNow()),
       'city': city ?? cityLabel(),
       'next': next.key,
       'nextTime': fmtTime(next.time),
       'nextIn': mins < 0 ? 0 : mins,
+      // The exact instant, so the widget's own chronometer can count down by itself
+      // instead of being redrawn every minute.
+      'nextAt': next.time.millisecondsSinceEpoch,
+      // The whole day's instants with the app's own labels, so the widget can move to the
+      // next prayer by itself when the app is not running.
+      'timesMs': {
+        for (final k in fardKeys) k: {
+          'ms': today[k].millisecondsSinceEpoch,
+          'label': fmtTime(today[k]),
+        },
+      },
+      // Tomorrow's five, so the widget rolls over to fajr at night with the app shut.
+      if (tomorrow != null)
+        'timesTomorrow': {
+          for (final k in fardKeys) k: {
+            'ms': tomorrow[k].millisecondsSinceEpoch,
+            'label': fmtTime(tomorrow[k]),
+          },
+        },
       'times': {
         for (final k in fardKeys) k: fmtTime(today[k]),
       },
+      // The adhan alarms on the Android side, so the app plays the adhan itself at the level
+      // chosen in the settings even with the app shut.
+      'adhan': adhanPlan(clockNow()),
       if (wirdTarget != null && wirdTarget > 0) 'wird': '${wirdDone ?? 0} / $wirdTarget',
       'style': widgetStyleJson(cfg),
       'at': clockNow().millisecondsSinceEpoch,
@@ -185,6 +249,8 @@ Future<void> pushQuranNow({
   required String reciter,
   required bool playing,
   required double progress,
+  int posMs = 0,
+  int durMs = 0,
 }) async {
   try {
     final p = await SharedPreferences.getInstance();
@@ -194,6 +260,11 @@ Future<void> pushQuranNow({
       'reciter': reciter,
       'playing': playing,
       'progress': (progress * 100).clamp(0, 100).round(),
+      // The two ends of the bar as clock text, and the raw numbers for the bar itself.
+      'posMs': posMs < 0 ? 0 : posMs,
+      'durMs': durMs < 0 ? 0 : durMs,
+      'elapsed': quranClock(posMs),
+      'total': quranClock(durMs),
     };
     await p.setString('widget-v1', jsonEncode(m));
     await widgetChannel.invokeMethod<void>('refresh');
@@ -212,4 +283,14 @@ Future<void> pushWidgetStyle() async {
     await p.setString('widget-v1', jsonEncode(m));
     await widgetChannel.invokeMethod<void>('refresh');
   } catch (_) {}
+}
+
+/// "3:07" — the widget's own clock text: Latin digits, minutes and seconds, hours only when needed.
+String quranClock(int ms) {
+  final t = (ms / 1000).round();
+  final h = t ~/ 3600;
+  final m = (t % 3600) ~/ 60;
+  final s = t % 60;
+  String two(int v) => v < 10 ? '0$v' : '$v';
+  return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
 }
