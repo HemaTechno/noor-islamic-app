@@ -235,3 +235,22 @@ widget through the `style` block of the `widget-v1` JSON:
 - NOT verified: RemoteViews rendering (no Android SDK or device here), the fonts inside the widget,
   the photo crop on the home screen, the weather fetch, and the countdown rollover. CI only proves
   it compiles. Say so plainly when delivering.
+
+## Backup is encrypted (0.7.1)
+- The export is no longer a plaintext dump. The file is an envelope: v2, aes-256-gcm,
+  pbkdf2-hmac-sha256 with 120000 iterations, salt/nonce/mac/ciphertext in base64 (lib/backup.dart).
+- The key comes from a passphrase the person types at export (with confirmation) and again at
+  restore. Nothing is stored, nothing touches the Keystore, so the Huawei Keystore freeze cannot
+  come back. A wrong passphrase fails the GCM tag and nothing is written.
+- Old plaintext v1 files still restore, so a backup he already has is not stranded.
+- test/backup_test.dart proves the round trip, that the file does not contain the data in the clear,
+  that a wrong passphrase opens nothing, and that a plain v1 file still restores. CI runs it.
+
+## In-place upgrade from the React Native app: nothing is migrated
+- The RN app keeps its data in AsyncStorage (SQLite `databases/RKStorage`), the Flutter app in
+  SharedPreferences (`shared_prefs/FlutterSharedPreferences.xml`, keys prefixed `flutter.`), and the
+  key names differ too (RN `settings-v4` vs the port's `settings-v1`). So installing the Flutter APK
+  over the RN one leaves his old data on disk untouched, but the Flutter app starts fresh: settings,
+  wird target/streak, favourites and group membership all look reset.
+- Nothing is destroyed: going back to the RN version shows his old data again, as long as app data
+  was never cleared. There is no importer from the RN store yet.

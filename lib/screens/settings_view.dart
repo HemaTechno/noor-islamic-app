@@ -35,8 +35,8 @@ const _adhans = <({String id, String label})>[
   (id: 'none', label: 'بدون صوت'),
 ];
 
-const _appVersion = '0.7.0';
-const _appBuild = '251';
+const _appVersion = '0.7.1';
+const _appBuild = '252';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -927,7 +927,7 @@ class _SettingsViewState extends State<SettingsView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'نسخة من إعداداتك ووردك ومفضلاتك في ملف واحد، تقدر تحفظه في درايف أو واتساب. الملف مش متشفّر، فحطه في مكان تثق فيه.',
+              'نسخة من إعداداتك ووردك ومفضلاتك في ملف واحد، تقدر تحفظه في درايف أو واتساب. الملف متشفّر بالباسورد اللي تختاره، ومحدش يفتحه من غيره.',
               textAlign: TextAlign.right,
               style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.7),
             ),
@@ -937,28 +937,46 @@ class _SettingsViewState extends State<SettingsView> {
               runSpacing: 8,
               children: [
                 _pill(t, 'صدّر نسخة', () async {
-                  final ok = await exportBackup();
+                  final pass = await showDialog<String>(
+                    context: context,
+                    builder: (_) => _PassDialog(t: t, export: true),
+                  );
+                  if (pass == null) return;
+                  _say('بجهّز النسخة...');
+                  final ok = await exportBackup(pass);
                   if (!mounted) return;
-                  _say(ok ? 'النسخة اتجهزت' : 'مش عارف أعمل النسخة، جرّب تاني');
+                  _say(ok ? 'النسخة اتجهزت، ومتشفّرة بالباسورد' : 'مش عارف أعمل النسخة، جرّب تاني');
                 }),
                 _pill(t, 'استرجع من ملف', () async {
-                  final r = await importBackup();
+                  final picked = await pickBackupFile();
                   if (!mounted) return;
-                  if (r == true) {
+                  if (picked == null) {
+                    _say('الملف ده مش نسخة بصيرة صالحة');
+                    return;
+                  }
+                  String? pass;
+                  if (picked.encrypted) {
+                    pass = await showDialog<String>(
+                      context: context,
+                      builder: (_) => _PassDialog(t: t, export: false),
+                    );
+                    if (pass == null) return;
+                  }
+                  final ok = await restoreFrom(picked, pass: pass);
+                  if (!mounted) return;
+                  if (ok) {
                     await SettingsStore.load();
                     if (mounted) setState(() {});
                     _say('اترجعت. راجع إعداداتك، ولو كنت في مجموعة ادخل بكودها تاني.');
-                  } else if (r == null) {
-                    _say('مفيش ملف اتختار');
                   } else {
-                    _say('الملف ده مش نسخة بصيرة صالحة');
+                    _say(picked.encrypted ? 'الباسورد غلط أو الملف مش سليم' : 'الملف ده مش نسخة بصيرة صالحة');
                   }
                 }),
               ],
             ),
             const SizedBox(height: 8),
             Text(
-              'بعد الاسترجاع، عضوية المجموعة محتاجة لمسة واحدة: ادخل بكود المجموعة تاني.',
+              'من غير الباسورد مفيش استرجاع، فاحفظه في مكان تعرفه. وبعد الاسترجاع، عضوية المجموعة محتاجة لمسة واحدة: ادخل بكود المجموعة تاني.',
               textAlign: TextAlign.right,
               style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.6),
             ),
@@ -1034,6 +1052,113 @@ class _SettingsViewState extends State<SettingsView> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A passphrase for the encrypted backup. Nothing is stored: forget it and the file is gone.
+class _PassDialog extends StatefulWidget {
+  final AppTheme t;
+  final bool export;
+  const _PassDialog({required this.t, required this.export});
+
+  @override
+  State<_PassDialog> createState() => _PassDialogState();
+}
+
+class _PassDialogState extends State<_PassDialog> {
+  final _a = TextEditingController();
+  final _b = TextEditingController();
+  String? _err;
+
+  @override
+  void dispose() {
+    _a.dispose();
+    _b.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final pass = _a.text.trim();
+    if (pass.length < 6) {
+      setState(() => _err = 'الباسورد ٦ حروف على الأقل');
+      return;
+    }
+    if (widget.export && pass != _b.text.trim()) {
+      setState(() => _err = 'الباسوردين مش زي بعض');
+      return;
+    }
+    Navigator.of(context).pop(pass);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        backgroundColor: t.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: t.glassBorder),
+        ),
+        title: Text('باسورد النسخة',
+            style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w700)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.export
+                  ? 'اختار باسورد للنسخة. من غيره مفيش استرجاع، ومحدش يقدر يفتح الملف.'
+                  : 'اكتب الباسورد اللي عملت بيه النسخة.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 13, height: 1.7),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _a,
+              obscureText: true,
+              autofocus: true,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(color: t.text),
+              decoration: InputDecoration(
+                hintText: 'الباسورد',
+                hintStyle: TextStyle(color: t.muted),
+              ),
+            ),
+            if (widget.export) ...[
+              const SizedBox(height: 8),
+              TextField(
+                controller: _b,
+                obscureText: true,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(color: t.text),
+                decoration: InputDecoration(
+                  hintText: 'تأكيد الباسورد',
+                  hintStyle: TextStyle(color: t.muted),
+                ),
+              ),
+            ],
+            if (_err != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(_err!,
+                    textAlign: TextAlign.right, style: TextStyle(color: t.gold, fontSize: 12)),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text('إلغاء', style: TextStyle(color: t.muted)),
+          ),
+          TextButton(
+            onPressed: _submit,
+            child: Text(widget.export ? 'تم' : 'افتح', style: TextStyle(color: t.gold)),
+          ),
+        ],
       ),
     );
   }
