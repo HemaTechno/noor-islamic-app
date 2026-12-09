@@ -76,13 +76,13 @@ class _HijriCarouselState extends State<HijriCarousel> {
         // One fixed slot, tall enough for the longer of the two cards, so a swipe never clips
         // and the screen never jumps.
         SizedBox(
-          height: kHijriCardH + 50,
+          height: kHijriCardH + 46,
           child: PageView(
             controller: _p,
             onPageChanged: (i) => setState(() => _page = i),
             children: [
-              RamadanCard(t: t, now: now),
               HijriDateCard(t: t, now: now),
+              RamadanCard(t: t, now: now),
             ],
           ),
         ),
@@ -143,7 +143,7 @@ class _RamadanCardState extends State<RamadanCard> {
             key: _key,
             child: Container(
         constraints: const BoxConstraints(minHeight: kHijriCardH),
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+        padding: const EdgeInsets.fromLTRB(18, 10, 18, 15),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
           gradient: LinearGradient(
@@ -172,7 +172,7 @@ class _RamadanCardState extends State<RamadanCard> {
                       children: [
                         // The moon of 1 Ramadan (a thin waxing hilal), not today's moon: this
                         // card is counting to that night, so its badge shows that night.
-                        HijriCrescent(t: t, day: 1, monthLength: 30),
+                        HijriCrescent(t: t, day: 1, monthLength: 30, size: 42),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(
@@ -191,17 +191,17 @@ class _RamadanCardState extends State<RamadanCard> {
                                       text: left == 0 ? 'النهارده' : ar('$left'),
                                       style: TextStyle(
                                           color: t.text,
-                                          fontSize: left == 0 ? 26 : 30,
+                                          fontSize: left == 0 ? 22 : 26,
                                           fontWeight: FontWeight.w700,
-                                          height: 1.15),
+                                          height: 1.12),
                                     ),
                                     TextSpan(
                                       text: left == 0 ? ' رمضان' : ' يوم',
                                       style: TextStyle(
                                           color: t.text,
-                                          fontSize: 16,
+                                          fontSize: 14.5,
                                           fontWeight: FontWeight.w600,
-                                          height: 1.15),
+                                          height: 1.12),
                                     ),
                                   ]),
                                   maxLines: 1,
@@ -211,15 +211,15 @@ class _RamadanCardState extends State<RamadanCard> {
                               ),
                               const SizedBox(height: 2),
                               Text('١ رمضان ${ar('$year')} هـ',
-                                  style: TextStyle(color: t.gold, fontSize: 14.5)),
+                                  style: TextStyle(color: t.gold, fontSize: 13.5)),
                             ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 9),
+                    const SizedBox(height: 5),
                     Container(height: 1, color: t.glassBorder),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 4),
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: Text('${gregText(start)} ${ar('${start.year}')}',
@@ -229,51 +229,54 @@ class _RamadanCardState extends State<RamadanCard> {
                     ),
                     // The card's lower half is otherwise empty: a quiet line showing how much of
                     // the way to Ramadan has already gone, so the space carries a fact.
-                    const SizedBox(height: 10),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 2),
                     LayoutBuilder(
                       builder: (c, box) {
                         final p = hijriYearProgress(n);
                         final frac = (p.day / p.len).clamp(0.03, 1.0);
+                        // The bar with its count under it, the way the Hijri card carries its
+                        // moon strip: same dim grey, same small size.
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Stack(
-                              alignment: AlignmentDirectional.centerStart,
-                              children: [
-                                Container(
-                                  height: 3,
-                                  decoration: BoxDecoration(
-                                    color: t.glassBorder,
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
+                            LayoutBuilder(builder: (c, bar) {
+                          return Stack(
+                            alignment: AlignmentDirectional.centerStart,
+                            children: [
+                              Container(
+                                height: 3,
+                                decoration: BoxDecoration(
+                                  color: t.glassBorder,
+                                  borderRadius: BorderRadius.circular(2),
                                 ),
-                                Container(
-                                  height: 3,
-                                  width: box.maxWidth * frac,
-                                  decoration: BoxDecoration(
-                                    color: t.gold.withValues(alpha: 0.85),
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
-                                ),
-                                Positioned(
-                                  left: (box.maxWidth * (1 - frac) - 4)
-                                      .clamp(0.0, box.maxWidth - 8),
-                                  child: Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: BoxDecoration(shape: BoxShape.circle, color: t.gold),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Center(
-                              child: Text(
-                                'مضى ${ar('${p.day}')} يوم من السنة الهجرية',
-                                style: TextStyle(color: t.muted, fontSize: 10.5),
                               ),
-                            ),
+                              Container(
+                                height: 3,
+                                width: bar.maxWidth * frac,
+                                decoration: BoxDecoration(
+                                  color: t.gold.withValues(alpha: 0.85),
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                              Positioned(
+                                left: (bar.maxWidth * (1 - frac) - 4)
+                                    .clamp(0.0, bar.maxWidth - 8),
+                                child: Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                      shape: BoxShape.circle, color: t.gold),
+                                ),
+                              ),
+                            ],
+                          );
+                            }),
+                            const SizedBox(height: 3),
+                            // «مضى ١٧٦ يوم» — the bar's own number, under it.
+                            Text('مضى ${ar('${p.day}')} يوم',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: t.muted, fontSize: 10.5)),
                           ],
                         );
                       },

@@ -19,16 +19,15 @@ import './clock.dart';
 /// box clips the top of the ٩.
 TextStyle hijriGregStyle(AppTheme t) => TextStyle(
       color: t.text,
-      fontSize: 16.5,
+      fontSize: 15.5,
       fontWeight: FontWeight.w600,
       letterSpacing: 0.4,
-      height: 1.45,
+      height: 1.4,
     );
 
-/// كارت التاريخ الهجري — the hijri day and month big, the hijri year under it, then the Gregorian
-/// date, with a crescent in a soft glow. The card itself is what gets shared as an image.
 /// Both carousel cards are laid out at this height so a swipe never changes the card's size.
-const double kHijriCardH = 204;
+/// Sized to his own crop of the card, roughly 2.3:1: shorter and wider than the first cut.
+const double kHijriCardH = 150;
 
 /// «شارك الكارت» — snapshots the card it points at and hands it to the share sheet.
 class CardShareButton extends StatefulWidget {
@@ -104,6 +103,8 @@ class _CardShareButtonState extends State<CardShareButton> {
   }
 }
 
+/// كارت التاريخ الهجري — the hijri day and month big, the hijri year under it, then the Gregorian
+/// date, with a crescent in a soft glow. The card itself is what gets shared as an image.
 class HijriDateCard extends StatefulWidget {
   final AppTheme t;
   final DateTime? now;
@@ -178,7 +179,7 @@ class _HijriCardBody extends StatelessWidget {
       ),
       child: Container(
       constraints: const BoxConstraints(minHeight: kHijriCardH),
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      padding: const EdgeInsets.fromLTRB(18, 11, 18, 11),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         gradient: LinearGradient(
@@ -209,14 +210,14 @@ class _HijriCardBody extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  HijriCrescent(t: t, day: hDay, monthLength: hLen),
+                  HijriCrescent(t: t, day: hDay, monthLength: hLen, size: 42),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('التاريخ الهجري',
-                            style: TextStyle(color: t.muted, fontSize: 12, letterSpacing: 0.4)),
+                            style: TextStyle(color: t.muted, fontSize: 11, letterSpacing: 0.4)),
                         const SizedBox(height: 3),
                         // Scales down instead of ellipsizing: a long month name never loses letters.
                         FittedBox(
@@ -226,25 +227,25 @@ class _HijriCardBody extends StatelessWidget {
                               maxLines: 1,
                               softWrap: false,
                               style: TextStyle(
-                                  color: t.text, fontSize: 30, fontWeight: FontWeight.w700, height: 1.15)),
+                                  color: t.text, fontSize: 27, fontWeight: FontWeight.w700, height: 1.12)),
                         ),
                         const SizedBox(height: 2),
-                        Text(year, style: TextStyle(color: t.gold, fontSize: 14.5)),
+                        Text(year, style: TextStyle(color: t.gold, fontSize: 13.5)),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 9),
+              const SizedBox(height: 7),
               Container(height: 1, color: t.glassBorder),
-              const SizedBox(height: 9),
+              const SizedBox(height: 7),
               // The Gregorian line shrinks to fit rather than running past the card's edge.
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(greg,
                     maxLines: 1, softWrap: false, style: hijriGregStyle(t)),
               ),
-              const SizedBox(height: 7),
+              const SizedBox(height: 5),
               // The lower left of the card was empty: the month's own moons fill it, small
               // enough to read as a detail.
               Align(
@@ -282,13 +283,15 @@ class HijriCrescent extends StatelessWidget {
   final AppTheme t;
   final int day;
   final int monthLength;
-  const HijriCrescent({required this.t, this.day = 15, this.monthLength = 30, super.key});
+  final double size;
+  const HijriCrescent(
+      {required this.t, this.day = 15, this.monthLength = 30, this.size = 58, super.key});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 58,
-      height: 58,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: RadialGradient(colors: [
@@ -298,8 +301,8 @@ class HijriCrescent extends StatelessWidget {
       ),
       child: Center(
         child: SizedBox(
-          width: 30,
-          height: 30,
+          width: size * 0.52,
+          height: size * 0.52,
           child: CustomPaint(
             painter: _MoonPainter(t.gold, moonFraction(day, monthLength),
                 moonWaxing(day, monthLength)),
@@ -321,7 +324,7 @@ class HijriMoonStrip extends StatelessWidget {
     required this.t,
     required this.day,
     required this.monthLength,
-    this.size = 8,
+    this.size = 7,
     super.key,
   });
 
@@ -339,7 +342,7 @@ class HijriMoonStrip extends StatelessWidget {
               height: size,
               child: CustomPaint(
                 painter: _MoonPainter(
-                  d == day ? t.gold : t.gold.withValues(alpha: 0.20),
+                  d == day ? t.gold : t.gold.withValues(alpha: 0.34),
                   moonFraction(d, len),
                   moonWaxing(d, len),
                 ),
@@ -405,7 +408,10 @@ class _MoonPainter extends CustomPainter {
 /// The faint concentric rings in the corners of the card.
 class HijriRingsPainter extends CustomPainter {
   final Color color;
-  HijriRingsPainter(this.color);
+
+  /// The bottom-left rings are skipped where something else already lives in that corner.
+  final bool bottomLeft;
+  HijriRingsPainter(this.color, {this.bottomLeft = true});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -415,12 +421,11 @@ class HijriRingsPainter extends CustomPainter {
       ..color = color.withValues(alpha: 0.10);
     for (var i = 1; i <= 3; i++) {
       canvas.drawCircle(Offset(size.width + 8, -6), 26.0 * i, p);
-      canvas.drawCircle(Offset(-10, size.height + 6), 22.0 * i, p);
+      if (bottomLeft) canvas.drawCircle(Offset(-10, size.height + 6), 22.0 * i, p);
     }
-    canvas.drawArc(Rect.fromCircle(center: Offset(size.width * 0.5, size.height * 0.5),
-        radius: math.min(size.width, size.height) * 0.9), 0, 0.0001, false, p);
   }
 
   @override
-  bool shouldRepaint(HijriRingsPainter old) => old.color != color;
+  bool shouldRepaint(HijriRingsPainter old) =>
+      old.color != color || old.bottomLeft != bottomLeft;
 }
