@@ -10,6 +10,7 @@ import 'package:baseera/quran_full.dart';
 import 'package:baseera/screens/mini_player.dart';
 import 'package:baseera/screens/player_designs.dart';
 import 'package:baseera/screens/quran.dart';
+import 'package:baseera/export/export_styles.dart';
 import 'package:baseera/screens/video_export_sheet.dart';
 import 'package:baseera/theme.dart';
 import 'package:baseera/widgets.dart';
@@ -125,6 +126,8 @@ void main() {
                 from: 3,
                 to: 7,
                 secondsOf: (i) => 2.2 + s.ayahs[i - 1].length / 13.0,
+                style: FrameStyle.pattern,
+                avatarAsset: 'assets/reciters/ar.alafasy.jpg',
                 onExport: (a, b) {},
                 onClose: () {},
               ),

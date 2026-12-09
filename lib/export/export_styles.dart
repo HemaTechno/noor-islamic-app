@@ -8,7 +8,7 @@ import '../theme.dart';
 
 /// أربع اتجاهات مختلفة لكليب التصدير، كلها ١٠٨٠×١٠٨٠. النص هو البطل في الأربعة:
 /// الآية في النص، واسم السورة والقارئ فوق، وشريط التقدم والوقت تحت.
-enum FrameStyle { photo, pattern, calligraphy, mushaf }
+enum FrameStyle { photo, pattern, calligraphy, mushaf, plain }
 
 class ExportFrame extends StatelessWidget {
   final AppTheme t;
@@ -44,8 +44,9 @@ class ExportFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = MediaQuery.of(context).size.width;
-    final k = w / 1080.0;
+    final size = MediaQuery.of(context).size;
+    // المقياس على البُعد الأصغر، عشان في ١٩٢٠×١٠٨٠ الكلام ما يطلعش ضخم.
+    final k = size.shortestSide / 1080.0;
     double s(double v) => v * k;
     switch (style) {
       case FrameStyle.photo:
@@ -56,6 +57,8 @@ class ExportFrame extends StatelessWidget {
         return _calligraphy(s);
       case FrameStyle.mushaf:
         return _mushaf(s);
+      case FrameStyle.plain:
+        return _plain(s);
     }
   }
 
@@ -80,11 +83,11 @@ class ExportFrame extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: EdgeInsets.fromLTRB(s(64), s(58), s(64), s(52)),
+          padding: EdgeInsets.fromLTRB(s(110), s(56), s(110), s(50)),
           child: Column(
             children: [
               _head(s, ink: t.text, gold: t.gold),
-              Expanded(child: Center(child: _ayah(s, color: t.gold, size: 58))),
+              Expanded(child: Center(child: _ayah(s, color: t.gold, size: 70))),
               _foot(s, ink: t.text),
             ],
           ),
@@ -109,7 +112,7 @@ class ExportFrame extends StatelessWidget {
         ),
         CustomPaint(painter: _PatternPainter(gold: t.gold.withValues(alpha: 0.16))),
         Padding(
-          padding: EdgeInsets.fromLTRB(s(80), s(64), s(80), s(56)),
+          padding: EdgeInsets.fromLTRB(s(120), s(58), s(120), s(52)),
           child: Column(
             children: [
               _head(s, ink: t.text, gold: t.gold),
@@ -122,7 +125,7 @@ class ExportFrame extends StatelessWidget {
                         horizontal: BorderSide(color: t.gold.withValues(alpha: 0.55), width: s(2)),
                       ),
                     ),
-                    child: _ayah(s, color: t.text, size: 58),
+                    child: _ayah(s, color: t.text, size: 70),
                   ),
                 ),
               ),
@@ -158,15 +161,43 @@ class ExportFrame extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: EdgeInsets.fromLTRB(s(70), s(60), s(70), s(54)),
+          padding: EdgeInsets.fromLTRB(s(110), s(56), s(110), s(50)),
           child: Column(
             children: [
               _head(s, ink: t.text, gold: t.gold),
               Expanded(
                 child: Center(
-                  child: _ayah(s, color: t.text, size: 62, glow: t.gold.withValues(alpha: 0.18)),
+                  child: _ayah(s, color: t.text, size: 74, glow: t.gold.withValues(alpha: 0.18)),
                 ),
               ),
+              _foot(s, ink: t.text),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── ٥) بسيط: من غير أي زخرفة، تدرّج هادي وكلام واضح ────────────────────────
+  Widget _plain(double Function(double) s) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [t.bgTop, t.bgBottom],
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(s(110), s(56), s(110), s(50)),
+          child: Column(
+            children: [
+              _head(s, ink: t.text, gold: t.gold),
+              Expanded(child: Center(child: _ayah(s, color: t.text, size: 70))),
               _foot(s, ink: t.text),
             ],
           ),
@@ -197,7 +228,7 @@ class ExportFrame extends StatelessWidget {
           child: Column(
             children: [
               _head(s, ink: ink, gold: const Color(0xFF8A6A24)),
-              Expanded(child: Center(child: _ayah(s, color: ink, size: 58))),
+              Expanded(child: Center(child: _ayah(s, color: ink, size: 70))),
               _foot(s, ink: ink, gold: const Color(0xFF8A6A24), light: true),
             ],
           ),
@@ -226,7 +257,12 @@ class ExportFrame extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(surahName,
-                style: TextStyle(fontFamily: 'Ruqaa', color: gold, fontSize: s(46), height: 1.35)),
+                style: TextStyle(
+                    fontFamily: 'Amiri',
+                    fontWeight: FontWeight.w700,
+                    color: gold,
+                    fontSize: s(44),
+                    height: 1.35)),
             Text(reciterName,
                 style: TextStyle(fontFamily: 'UI', color: ink.withValues(alpha: 0.62), fontSize: s(22))),
           ],

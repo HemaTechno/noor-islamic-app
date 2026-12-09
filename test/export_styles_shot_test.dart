@@ -30,7 +30,7 @@ void main() {
     await _fonts();
     assetLoader = (p) async => File(p).readAsStringSync();
     await Quran.load();
-    tester.view.physicalSize = const Size(1080, 1080);
+    tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1.0;
     tester.view.padding = FakeViewPadding.zero;
     addTearDown(tester.view.reset);
@@ -78,5 +78,6 @@ void main() {
     await shot(FrameStyle.pattern, 'fx_2_pattern');
     await shot(FrameStyle.calligraphy, 'fx_3_calli');
     await shot(FrameStyle.mushaf, 'fx_4_mushaf');
+    await shot(FrameStyle.plain, 'fx_5_plain');
   });
 }

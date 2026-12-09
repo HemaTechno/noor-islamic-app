@@ -12,6 +12,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../audio.dart';
 import '../ayah_audio.dart';
+import '../export/export_styles.dart';
+import '../export/video_export.dart';
+import '../reciter_photos.dart';
 import '../icons.dart';
 import '../net.dart';
 import '../player.dart';
@@ -19,6 +22,7 @@ import '../quran_full.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../quran_audio.dart' show reciterById;
+import 'video_export_sheet.dart';
 
 /// The recitation, read: one surah, ayah by ayah, with its words on the screen following the
 /// voice. It plays from the per-ayah recordings, so the ayah on screen is always the ayah being
@@ -693,9 +697,13 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
 
   Widget _controls() {
     Widget round(String icon, VoidCallback tap,
-        {double size = 46, bool active = false, double iconSize = 19}) {
+        {double size = 46,
+        bool active = false,
+        double iconSize = 19,
+        VoidCallback? onLong}) {
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
+        onLongPress: onLong,
         onTap: () {
           HapticFeedback.selectionClick();
           tap();
@@ -726,6 +734,7 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             round('share', _share),
+            round('download', _videoSheet, size: 42, iconSize: 18),
             round('skipNext', () => _jump(_idx + 1)),
             // The big one in the middle: the icon itself, no disc under it.
             GestureDetector(
@@ -789,6 +798,92 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
         ),
       ),
     );
+  }
+
+  /// الضغط المطوّل على زر المشاركة بيفتح شيت حفظ الفيديو.
+  Future<void> _videoSheet() async {
+    HapticFeedback.mediumImpact();
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('video_style');
+    var style = FrameStyle.values.firstWhere(
+      (x) => x.name == saved,
+      orElse: () => FrameStyle.pattern,
+    );
+    if (!mounted) return;
+    final avatar = reciterPhoto(_reciter);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => VideoExportSheet(
+        t: t,
+        surahName: _s.shortName,
+        reciterName: reciterById(_reciter).name,
+        ayahCount: _s.ayahs.length,
+        from: 1,
+        to: 1,
+        style: style,
+        avatarAsset: avatar,
+        onStyle: (st) {
+          style = st;
+          prefs.setString('video_style', st.name);
+        },
+        onClose: () => Navigator.pop(ctx),
+        onExport: (a, b) {
+          Navigator.pop(ctx);
+          _exportVideo(a, b, style, avatar);
+        },
+      ),
+    );
+  }
+
+  Future<void> _exportVideo(int a, int b, FrameStyle st, String? avatar) async {
+    final host = context;
+    final label = ValueNotifier<String>('بنجهّز');
+    showDialog<void>(
+      context: host,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          backgroundColor: t.card,
+          content: Row(
+            children: [
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2, color: t.gold),
+              ),
+              const SizedBox(width: 14),
+              ValueListenableBuilder<String>(
+                valueListenable: label,
+                builder: (_, v, __) => Text(v, style: TextStyle(color: t.text, fontSize: 14)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final ok = await VideoExport.run(
+      context: host,
+      t: t,
+      style: st,
+      surah: _s.n,
+      from: a,
+      to: b,
+      reciterId: _reciter,
+      avatarAsset: avatar,
+      onProgress: (stage, p) => label.value = stage,
+    );
+    if (host.mounted) Navigator.of(host, rootNavigator: true).pop();
+    if (!host.mounted) return;
+    ScaffoldMessenger.of(host).showSnackBar(SnackBar(
+      content: Text(
+        ok ? 'الفيديو اتحفظ في استوديو الصور' : 'مقدرتش أحفظ الفيديو، جرّب تاني',
+        style: TextStyle(color: t.text, fontSize: 13.5),
+      ),
+      backgroundColor: t.card,
+    ));
   }
 
   Future<void> _share() async {

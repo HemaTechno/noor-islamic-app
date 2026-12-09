@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../export/export_styles.dart';
 import '../icons.dart';
 import '../theme.dart';
 import '../util.dart';
@@ -20,6 +21,12 @@ class VideoExportSheet extends StatefulWidget {
   final void Function(int from, int to)? onExport;
   final VoidCallback? onClose;
 
+  /// ستايل الكليب اللي هيطلع، والمستخدم بيختاره من الشيت.
+  final FrameStyle style;
+  final ValueChanged<FrameStyle>? onStyle;
+  final List<String> previewWords;
+  final String? avatarAsset;
+
   const VideoExportSheet({
     super.key,
     required this.t,
@@ -31,6 +38,12 @@ class VideoExportSheet extends StatefulWidget {
     this.secondsOf,
     this.onExport,
     this.onClose,
+    this.style = FrameStyle.pattern,
+    this.onStyle,
+    this.previewWords = const [
+      'تبارك', 'الذي', 'بيده', 'الملك', 'وهو', 'على', 'كل', 'شيء', 'قدير'
+    ],
+    this.avatarAsset,
   });
 
   @override
@@ -40,6 +53,7 @@ class VideoExportSheet extends StatefulWidget {
 class _VideoExportSheetState extends State<VideoExportSheet> {
   late int a = widget.from;
   late int b = widget.to;
+  late FrameStyle _style = widget.style;
 
   void _tap(int n) {
     setState(() {
@@ -161,6 +175,47 @@ class _VideoExportSheetState extends State<VideoExportSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // معاينة ١٦:٩ للستايل المختار
+                  LayoutBuilder(builder: (ctx, c) {
+                    final h = c.maxWidth * 9 / 16;
+                    return ClipRRect(
+                    borderRadius: BorderRadius.circular(ds.radiusSm),
+                    child: SizedBox(
+                      width: c.maxWidth,
+                      height: h,
+                      child: FittedBox(
+                        fit: BoxFit.fill,
+                        child: SizedBox(
+                          width: 1920,
+                          height: 1080,
+                          child: MediaQuery(
+                            data: const MediaQueryData(size: Size(1920, 1080), devicePixelRatio: 1),
+                            child: ExportFrame(
+                              t: t,
+                              style: _style,
+                              surahName: widget.surahName,
+                              reciterName: widget.reciterName,
+                              words: widget.previewWords,
+                              progress: 0.34,
+                              elapsed: '00:52',
+                              avatarAsset: widget.avatarAsset,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    );
+                  }),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      for (final st in FrameStyle.values) ...[
+                        Expanded(child: _styleChip(st)),
+                        if (st != FrameStyle.values.last) const SizedBox(width: 6),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 14),
                   Row(
                     children: [
                       Expanded(child: _field('من آية', a)),
@@ -232,6 +287,67 @@ class _VideoExportSheetState extends State<VideoExportSheet> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  static const _styleNames = {
+    FrameStyle.photo: 'صورة',
+    FrameStyle.pattern: 'نقش',
+    FrameStyle.calligraphy: 'هادئ',
+    FrameStyle.mushaf: 'مصحف',
+    FrameStyle.plain: 'بسيط',
+  };
+
+  Widget _styleChip(FrameStyle st) {
+    final t = widget.t;
+    final on = st == _style;
+    final bg = switch (st) {
+      FrameStyle.mushaf => const Color(0xFFF4ECD8),
+      FrameStyle.pattern => const Color(0xFF12211C),
+      FrameStyle.calligraphy => const Color(0xFF0F231C),
+      FrameStyle.photo => const Color(0xFF1B2733),
+      FrameStyle.plain => t.bgBottom,
+    };
+    return GestureDetector(
+      onTap: () {
+        if (st == _style) return;
+        setState(() => _style = st);
+        widget.onStyle?.call(st);
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        decoration: BoxDecoration(
+          color: on ? t.gold.withValues(alpha: 0.16) : t.glass,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: on ? t.gold : t.glassBorder, width: on ? 1.6 : 1),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 26,
+              height: 16,
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(3),
+                border: Border.all(color: t.glassBorder),
+              ),
+              child: Center(
+                child: Container(
+                  width: 14,
+                  height: 2,
+                  color: st == FrameStyle.mushaf ? const Color(0xFF8A6A24) : t.gold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(_styleNames[st]!,
+                style: TextStyle(
+                    color: on ? t.gold : t.muted,
+                    fontSize: 10.5,
+                    fontWeight: on ? FontWeight.w600 : FontWeight.w400)),
+          ],
+        ),
       ),
     );
   }

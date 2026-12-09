@@ -108,7 +108,7 @@ class PlayerDesignPage extends StatelessWidget {
                       children: [
                         Text(d.reciterName,
                             style: TextStyle(
-                                fontFamily: 'Ruqaa', color: t.gold, fontSize: 22)),
+                                fontFamily: 'Amiri', fontWeight: FontWeight.w700, color: t.gold, fontSize: 22)),
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
@@ -377,7 +377,7 @@ class PlayerDesignCover extends StatelessWidget {
                       children: [
                         Text(d.surahName,
                             style: TextStyle(
-                                fontFamily: 'Ruqaa',
+                                fontFamily: 'Amiri', fontWeight: FontWeight.w700,
                                 color: t.gold,
                                 fontSize: 40,
                                 shadows: [
@@ -614,7 +614,7 @@ class PlayerDesignImmersive extends StatelessWidget {
               child: Text(
                 d.surahName,
                 style: TextStyle(
-                  fontFamily: 'Ruqaa',
+                  fontFamily: 'Amiri', fontWeight: FontWeight.w700,
                   fontSize: 165,
                   height: 1,
                   color: t.gold.withValues(alpha: 0.06),
@@ -637,7 +637,7 @@ class PlayerDesignImmersive extends StatelessWidget {
                           children: [
                             Text(d.surahName,
                                 style: TextStyle(
-                                    fontFamily: 'Ruqaa', color: t.gold, fontSize: 24)),
+                                    fontFamily: 'Amiri', fontWeight: FontWeight.w700, color: t.gold, fontSize: 24)),
                             Text(d.reciterName,
                                 style:
                                     TextStyle(fontFamily: 'UI', color: t.muted, fontSize: 12)),

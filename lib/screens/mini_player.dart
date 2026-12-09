@@ -44,7 +44,7 @@ class MiniPlayer extends StatelessWidget {
                   child: Text(
                     d.surahName,
                     style: TextStyle(
-                      fontFamily: 'Ruqaa',
+                      fontFamily: 'Amiri', fontWeight: FontWeight.w700,
                       fontSize: 64,
                       height: 1,
                       color: t.gold.withValues(alpha: 0.08),
@@ -64,7 +64,7 @@ class MiniPlayer extends StatelessWidget {
                           children: [
                             Text(d.surahName,
                                 style: TextStyle(
-                                    fontFamily: 'Ruqaa', color: t.gold, fontSize: 17)),
+                                    fontFamily: 'Amiri', fontWeight: FontWeight.w700, color: t.gold, fontSize: 17)),
                             Text(d.reciterName,
                                 style: TextStyle(
                                     fontFamily: 'UI', color: t.muted, fontSize: 10.5)),

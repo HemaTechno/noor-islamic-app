@@ -29,7 +29,7 @@ Color hexColor(String? hex, [Color fallback = const Color(0xFF0F1D3A)]) {
 String widgetFontFamily(String font) {
   switch (font) {
     case 'ruqaa':
-      return 'Ruqaa';
+      return 'Amiri';
     case 'amiri':
       return 'Amiri';
     default:
