@@ -64,6 +64,11 @@ void main() {
     await tester.tap(find.text('السور').last);
     await tester.pump(const Duration(milliseconds: 500));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/2f_quran_list.png'));
+    await tester.tap(find.text('الورد اليومي').last);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/2g_quran_wird.png'));
 
     for (final entry in {
       '3_azkar': 'الأذكار',

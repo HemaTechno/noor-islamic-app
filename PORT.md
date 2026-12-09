@@ -98,3 +98,17 @@ Never attach the APK; link only. Report to main in short Egyptian Arabic.
 - first build where all seven tabs render: prayer (5 shapes), quran (mushaf + surah list), azkar, tools
   (hadith, qibla, tasbih, salawat, dhikr audio), reminders, settings (4 tabs), guide.
 - still missing: daily wird + tarteel audio inside the Quran tab, the Android widget tab, backup/restore.
+
+## Wird (lib/wird.dart + lib/screens/wird.dart) — ported after 0.5.0
+- model/store: target, time, days, goals, streak, best, group session under its own key (like main),
+  pending queue for reads made offline, streakOf() same arithmetic as src/wird.ts.
+- API: same worker (baseera-ward...), same endpoints and same error strings (not_found / group_full / network).
+- screen: today card (+1/+2/+5/تراجع, TideBar), streak/best card, create-group card (ختمة/أجزاء/صفحات,
+  amount + days steppers, live share hint), join-by-code card with a 400 ms debounce preview,
+  rejoin card, group card (code + copy, goal/share/progress/daysLeft, share-changed and
+  members-changed notes, streak_broke line, owner limit stepper, turn, members, تحديث / اخرج).
+- rail: Quran tab is now المصحف / السور / الورد اليومي.
+- numbers: streak counters stay plain digits (main prints {w.streak} raw); goal/share labels are
+  Arabic-Indic like main's toLocaleString('ar-EG').
+- NOT tested: no network in the render harness, so create/join/sync paths have only been read, not run.
+  The group card itself has not been seen rendered (needs a real group or a fake server).
