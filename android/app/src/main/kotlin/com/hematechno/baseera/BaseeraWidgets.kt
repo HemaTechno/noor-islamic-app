@@ -125,9 +125,16 @@ private fun layoutFor(font: String, prayer: Boolean): Int = when (font) {
  * same cover / zoom / centre crop the settings screen previews. Returns the bitmap and whether a
  * photo was actually drawn (the text colour follows that).
  */
-private fun cardBitmap(ctx: Context, l: Look, bgHex: String, radiusDp: Int): Pair<Bitmap, Boolean> {
-    val w = 600
-    val h = 320
+private fun cardBitmap(
+    ctx: Context,
+    l: Look,
+    bgHex: String,
+    radiusDp: Int,
+    width: Int = 600,
+    height: Int = 320
+): Pair<Bitmap, Boolean> {
+    val w = width
+    val h = height
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val density = ctx.resources.displayMetrics.density
@@ -294,7 +301,7 @@ object Widgets {
         val d = WidgetData.read(ctx)
         val l = Look(d)
         val rv = RemoteViews(ctx.packageName, layoutFor(l.font, true))
-        val (bmp, photoDrawn) = cardBitmap(ctx, l, l.markBgHex, l.markRadius)
+        val (bmp, photoDrawn) = cardBitmap(ctx, l, l.markBgHex, l.markRadius, 480, 256)
         rv.setImageViewBitmap(R.id.w_bg, bmp)
         val text = textColor(l, photoDrawn)
         val accent = parseColor(l.accentHex, Color.parseColor("#D9B36A"))
@@ -402,7 +409,7 @@ object Widgets {
         val d = WidgetData.read(ctx)
         val l = Look(d)
         val q = d?.optJSONObject("quran")
-        val (bmp, photoDrawn) = cardBitmap(ctx, l, l.bgHex, l.radius)
+        val (bmp, photoDrawn) = cardBitmap(ctx, l, l.bgHex, l.radius, 480, 256)
         rv.setImageViewBitmap(R.id.w_bg, bmp)
         val text = textColor(l, photoDrawn)
         rv.setTextViewText(R.id.w_q_title, q?.optString("title")?.takeIf { it.isNotEmpty() } ?: "تلاوة القرآن")

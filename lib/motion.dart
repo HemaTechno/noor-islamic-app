@@ -233,3 +233,49 @@ class _PressableState extends State<Pressable> {
     );
   }
 }
+
+/// Entrance motion: the child fades in and lifts a few pixels, a beat after the one before it.
+/// Driven by one controller with an interval, so no timers are left behind in tests.
+class FadeSlideIn extends StatefulWidget {
+  final Widget child;
+  final int index;
+  final double lift;
+  const FadeSlideIn({super.key, required this.child, this.index = 0, this.lift = 14});
+
+  @override
+  State<FadeSlideIn> createState() => _FadeSlideInState();
+}
+
+class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStateMixin {
+  static const _base = 420;
+  static const _gap = 70;
+  late final int _total = _base + _gap * widget.index;
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: Duration(milliseconds: _total));
+  late final Animation<double> _a = CurvedAnimation(
+    parent: _c,
+    curve: Interval((_gap * widget.index) / _total, 1, curve: Curves.easeOutCubic),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _a,
+        builder: (context, child) => Opacity(
+          opacity: _a.value,
+          child: Transform.translate(offset: Offset(0, (1 - _a.value) * widget.lift), child: child),
+        ),
+        child: widget.child,
+      );
+}

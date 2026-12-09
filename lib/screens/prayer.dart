@@ -9,6 +9,8 @@ import '../icons.dart';
 import '../location.dart';
 import '../prayer.dart';
 import '../widget_bridge.dart';
+import '../daily.dart';
+import '../motion.dart';
 import '../settings.dart';
 import '../theme.dart';
 import '../util.dart';
@@ -316,7 +318,15 @@ class _PrayerScreenState extends State<PrayerScreen> {
     return SingleChildScrollView(
       primary: false,
       padding: EdgeInsets.fromLTRB(16, topPad(context) + 20, 16, 150),
-      child: body,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          body,
+          FadeSlideIn(index: 0, child: DailyHadithCard(t: t)),
+          FadeSlideIn(index: 1, child: PrayerStreakCard(t: t, stats: streakStats(_done, _now))),
+          FadeSlideIn(index: 2, child: AyahOfDayCard(t: t)),
+        ],
+      ),
     );
   }
 }

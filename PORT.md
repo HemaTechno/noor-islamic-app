@@ -274,3 +274,23 @@ widget through the `style` block of the `widget-v1` JSON:
 - NOT verified: the real SQLite read on a phone (no Android device or plugin here) — the file name
   and the query are the thin part, and only he can confirm the data really appears after installing
   over 1.1.244.
+
+## 0.7.3 — the home cards, the widget fix, the guide
+
+- **Home cards** (`lib/daily.dart`): `DailyHadithCard` (the same 118 KB list as main's
+  `src/data/daily-hadith.json`, picked by day number so the hadith matches main's), `AyahOfDayCard`
+  (the 25 curated ayahs from `src/dailyAyah.ts`, heart + share), `PrayerStreakCard` (the same
+  `streakStats` maths as `src/prayer.ts`, week strip lettered like `toLocaleDateString('ar-EG',
+  {weekday:'narrow'})`). Wired into the home tab in the same order as `PrayerScreen.tsx`.
+- **Widget "Problem loading widget"**: `android.widget.Space` is not a RemoteViews-supported view,
+  so the launcher threw while inflating `widget_prayer*.xml` and `widget_all*.xml`. Replaced with an
+  empty weighted `TextView`. The Quran widget's `?android:attr/progressBarStyleHorizontal` became
+  `@android:style/Widget.ProgressBar.Horizontal` (theme attrs are not reliable in the host), and the
+  two small widgets' background bitmap dropped from 600x320 to 480x256 to keep the update parcel small.
+- **Guide is a first-run screen**: it is no longer a tab. `main.dart` reads `guide-seen` before the
+  first frame, shows the guide full screen on a fresh install, and drops it for good afterwards;
+  it stays reachable from Settings → معلومات → افتح المرشد.
+- **Permissions**: `lib/perm_sheet.dart` explains notifications + exact alarms before the system
+  dialogs; shown after the guide, and on demand from Settings → معلومات.
+- **Motion**: `AnimatedSwitcher` between tabs, `FadeSlideIn` (in `lib/motion.dart`) staggering the
+  three home cards.

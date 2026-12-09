@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 
 import '../audio.dart';
 import '../location.dart';
+import '../perm_sheet.dart';
+import 'guide.dart';
 import '../widget_ui.dart';
 import '../icons.dart';
 import 'prayer.dart' show homeShapes;
@@ -903,6 +905,22 @@ class _SettingsViewState extends State<SettingsView> {
 
   List<Widget> _more(AppTheme t) {
     return [
+      Section('المرشد والصلاحيات', icon: 'info', t: t),
+      Glass(
+        t: t,
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _pill(t, 'افتح المرشد', () {
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => GuideScreen(t: t, onDone: () => Navigator.of(context).pop()),
+              ));
+            }),
+            _pill(t, 'صلاحيات الإشعارات', () => showPermissionSheet(context, t)),
+          ],
+        ),
+      ),
       Section('معلومات', icon: 'info', t: t),
       Glass(
         t: t,

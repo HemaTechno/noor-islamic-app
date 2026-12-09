@@ -89,7 +89,7 @@ class _GuideScreenState extends State<GuideScreen> {
 
     return ListView(
       primary: false,
-      padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 18, 20, 120),
+      padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 18, 20, 40),
       children: [
         Row(
           children: [
@@ -106,7 +106,7 @@ class _GuideScreenState extends State<GuideScreen> {
             Text('مرشد بصيرة', style: TextStyle(color: t.text, fontSize: 20, fontWeight: FontWeight.w700)),
           ],
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: MediaQuery.sizeOf(context).height * 0.07),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -179,7 +179,7 @@ class _GuideScreenState extends State<GuideScreen> {
             ),
           ),
         const SizedBox(height: 10),
-        Text('تقدر ترجع للمرشد في أي وقت من التبويب اللي فوق.',
+        Text('تقدر ترجع للمرشد في أي وقت من الإعدادات ← معلومات.',
             textAlign: TextAlign.center, style: TextStyle(color: t.muted, fontSize: 11, height: 1.63)),
       ],
     );

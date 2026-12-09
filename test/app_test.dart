@@ -16,17 +16,41 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  testWidgets('كل التابات السبعة بتفتح من غير استثناء', (tester) async {
+  testWidgets('كل التابات الستة بتفتح من غير استثناء', (tester) async {
     await SettingsStore.load();
     await phone(tester);
     await tester.pumpWidget(const BaseeraApp());
     await tester.pump(const Duration(milliseconds: 400));
 
-    for (final label in ['القرآن', 'الأذكار', 'أدوات', 'المنبهات', 'الإعدادات', 'مرشد', 'الصلوات']) {
+    for (final label in ['القرآن', 'الأذكار', 'أدوات', 'المنبهات', 'الإعدادات', 'الصلوات']) {
       await tester.tap(find.text(label).last);
       await tester.pump(const Duration(milliseconds: 400));
       expect(tester.takeException(), isNull, reason: 'tab $label');
     }
+  });
+
+  testWidgets('أول تشغيل: المرشد يفتح الأول وبعدها يختفي من الشريط', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await SettingsStore.load();
+    await phone(tester);
+    await tester.pumpWidget(const BaseeraApp());
+    await tester.pump(const Duration(milliseconds: 600));
+
+    // The guide is the first thing on screen and there is no tab bar under it.
+    expect(find.text('المواقيت والأذان'), findsOneWidget);
+    expect(find.text('الصلوات'), findsNothing);
+
+    // Walk the seven steps to the end.
+    for (var i = 0; i < 6; i++) {
+      await tester.tap(find.text('التالي'));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await tester.tap(find.text('خلصت، ودّيني للتطبيق'));
+    await tester.pump(const Duration(milliseconds: 700));
+
+    // The app is up with its six tabs, and the guide is gone from them.
+    expect(find.text('الصلوات'), findsWidgets);
+    expect(find.text('مرشد'), findsNothing);
   });
 
   testWidgets('السبحة بتعد', (tester) async {

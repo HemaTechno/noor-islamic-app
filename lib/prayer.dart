@@ -203,7 +203,8 @@ StreakStats streakStats(Map<String, bool> done, DateTime now) {
     }
     if (n > best) best = n;
   }
-  const labels = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+  // Indexed by DateTime.weekday - 1: Monday .. Sunday.
+  const labels = ['ن', 'ث', 'ر', 'خ', 'ج', 'س', 'ح'];
   final week = <StreakWeek>[];
   for (var i = 6; i >= 0; i--) {
     final d = DateTime(now.year, now.month, now.day).subtract(Duration(days: i));

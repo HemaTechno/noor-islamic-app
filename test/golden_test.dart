@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -48,7 +49,26 @@ void main() {
     qiblaSensors = false;
     audioPlugin = false;
     qiblaTestHeading = 40;
-    SharedPreferences.setMockInitialValues({'guide-seen': true});
+    SharedPreferences.setMockInitialValues({
+      'guide-seen': true,
+      // A real streak, so the streak card is rendered with numbers and not zeros.
+      'prayer-done': jsonEncode(() {
+        final now = DateTime.now();
+        String dk(DateTime d) => '${d.year}-${d.month}-${d.day}';
+        final m = <String, bool>{};
+        for (var back = 1; back <= 6; back++) {
+          final d = now.subtract(Duration(days: back));
+          for (final k in ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) {
+            if (back == 4 && k == 'isha') continue;
+            m['${dk(d)}-$k'] = true;
+          }
+        }
+        for (final k in ['fajr', 'dhuhr']) {
+          m['${dk(now)}-$k'] = true;
+        }
+        return m;
+      }()),
+    });
     await SettingsStore.load();
 
     tester.view.physicalSize = const Size(1080, 2400);
@@ -57,7 +77,23 @@ void main() {
 
     await tester.pumpWidget(const BaseeraApp());
     await tester.pump(const Duration(milliseconds: 500));
+    // The app boots (reads the guide flag) before the prayer screen starts computing,
+    // so wait for the home scroll view rather than a fixed delay.
+    for (var i = 0; i < 20 && find.byType(SingleChildScrollView).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pump(const Duration(milliseconds: 600));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/1_prayer.png'));
+
+    // Home, scrolled down: the streak card, today's hadith, the ayah of the day.
+    await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -520));
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/1b_prayer_cards.png'));
+    await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -520));
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/1c_prayer_ayah.png'));
+    await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, 1040));
+    await tester.pump(const Duration(milliseconds: 400));
 
     // Quran: the mushaf page, then the surah list.
     await tester.tap(find.text('القرآن').last);
@@ -156,7 +192,6 @@ void main() {
       '3_azkar': 'الأذكار',
       '4_tools': 'أدوات',
       '5_reminders': 'المنبهات',
-      '7_guide': 'مرشد',
     }.entries) {
       await tester.tap(find.text(entry.value).last);
       await tester.pump(const Duration(milliseconds: 500));
@@ -174,6 +209,14 @@ void main() {
     await tester.tap(find.text('الإعدادات').last);
     await tester.pump(const Duration(milliseconds: 400));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/6_settings_look.png'));
+    // The guide is no longer a tab: it is opened from settings and closes back.
+    await tester.tap(find.text('معلومات').first);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.scrollUntilVisible(find.text('افتح المرشد'), 300, scrollable: find.byType(Scrollable).first);
+    // The dock sits over the bottom of the list, so lift the row clear of it before tapping.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -180));
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/6e_settings_guide_row.png'));
     for (final entry in {
       '6b_settings_alerts': 'الأذان',
       '6c_settings_times': 'المواقيت',
@@ -290,5 +333,24 @@ void shapes() {
       await tester.pump(const Duration(milliseconds: 300));
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${e.key}.png'));
     }
+  });
+
+  testWidgets('أول تشغيل: المرشد', (tester) async {
+    await _fonts();
+    assetLoader = (p) async => File(p).readAsStringSync();
+    qiblaSensors = false;
+    audioPlugin = false;
+    SharedPreferences.setMockInitialValues({});
+    await SettingsStore.load();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const BaseeraApp());
+    // The guide flag is read after the first frame, so pump until the guide is up.
+    for (var i = 0; i < 10 && find.text('المواقيت والأذان').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/7_guide.png'));
   });
 }

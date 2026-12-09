@@ -6,6 +6,7 @@ import 'location.dart';
 import 'rn_migrate.dart';
 import 'player.dart';
 import 'notifications.dart';
+import 'perm_sheet.dart';
 import 'screens/guide.dart';
 import 'screens/pending.dart';
 import 'screens/azkar.dart';
@@ -95,7 +96,9 @@ class BaseeraApp extends StatefulWidget {
 
 class _BaseeraAppState extends State<BaseeraApp> {
   int _tab = 0;
-  bool _guideSeen = true;
+  // null until the stored flag is read, so the first frame does not flash the app
+  // before the guide opens on a fresh install.
+  bool? _guideSeen;
   late AppTheme _t = themeById(SettingsStore.current.theme);
 
   @override
@@ -122,14 +125,18 @@ class _BaseeraAppState extends State<BaseeraApp> {
   }
 
   Future<void> _boot() async {
+    var seen = true;
     try {
-      final seen = await guideSeen();
+      seen = await guideSeen();
       if (mounted) setState(() => _guideSeen = seen);
     } catch (_) {}
-    try {
-      await Notify.askPermission();
-      await Notify.askExact();
-    } catch (_) {}
+    // A fresh install gets the guide first; the permission sheet follows it.
+    if (seen) {
+      try {
+        await Notify.askPermission();
+        await Notify.askExact();
+      } catch (_) {}
+    }
     try {
       if (await Loc.refresh()) {
         try {
@@ -147,7 +154,6 @@ class _BaseeraAppState extends State<BaseeraApp> {
     (id: 'tools', label: 'أدوات', icon: 'compass'),
     (id: 'reminders', label: 'المنبهات', icon: 'bell'),
     (id: 'settings', label: 'الإعدادات', icon: 'settings'),
-    (id: 'guide', label: 'مرشد', icon: 'info'),
   ];
 
   Widget _screen() {
@@ -157,11 +163,6 @@ class _BaseeraAppState extends State<BaseeraApp> {
         return ToolsScreen(t: t);
       case 'reminders':
         return RemindersScreen(t: t);
-      case 'guide':
-        return GuideScreen(t: t, onDone: () => setState(() {
-              _guideSeen = true;
-              _tab = 0;
-            }));
       case 'quran':
         return QuranTab(t: t);
       case 'azkar':
@@ -216,18 +217,64 @@ class _BaseeraAppState extends State<BaseeraApp> {
       ),
       home: AppBackground(
         t: t,
-        child: Stack(
-          children: [
-            Positioned.fill(child: _screen()),
-            Dock(
-              items: _tabs,
-              index: _tab,
-              t: t,
-              badgeOnGuide: !_guideSeen,
-              onTap: (i) => setState(() => _tab = i),
-            ),
-          ],
-        ),
+        child: Builder(builder: (ctx) {
+          final firstRun = _guideSeen == false;
+          final Widget body = _guideSeen == null
+              ? const SizedBox.shrink()
+              : firstRun
+                  ? GuideScreen(
+                      t: t,
+                      onDone: () async {
+                        await setGuideSeen();
+                        if (!mounted) return;
+                        setState(() {
+                          _guideSeen = true;
+                          _tab = 0;
+                        });
+                        // ctx sits under the MaterialApp, so the sheet has localizations.
+                        if (mounted) await showPermissionSheet(ctx, t);
+                      },
+                    )
+                  : _screen();
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.012),
+                        end: Offset.zero,
+                      ).animate(anim),
+                      child: child,
+                    ),
+                  ),
+                  child: KeyedSubtree(
+                    // Distinct keys per state: AnimatedSwitcher only swaps the child when
+                    // the key changes, so boot / guide / tab each get their own.
+                    key: ValueKey(_guideSeen == null
+                        ? 'boot'
+                        : _guideSeen == false
+                            ? 'guide'
+                            : 'tab-$_tab'),
+                    child: body,
+                  ),
+                ),
+              ),
+              if (!firstRun)
+                Dock(
+                  items: _tabs,
+                  index: _tab,
+                  t: t,
+                  onTap: (i) => setState(() => _tab = i),
+                ),
+            ],
+          );
+        }),
       ),
     );
   }
