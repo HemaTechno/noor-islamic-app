@@ -85,6 +85,9 @@ Never attach the APK; link only. Report to main in short Egyptian Arabic.
   Android work (Kotlin AppWidget + Keystore + shortcut icons) and are NOT ported yet. Say so if asked.
 - Settings: main has 5 home shapes; only ring and list exist here, so the picker offers those two.
 
+- Big data files (quran.json, hadith/*.json) hang under `flutter test` when read through rootBundle.
+  lib/asset_io.dart is the seam: production uses rootBundle, the render tests swap in a file read.
+  Still confirm the files are inside the APK before shipping.
 - QURAN ASSET NOT YET VERIFIED: assets/quran.json (1.4 MB, from scripts/fetch-quran.mjs) is declared in
   pubspec, but `flutter test` hangs when loading it through rootBundle here (jsonDecode itself takes 100ms,
   so it is the test harness, not the data). Before the release, build the APK and confirm the file is inside

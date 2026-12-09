@@ -34,6 +34,7 @@ flutter:
   assets:
     - assets/sounds/
     - assets/quran.json
+    - assets/hadith/
   fonts:
     - family: UI
       fonts:

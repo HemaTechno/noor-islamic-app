@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'dhikr_audio.dart';
+import 'hadith.dart';
 import 'pending.dart';
 import 'salawat.dart';
 import 'tasbih.dart';
@@ -44,6 +45,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 'qibla' => PendingScreen(t: t, title: 'القبلة'),
                 'tasbih' => TasbihView(t: t),
                 'audio' => DhikrAudioView(t: t),
+                    'hadith' => HadithView(t: t),
                     _ => PendingScreen(t: t, title: 'الحديث'),
                   },
                 ),

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:baseera/asset_io.dart';
 import 'package:baseera/main.dart';
 import 'package:baseera/prayer.dart';
 import 'package:baseera/screens/prayer.dart';
@@ -38,6 +39,7 @@ Future<void> _fonts() async {
 void main() {
   testWidgets('لقطات الشاشات', (tester) async {
     await _fonts();
+    assetLoader = (p) async => File(p).readAsStringSync();
     SharedPreferences.setMockInitialValues({'guide-seen': true});
     await SettingsStore.load();
 
@@ -48,6 +50,17 @@ void main() {
     await tester.pumpWidget(const BaseeraApp());
     await tester.pump(const Duration(milliseconds: 500));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/1_prayer.png'));
+
+    // Quran: the mushaf page, then the surah list.
+    await tester.tap(find.text('القرآن').last);
+    for (var i = 0; i < 30 && find.text('المصحف').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/2e_quran_mushaf.png'));
+    await tester.tap(find.text('السور').last);
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/2f_quran_list.png'));
 
     for (final entry in {
       '3_azkar': 'الأذكار',
@@ -92,6 +105,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('الصلاة').last);
     await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.text('الحديث').last);
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/4e_hadith.png'));
+    await tester.tap(find.text('صحيح البخاري').last);
+    for (var i = 0; i < 30 && find.text('الكتب').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/4f_hadith_book.png'));
+    await tester.tap(find.text('بدء الوحي').last);
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/4g_hadith_list.png'));
 
     for (final entry in {'4c_tasbih': 'السبحة', '4d_audio': 'ذكر صوتي'}.entries) {
       await tester.tap(find.text(entry.value).last);

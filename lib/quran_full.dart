@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/services.dart';
+import 'asset_io.dart';
 
 /// The whole Quran, bundled at build time (scripts/fetch-quran.mjs), so reading works offline.
 class Surah {
@@ -32,7 +32,7 @@ class Quran {
 
   static Future<void> load() async {
     if (ready) return;
-    final raw = await rootBundle.loadString('assets/quran.json');
+    final raw = await assetLoader('assets/quran.json');
     final list = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
     surahs = [
       for (final j in list)

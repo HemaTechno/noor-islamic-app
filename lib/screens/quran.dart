@@ -180,9 +180,16 @@ class _MushafState extends State<Mushaf> {
           btn('chevR', () => _go(_page - 1)),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Text('${ar('$_page')} / ${ar('604')}',
-                textDirection: TextDirection.ltr,
-                style: TextStyle(color: t.text, fontSize: 15)),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(ar('$_page'), style: TextStyle(color: t.text, fontSize: 15)),
+                  Text(' / ${ar('604')}', style: TextStyle(color: t.muted, fontSize: 15)),
+                ],
+              ),
+            ),
           ),
           btn('chevL', () => _go(_page + 1)),
         ],
@@ -327,7 +334,7 @@ class _MushafPage extends StatelessWidget {
                   else
                     Text(
                       b.text,
-                      textAlign: TextAlign.justify,
+                      textAlign: TextAlign.right,
                       textDirection: TextDirection.rtl,
                       style: TextStyle(
                         fontFamily: 'AmiriQuran',
