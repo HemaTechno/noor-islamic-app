@@ -4,6 +4,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'dhikr_audio.dart';
 import 'hadith.dart';
+import 'qibla.dart';
 import 'pending.dart';
 import 'salawat.dart';
 import 'tasbih.dart';
@@ -42,7 +43,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 child: ClipRect(
                   child: switch (_tab) {
                 'salawat' => SalawatView(t: t),
-                'qibla' => PendingScreen(t: t, title: 'القبلة'),
+                'qibla' => QiblaView(t: t),
                 'tasbih' => TasbihView(t: t),
                 'audio' => DhikrAudioView(t: t),
                     'hadith' => HadithView(t: t),

@@ -10,6 +10,7 @@ import 'package:baseera/asset_io.dart';
 import 'package:baseera/main.dart';
 import 'package:baseera/prayer.dart';
 import 'package:baseera/screens/prayer.dart';
+import 'package:baseera/screens/qibla.dart';
 import 'package:baseera/settings.dart';
 import 'package:baseera/theme.dart';
 import 'package:baseera/widgets.dart';
@@ -40,6 +41,8 @@ void main() {
   testWidgets('لقطات الشاشات', (tester) async {
     await _fonts();
     assetLoader = (p) async => File(p).readAsStringSync();
+    qiblaSensors = false;
+    qiblaTestHeading = 40;
     SharedPreferences.setMockInitialValues({'guide-seen': true});
     await SettingsStore.load();
 
@@ -118,6 +121,10 @@ void main() {
     await tester.tap(find.text('بدء الوحي').last);
     await tester.pump(const Duration(milliseconds: 400));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/4g_hadith_list.png'));
+
+    await tester.tap(find.text('القبلة').last);
+    await tester.pump(const Duration(milliseconds: 600));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/4h_qibla.png'));
 
     for (final entry in {'4c_tasbih': 'السبحة', '4d_audio': 'ذكر صوتي'}.entries) {
       await tester.tap(find.text(entry.value).last);

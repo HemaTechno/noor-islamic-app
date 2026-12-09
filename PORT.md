@@ -45,7 +45,7 @@ widgets + route from notification), installPing, doneSync, ota/remote, autostart
       dhikr audio (his own dhikr_1..3 recordings, assembled from assets/b64)
 - [ ] Prayer: 5 home shapes, iqama countdown, pre-alert, lock question, nudge, prayer-done map + streak
 - [x] Azkar: category grid + detail with per-dhikr counters, daily reset (lib/screens/azkar.dart)
-- [ ] Tools: hadith (6 books JSON, needs scripts/fetch-hadith.mjs output), qibla (sensors_plus + Kaaba paint)
+- [x] Tools: hadith, qibla (sensors_plus, tilt-compensated heading, drawn Kaaba, manual offset)
 - [x] Tools: tasbih, salawat, dhikr audio
 - [ ] Reminders
 - [ ] Quran: list, mushaf, audio (19 reciters), tarteel
