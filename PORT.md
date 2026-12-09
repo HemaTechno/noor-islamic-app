@@ -371,3 +371,16 @@ widget through the `style` block of the `widget-v1` JSON:
 - The about screen printed a hardcoded 0.7.2/253 while the build was 0.7.4/255. It now reads
   `appVersion`/`appBuild`, and `test/version_test.dart` fails if they drift from pubspec.
 - pubspec still says 0.7.4+255: bump to 0.7.5+256 only when main says ship.
+
+## Hand-written values swept (unreleased)
+Class of bug: a number or name typed into the code that should come from state.
+- About screen version/build: was 0.7.2/253 in code while shipping 0.7.4/255 → `appVersion`/`appBuild`
+  plus `test/version_test.dart` against pubspec.
+- City: `Loc.label` (typed name → «موقعك الحالي» → القاهرة) instead of a fixed string; the home
+  source note and the widget both read it.
+- Streak card: `/٥` and `5 - doneToday` → `fardKeys.length`.
+- Surah count: four `114` literals in the player → `surahs.length`.
+- Mushaf pages: `List.generate(605, …)` → built from the data's last page, and the page counter
+  shows `Quran.pages.length - 1` instead of a typed `604`.
+- The ayah card printed a like count of «١» that never changed → the heart is a private mark now,
+  no invented tally.

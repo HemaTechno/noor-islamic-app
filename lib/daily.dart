@@ -5,7 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'asset_io.dart';
 import 'icons.dart';
-import 'prayer.dart' show StreakStats;
+import 'prayer.dart' show StreakStats, fardKeys;
 import 'theme.dart';
 import 'util.dart';
 import 'widgets.dart';
@@ -192,10 +192,7 @@ class _AyahOfDayCardState extends State<AyahOfDayCard> {
                             child: Row(
                               children: [
                                 AppIcon('heart', size: 21, color: _liked ? const Color(0xFFF0506E) : t.muted),
-                                if (_liked) ...[
-                                  const SizedBox(width: 3),
-                                  Text(ar('1'), style: const TextStyle(color: Color(0xFFF0506E), fontSize: 12)),
-                                ],
+                                // No counter: the heart is a private mark, not a tally we do not have.
                               ],
                             ),
                           ),
@@ -289,7 +286,7 @@ class PrayerStreakCard extends StatelessWidget {
                 Container(width: 1, height: 34, color: t.glassBorder),
                 box(
                   AppIcon('checkCircle', size: 20, color: t.text),
-                  '${ar('${stats.doneToday}')}/٥',
+                  '${ar('${stats.doneToday}')}/${ar('${fardKeys.length}')}',
                   t.text,
                   'صلوات اليوم',
                 ),
@@ -369,7 +366,7 @@ class PrayerStreakCard extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               stats.cur > 0
-                  ? 'كمّل ${ar('${5 - stats.doneToday}')} كمان النهاردة عشان السلسلة تكمل'
+                  ? 'كمّل ${ar('${fardKeys.length - stats.doneToday}')} كمان النهاردة عشان السلسلة تكمل'
                   : 'علّم على الصلوات الخمس بعد ما تصلّيها عشان تبدأ سلسلتك',
               style: TextStyle(color: t.muted, fontSize: 12),
             ),

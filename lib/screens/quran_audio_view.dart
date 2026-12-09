@@ -16,6 +16,7 @@ import '../theme.dart';
 import '../util.dart';
 import '../widgets.dart';
 import '../clock.dart';
+import '../quran_data.dart' as qd;
 
 /// Render tests only: shows the player bar with a fake position, without a player.
 int? quranTestPlaying;
@@ -195,7 +196,7 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       pl.skipToNext();
       return;
     }
-    final n = _cur == 0 ? 1 : (_cur % 114) + 1;
+    final n = _cur == 0 ? 1 : (_cur % qd.surahs.length) + 1;
     _play(n);
   }
 
@@ -205,7 +206,7 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       pl.skipToPrevious();
       return;
     }
-    final n = _cur <= 1 ? 114 : _cur - 1;
+    final n = _cur <= 1 ? qd.surahs.length : _cur - 1;
     _play(n);
   }
 
@@ -268,7 +269,7 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       _stopBulk = true;
       return;
     }
-    final left = 114 - _downloaded.length;
+    final left = qd.surahs.length - _downloaded.length;
     if (left <= 0) {
       _toast('كل السور محفوظة على الجهاز للشيخ ده');
       return;
@@ -285,7 +286,7 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       _bulkAt = (done: 0, total: left);
     });
     var done = 0;
-    for (var n = 1; n <= 114; n++) {
+    for (var n = 1; n <= qd.surahs.length; n++) {
       if (_stopBulk) break;
       if (_downloaded.contains(n)) continue;
       try {

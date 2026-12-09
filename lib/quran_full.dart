@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'asset_io.dart';
 
 /// The whole Quran, bundled at build time (scripts/fetch-quran.mjs), so reading works offline.
+/// Pages in the standard Madani mushaf, the fallback before the page data loads.
+const int mushafPages = 604;
+
 class Surah {
   final int n;
   final String name;
@@ -45,7 +48,15 @@ class Quran {
           juz: ((j['juz'] as List?) ?? const []).cast<int>(),
         ),
     ];
-    final p = List.generate(605, (_) => <({Surah s, int a})>[]);
+    // The page count comes from the data, never a hand-typed 604: the array is
+    // built to the last page the ayah table actually uses.
+    var maxPage = 1;
+    for (final s in surahs) {
+      for (final pg in s.pages) {
+        if (pg > maxPage) maxPage = pg;
+      }
+    }
+    final p = List.generate(maxPage + 1, (_) => <({Surah s, int a})>[]);
     for (final s in surahs) {
       for (var a = 0; a < s.ayahs.length; a++) {
         final page = a < s.pages.length ? s.pages[a] : 0;

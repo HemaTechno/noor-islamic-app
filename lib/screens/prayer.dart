@@ -306,8 +306,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
       sourceNote: _source == 'gps'
           ? ''
           : _source == 'saved'
-          ? 'آخر موقع محفوظ'
-          : 'الموقع غير متاح، تم استخدام القاهرة',
+          ? 'آخر موقع محفوظ: ${Loc.label}'
+          : 'الموقع غير متاح، تم استخدام ${Loc.label}',
     );
 
     final body = switch (st.homeShape) {

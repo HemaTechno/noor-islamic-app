@@ -197,7 +197,8 @@ class _MushafState extends State<Mushaf> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(ar('$_page'), style: TextStyle(color: t.text, fontSize: 15)),
-                  Text(' / ${ar('604')}', style: TextStyle(color: t.muted, fontSize: 15)),
+                  Text(' / ${ar('${Quran.pages.isEmpty ? mushafPages : Quran.pages.length - 1}')}',
+                      style: TextStyle(color: t.muted, fontSize: 15)),
                 ],
               ),
             ),
