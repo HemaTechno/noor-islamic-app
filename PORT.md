@@ -402,3 +402,19 @@ Class of bug: a number or name typed into the code that should come from state.
   Rendered at 320dp with a 135% font (`11b_hijri_card_narrow.png`) to prove nothing clips.
 - The card carries the arch from `assets/logo_mark.png` (the mark without the wordmark, cut from
   logo.png) small on the left, balancing the crescent.
+
+## ويدجت واحدة: العدّاد + التلاوة (مرحلة ٠.٧.٥)
+
+- القرار: ويدجت واحدة بدل اتنين. العدّاد هو البطل، وتحته سطر واحد «هجري · ميلادي · المكان»،
+  وسطر صغير لاسم الشيخ والسورة، وخمسة أزرار في صف واحد متساوي المسافات:
+  الشيخ السابق / السورة السابقة / تشغيل-إيقاف / السورة التالية / الشيخ التالي.
+  الضغط على جسم الويدجت يفتح شاشة الذكر الصوتي جوه التطبيق.
+- `lib/widget_now.dart` هو الرسم المرجعي للويدجت بالـdp الحقيقي (٤×٢ = ٣٢٨×١٥٢، ٤×٤ = ٣٢٨×٣٢٨).
+  الـlayout الأصلي في `android/app/src/main/res/layout/` لازم يطابق هذا الملف سطر بسطر،
+  وأي تعديل في المقاسات يتم هنا الأول وبعده في الـXML.
+- علامة «الله» المائية: `assets/calligraphy_allah.png` (خط الرقعة، كريمي، شفاف، مقصوص على الحبر)،
+  شفافية ٥.٥٪ ومرفوعة لفوق شوية عشان الأرقام تفضل نضيفة. مش صورة من النت.
+- العدّاد لازم `textDirection: ltr` (وفي الـXML `android:textDirection="ltr"`)،
+  وإلا الـbidi بيقلب الدقايق والثواني في جملة عربية.
+- الكعبة في شاشة القبلة: `assets/kaaba.png` رسم نضيف بمحيط ذهبي (مش صورة فوتوغرافية، مفيش أشخاص،
+  شغال أوفلاين)، نفس مكان وحجم المكعب القديم، والحلقة لسه تحتها لما تكون في اتجاه القبلة.

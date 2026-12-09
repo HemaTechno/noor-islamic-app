@@ -326,7 +326,8 @@ class _DialPainter extends CustomPainter {
       o.delta != delta || o.showNeedle != showNeedle || o.aligned != aligned || o.t != t;
 }
 
-/// The Kaaba itself, drawn: a lit cube with the gold band, and soft rings when you are facing it.
+/// The Kaaba: a clean bundled illustration (no photo, works offline) sitting at the top of the
+/// dial, with soft rings when you are facing it.
 class _Kaaba extends StatelessWidget {
   final bool rings;
   final AppTheme t;
@@ -345,7 +346,13 @@ class _Kaaba extends StatelessWidget {
               size: const Size(160, 120),
               painter: _RingPainter(t: t),
             ),
-          AppIcon('cube', size: 62, color: t.gold),
+          Image.asset(
+            'assets/kaaba.png',
+            width: 76,
+            height: 66,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.high,
+          ),
         ],
       ),
     );

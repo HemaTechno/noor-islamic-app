@@ -44,6 +44,8 @@ flutter:
     - assets/icons/
     - assets/logo.png
     - assets/logo_mark.png
+    - assets/calligraphy_allah.png
+    - assets/kaaba.png
     - assets/hadith/
   fonts:
     - family: UI

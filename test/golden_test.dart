@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:baseera/app_icon.dart';
 import 'package:baseera/card_share.dart';
+import 'package:baseera/widget_now.dart';
 import 'package:baseera/clock.dart';
 import 'package:baseera/asset_io.dart';
 import 'package:baseera/audio.dart';
@@ -268,6 +269,11 @@ void main() {
 
     await tester.tap(find.text('القبلة').last);
     await tester.pump(const Duration(milliseconds: 600));
+    await tester.runAsync(() async {
+      await precacheImage(
+          const AssetImage('assets/kaaba.png'), tester.element(find.byType(MaterialApp)));
+    });
+    await tester.pump(const Duration(milliseconds: 200));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/4h_qibla.png'));
 
     for (final entry in {'4c_tasbih': 'السبحة', '4d_audio': 'ذكر صوتي'}.entries) {
@@ -438,6 +444,64 @@ void shapes() {
     await tester.tap(find.text('الأذان').last);
     await tester.pump(const Duration(milliseconds: 500));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/16_settings_sound.png'));
+  });
+
+  testWidgets('ويدجت الصلاة والتلاوة ٤×٢ و٤×٤', (tester) async {
+    await _fonts();
+    final th = themeById('nest');
+    const reciter = 'مشاري راشد العفاسي';
+    const surah = 'سورة الكهف';
+    Widget frame(Widget child, double w, double h) => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(fontFamily: 'UI'),
+          home: Material(
+            color: Colors.transparent,
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: AppBackground(
+                t: th,
+                child: Center(child: child),
+              ),
+            ),
+          ),
+        );
+    Widget widgetAt(double w, double h, {bool big = false}) => frame(
+          NowWidgetPreview(
+            t: th,
+            width: w,
+            height: h,
+            prayer: 'المغرب',
+            countdown: '٠١:٠٩',
+            hijri: '١٥ رمضان ١٤٤٦',
+            greg: '١٥ مارس ٢٠٢٥',
+            place: 'القاهرة',
+            reciter: reciter,
+            surah: surah,
+            big: big,
+          ),
+          w,
+          h,
+        );
+
+    tester.view.physicalSize = const Size(1000, 560);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(widgetAt(328, 152));
+    await tester.runAsync(() async {
+      await precacheImage(const AssetImage('assets/calligraphy_allah.png'),
+          tester.element(find.byType(NowWidgetPreview)));
+    });
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/17_widget_4x2.png'));
+
+    tester.view.physicalSize = const Size(1000, 1000);
+    await tester.pumpWidget(widgetAt(328, 328, big: true));
+    await tester.runAsync(() async {
+      await precacheImage(const AssetImage('assets/calligraphy_allah.png'),
+          tester.element(find.byType(NowWidgetPreview)));
+    });
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/18_widget_4x4.png'));
   });
 
   testWidgets('شيت المشاركة', (tester) async {
