@@ -63,6 +63,7 @@ void main() {
           elapsed: '00:52',
           compact: true,
           rich: true,
+          avatarAsset: 'assets/reciters/alafasy.jpg',
         ),
       ));
       await tester.runAsync(() async {

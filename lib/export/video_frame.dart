@@ -30,6 +30,12 @@ class VideoFrame extends StatelessWidget {
   /// النسخة الكاملة: بانر ورا، صورة القارئ، زرار التشغيل، وشريط تقدم واضح.
   final bool rich;
 
+  /// صورة القارئ، لو فيه صورة مرخّصة له. من غيرها بتفضل دايرة بعلامة التطبيق.
+  final String? avatarAsset;
+
+  /// صورة البانر اللي ورا الكارت.
+  final String bannerAsset;
+
   const VideoFrame({
     super.key,
     required this.t,
@@ -44,6 +50,8 @@ class VideoFrame extends StatelessWidget {
     this.showMark = true,
     this.compact = false,
     this.rich = false,
+    this.avatarAsset,
+    this.bannerAsset = 'assets/banner_desert.jpg',
   });
 
   @override
@@ -64,15 +72,23 @@ class VideoFrame extends StatelessWidget {
         decoration: bg,
         child: Stack(
           children: [
-            // بانر خفيف ورا الكارت، مش ورا الكلام نفسه
-            Positioned(
-              left: s(120),
-              right: s(120),
-              top: s(56),
-              child: Opacity(
-                opacity: 0.13,
-                child: Image.asset('assets/calligraphy_allah.png',
-                    height: s(360), fit: BoxFit.contain),
+            // بانر بصورة طبيعية، متعتمة قوي عشان الآية تفضل هي الواضحة
+            Positioned.fill(
+              child: Image.asset(bannerAsset, fit: BoxFit.cover),
+            ),
+            Positioned.fill(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      t.bgTop.withValues(alpha: 0.82),
+                      t.bgMid.withValues(alpha: 0.93),
+                      t.bgBottom.withValues(alpha: 0.97),
+                    ],
+                  ),
+                ),
               ),
             ),
             Center(child: _richBar(s)),
@@ -217,9 +233,14 @@ class VideoFrame extends StatelessWidget {
                   color: t.gold.withValues(alpha: 0.10),
                   border: Border.all(color: t.gold, width: s(3)),
                 ),
-                child: Center(
-                  child: Image.asset('assets/logo_mark.png',
-                      width: s(62), filterQuality: FilterQuality.high),
+                child: ClipOval(
+                  child: avatarAsset == null
+                      ? Center(
+                          child: Image.asset('assets/logo_mark.png',
+                              width: s(62), filterQuality: FilterQuality.high),
+                        )
+                      : Image.asset(avatarAsset!,
+                          width: s(96), height: s(96), fit: BoxFit.cover),
                 ),
               ),
               SizedBox(width: s(18)),
@@ -288,6 +309,11 @@ class VideoFrame extends StatelessWidget {
                   ),
                 ),
               ),
+              SizedBox(width: s(16)),
+              Image.asset('assets/logo_mark.png', width: s(34), filterQuality: FilterQuality.high),
+              SizedBox(width: s(8)),
+              Text('بصيرة',
+                  style: TextStyle(fontFamily: 'UI', color: t.muted, fontSize: s(22))),
             ],
           ),
         ],

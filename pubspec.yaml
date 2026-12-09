@@ -45,6 +45,8 @@ flutter:
     - assets/tafsir.json
     - assets/icons/
     - assets/logo.png
+    - assets/banner_desert.jpg
+    - assets/reciters/
     - assets/logo_mark.png
     - assets/calligraphy_allah.png
     - assets/kaaba.png
