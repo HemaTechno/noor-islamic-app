@@ -56,27 +56,37 @@ void main() {
                 child: Container(
                 padding: const EdgeInsetsDirectional.fromSTEB(12, 9, 12, 10),
                 decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(18)),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        ClipOval(
-                          child: Image(
-                              image: MemoryImage(File('assets/logo.png').readAsBytesSync()),
-                              width: 24,
-                              height: 24,
-                              fit: BoxFit.cover),
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(child: label('الصلاة القادمة', 11, gold)),
-                      ],
+                    Expanded(
+                      child: Row(
+                        children: [
+                          ClipOval(
+                            child: Image(
+                                image: MemoryImage(File('assets/logo.png').readAsBytesSync()),
+                                width: 26,
+                                height: 26,
+                                fit: BoxFit.cover),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                label('الصلاة القادمة', 11, gold),
+                                const SizedBox(height: 2),
+                                label('الفجر · الساعة ٥:١٠ ص', 14, cream, bold: true),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 3),
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 33),
-                      child: label('الفجر · الساعة ٥:١٠ ص', 14, cream, bold: true),
+                    const SizedBox(width: 14),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: label('4:21:20', 17, cream, bold: true),
                     ),
                   ],
                 ),

@@ -35,6 +35,22 @@ class MiniPlayer extends StatelessWidget {
           borderRadius: BorderRadius.circular(ds.radiusPill - 4),
           child: Stack(
             children: [
+              // اسم السورة محفور ورا الشريط وهو واقف بس: لما الكلام يشتغل بيتشال
+              // عشان ما يتخانقش مع كلمات الآية.
+              if (!playing)
+                Positioned(
+                  right: -4,
+                  top: -18,
+                  child: Text(
+                    d.surahName,
+                    style: TextStyle(
+                      fontFamily: 'Amiri', fontWeight: FontWeight.w700,
+                      fontSize: 64,
+                      height: 1,
+                      color: t.gold.withValues(alpha: 0.08),
+                    ),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 9, 10, 10),
                 child: Column(

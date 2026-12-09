@@ -73,6 +73,11 @@ object PrayerNotif {
                 else "${WidgetData.label(n.first)} · الساعة $label"
             )
 
+            // The card's own countdown: the system ticks it, seconds and all, without us.
+            val base = SystemClock.elapsedRealtime() + (n.second - System.currentTimeMillis())
+            rv.setChronometer(R.id.ns_timer, base, null, true)
+            if (Build.VERSION.SDK_INT >= 24) rv.setChronometerCountDown(R.id.ns_timer, true)
+
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, STATUS_CHANNEL)
             else Notification.Builder(ctx)
             b.setSmallIcon(R.drawable.ic_notification)
@@ -119,11 +124,8 @@ object PrayerNotif {
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, IQAMA_CHANNEL)
             else Notification.Builder(ctx)
             b.setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("الصلاة القادمة")
-                .setContentText(
-                    if (label.isEmpty()) WidgetData.label(n.first)
-                    else "${WidgetData.label(n.first)} · الساعة $label"
-                )
+                .setContentTitle("حان الآن وقت الصلاة")
+                .setContentText("صلاة $prayer · الإقامة بعد")
                 .setStyle(Notification.DecoratedCustomViewStyle())
                 .setCustomContentView(rv)
                 .setContentIntent(open(ctx))
