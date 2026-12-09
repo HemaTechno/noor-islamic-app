@@ -984,7 +984,13 @@ class _RibbonPainter extends CustomPainter {
 // ── السور ───────────────────────────────────────────────────────────────────
 class SurahList extends StatefulWidget {
   final AppTheme t;
-  const SurahList({super.key, required this.t});
+
+  /// Extra room under the list, for whatever floats over the page's bottom edge.
+  final double extraBottom;
+
+  /// Extra room above the first row, under the tabs.
+  final double extraTop;
+  const SurahList({super.key, required this.t, this.extraBottom = 0, this.extraTop = 0});
 
   @override
   State<SurahList> createState() => _SurahListState();
@@ -1029,7 +1035,8 @@ class _SurahListState extends State<SurahList> {
     if (_open != null) return _reader(t, _open!);
     return ListView(
       primary: false,
-      padding: EdgeInsets.fromLTRB(16, topPad(context) + ds.bar + 30, 16, 150),
+      padding: EdgeInsets.fromLTRB(
+          16, topPad(context) + ds.bar + 30 + widget.extraTop, 16, 150 + widget.extraBottom),
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.center,

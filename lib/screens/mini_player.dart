@@ -20,7 +20,8 @@ class MiniPlayer extends StatelessWidget {
         width: width,
         constraints: const BoxConstraints(maxWidth: 460),
         decoration: BoxDecoration(
-          color: t.tabBg,
+          // مصمت مش شفاف: اللي وراه قايمة سور، ومش صح إن كلامها يبان تحت آية.
+          color: t.tabBg.withValues(alpha: 1),
           borderRadius: BorderRadius.circular(ds.radiusPill - 4),
           border: Border.all(color: t.glassBorder),
           boxShadow: [
@@ -34,20 +35,22 @@ class MiniPlayer extends StatelessWidget {
           borderRadius: BorderRadius.circular(ds.radiusPill - 4),
           child: Stack(
             children: [
-              // اسم السورة محفور ورا الشريط، زي ما هو محفور ورا النص في الشاشة الكبيرة.
-              Positioned(
-                right: -4,
-                top: -18,
-                child: Text(
-                  d.surahName,
-                  style: TextStyle(
-                    fontFamily: 'Ruqaa',
-                    fontSize: 64,
-                    height: 1,
-                    color: t.gold.withValues(alpha: 0.08),
+              // اسم السورة محفور ورا الشريط وهو واقف بس: لما الكلام يشتغل بيتشال
+              // عشان ما يتخانقش مع كلمات الآية.
+              if (!playing)
+                Positioned(
+                  right: -4,
+                  top: -18,
+                  child: Text(
+                    d.surahName,
+                    style: TextStyle(
+                      fontFamily: 'Ruqaa',
+                      fontSize: 64,
+                      height: 1,
+                      color: t.gold.withValues(alpha: 0.08),
+                    ),
                   ),
                 ),
-              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 9, 10, 10),
                 child: Column(
@@ -78,19 +81,11 @@ class MiniPlayer extends StatelessWidget {
                         _tap(AppIcon('download', size: 15, color: t.muted), t, 30),
                       ],
                     ),
+                    // الآية كاملة في سطرين، والكلمة اللي بتتقرأ بالذهبي. القص ممنوع في آية،
+                    // فلو لسه مش داخلة بنفتّح آخرها بدل ما نقطعها.
                     if (playing) ...[
-                      const SizedBox(height: 4),
-                      SizedBox(
-                        height: 40,
-                        width: double.infinity,
-                        child: ClipRect(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: wordsOf(d, t.text, t.gold, 15.5,
-                                align: TextAlign.start, height: 1.5, maxLines: 1),
-                          ),
-                        ),
-                      ),
+                      const SizedBox(height: 6),
+                      SizedBox(width: double.infinity, child: _ayah()),
                     ],
                     const SizedBox(height: 8),
                     Row(
@@ -128,6 +123,30 @@ class MiniPlayer extends StatelessWidget {
       ),
     );
   }
+
+  Widget _ayah() => LayoutBuilder(builder: (ctx, c) {
+        final probe = TextPainter(
+          text: TextSpan(
+              text: d.ayahText,
+              style: const TextStyle(fontFamily: 'AmiriQuran', fontSize: 14, height: 1.6)),
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.start,
+          maxLines: 2,
+        )..layout(maxWidth: c.maxWidth);
+        final words = wordsOf(d, t.text, t.gold, 14,
+            align: TextAlign.start, height: 1.6, maxLines: 2);
+        if (!probe.didExceedMaxLines) return words;
+        return ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (r) => const LinearGradient(
+            begin: AlignmentDirectional.centerStart,
+            end: AlignmentDirectional.centerEnd,
+            colors: [Colors.white, Color(0x00FFFFFF)],
+            stops: [0.84, 1],
+          ).createShader(r),
+          child: words,
+        );
+      });
 
   Widget _tap(Widget child, AppTheme t, double size, {bool solid = false}) => Container(
         width: size,
