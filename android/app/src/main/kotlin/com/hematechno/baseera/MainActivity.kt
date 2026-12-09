@@ -17,6 +17,8 @@ import android.os.Bundle
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.util.concurrent.Executors
 
 /// AudioServiceActivity keeps the recitation service alive across configuration changes and
 /// lets the media notification reopen the app. The widget channel is the only other native bit.
@@ -52,6 +54,10 @@ class MainActivity : AudioServiceActivity() {
     // The adhan screen tells us when it is up; while it is, the volume keys stop the adhan
     // instead of changing the volume.
     private var adhanShowing = false
+    private val videoExec = Executors.newSingleThreadExecutor()
+    private var encoder: VideoEncoder? = null
+    private var videoOut: File? = null
+
     private var adhanChannel: MethodChannel? = null
     /// A «±٣٠» tap on the player widget before the app was up: held until Dart asks for it.
     private var pendingSeek = 0L
@@ -202,6 +208,72 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // حفظ فيديو التلاوة: الصور بتيجي من فلاتر، والترميز والحفظ هنا.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/video")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "durations" -> {
+                        val paths = call.argument<List<String>>("paths") ?: emptyList()
+                        videoExec.execute { result.success(VideoEncoder.durations(paths)) }
+                    }
+                    "begin" -> {
+                        val w = call.argument<Int>("width") ?: 1080
+                        val h = call.argument<Int>("height") ?: 1920
+                        val fps = call.argument<Int>("fps") ?: 30
+                        val audio = call.argument<List<String>>("audio") ?: emptyList()
+                        val name = call.argument<String>("name") ?: "baseera"
+                        videoExec.execute {
+                            try {
+                                encoder?.cancel()
+                                val out = File(cacheDir, "$name.mp4")
+                                val enc = VideoEncoder(w, h, fps)
+                                val seconds = enc.prepareAudio(audio, out)
+                                enc.start(out)
+                                encoder = enc
+                                videoOut = out
+                                runOnUiThread { result.success(seconds) }
+                            } catch (e: Throwable) {
+                                encoder = null
+                                runOnUiThread { result.error("video", e.message ?: "failed", null) }
+                            }
+                        }
+                    }
+                    "frame" -> {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        videoExec.execute {
+                            try {
+                                if (bytes != null) encoder?.frame(bytes)
+                                runOnUiThread { result.success(true) }
+                            } catch (e: Throwable) {
+                                runOnUiThread { result.error("video", e.message ?: "failed", null) }
+                            }
+                        }
+                    }
+                    "finish" -> {
+                        val name = call.argument<String>("name") ?: "baseera"
+                        videoExec.execute {
+                            val saved = try {
+                                val enc = encoder ?: return@execute
+                                val out = videoOut ?: return@execute
+                                enc.finish(out)
+                                encoder = null
+                                saveVideo(out, name)
+                            } catch (e: Throwable) {
+                                false
+                            }
+                            runOnUiThread { result.success(saved) }
+                        }
+                    }
+                    "cancel" -> {
+                        videoExec.execute {
+                            encoder?.cancel()
+                            encoder = null
+                            runOnUiThread { result.success(true) }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         // The launcher icon is an activity-alias per occasion; exactly one is enabled at a time.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/icon")
             .setMethodCallHandler { call, result ->
@@ -254,6 +326,32 @@ class MainActivity : AudioServiceActivity() {
             file.writeText(text)
             true
         }
+    } catch (e: Exception) {
+        false
+    }
+
+    /// Puts the MP4 in the phone's gallery (Movies/Baseera) through MediaStore.
+    private fun saveVideo(file: File, name: String): Boolean = try {
+        if (!file.exists() || file.length() < 1024) return false
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.mp4")
+            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Baseera")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+        }
+        val uri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+            ?: return false
+        contentResolver.openOutputStream(uri)?.use { out ->
+            file.inputStream().use { it.copyTo(out) }
+        } ?: return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            values.clear()
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+            contentResolver.update(uri, values, null, null)
+        }
+        true
     } catch (e: Exception) {
         false
     }

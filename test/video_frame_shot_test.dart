@@ -26,50 +26,49 @@ Future<void> _fonts() async {
 }
 
 void main() {
-  testWidgets('إطار الفيديو ١٠٨٠×١٩٢٠', (tester) async {
+  testWidgets('إطار الفيديو: نسختين بمقاس الشريط', (tester) async {
     await _fonts();
     assetLoader = (p) async => File(p).readAsStringSync();
     await Quran.load();
-    tester.view.physicalSize = const Size(1080, 1920);
-    tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final t = themeById('nest');
     final s = Quran.surahs[66]; // الملك
     final words = s.ayahs[2].replaceAll('\ufeff', '').trim().split(RegExp(r'\s+'));
 
-    await tester.pumpWidget(MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(fontFamily: 'UI', useMaterial3: true, brightness: Brightness.dark),
-      builder: (ctx, c) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: DefaultTextStyle(
-          style: TextStyle(fontFamily: 'UI', fontFamilyFallback: const ['Amiri'], color: t.text),
-          child: MediaQuery(
-              data: MediaQuery.of(ctx).copyWith(textScaler: const TextScaler.linear(1)),
-              child: c!),
+    Future<void> shot(Size size, String name) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(fontFamily: 'UI', useMaterial3: true, brightness: Brightness.dark),
+        builder: (ctx, c) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: DefaultTextStyle(
+            style:
+                TextStyle(fontFamily: 'UI', fontFamilyFallback: const ['Amiri'], color: t.text),
+            child: MediaQuery(
+                data: MediaQuery.of(ctx).copyWith(textScaler: const TextScaler.linear(1)),
+                child: c!),
+          ),
         ),
-      ),
-      home: VideoFrame(
-        t: t,
-        surahName: 'سورة الملك',
-        reciterName: 'مشاري راشد العفاسي',
-        words: words,
-        activeWord: 3,
-        ayahNumber: 3,
-        ayahCount: 30,
-        progress: 0.18,
-        elapsed: '00:52',
-      ),
-    ));
-    await tester.runAsync(() async {
-      for (final e in tester.allElements) {
-        final w = e.widget;
-        if (w is Image) {
-          await precacheImage(w.image, e);
-        }
-      }
-    });
-    await tester.pump(const Duration(milliseconds: 300));
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/vx_frame.png'));
+        home: VideoFrame(
+          t: t,
+          surahName: 'سورة الملك',
+          reciterName: 'مشاري راشد العفاسي',
+          words: words,
+          activeWord: -1,
+          ayahNumber: 3,
+          ayahCount: 30,
+          progress: 0.18,
+          elapsed: '00:52',
+          compact: true,
+        ),
+      ));
+      await tester.pump(const Duration(milliseconds: 300));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+    }
+
+    await shot(const Size(1080, 1920), 'vx_a');
+    await shot(const Size(1080, 1080), 'vx_b');
   });
 }

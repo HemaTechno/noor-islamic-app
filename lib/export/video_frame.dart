@@ -23,6 +23,9 @@ class VideoFrame extends StatelessWidget {
   final String elapsed;
   final bool showMark;
 
+  /// وضع الشريط: نفس مقاسات المشغل الصغير، مش كلام كبير ماكل الكادر.
+  final bool compact;
+
   const VideoFrame({
     super.key,
     required this.t,
@@ -35,6 +38,7 @@ class VideoFrame extends StatelessWidget {
     required this.progress,
     required this.elapsed,
     this.showMark = true,
+    this.compact = false,
   });
 
   @override
@@ -42,6 +46,15 @@ class VideoFrame extends StatelessWidget {
     final w = MediaQuery.of(context).size.width;
     final scale = w / 1080.0;
     double s(double v) => v * scale;
+    final bg = BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [t.bgTop, t.bgMid, t.bgBottom],
+        stops: const [0, 0.55, 1],
+      ),
+    );
+    if (compact) return DecoratedBox(decoration: bg, child: _bar(s));
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -148,6 +161,73 @@ class VideoFrame extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// الشريط زي ما هو في التطبيق: اسم السورة والقارئ، الآية كاملة بمقاس صغير،
+  /// شريط تقدم والوقت. الكلمة مش متلوّنة لوحدها: التلوين للآية كلها، لأن توقيت
+  /// الكلمة الواحدة مش مقيس من التسجيل.
+  Widget _bar(double Function(double) s) {
+    return Center(
+      child: Container(
+        margin: EdgeInsets.symmetric(horizontal: s(44)),
+        padding: EdgeInsets.fromLTRB(s(26), s(22), s(26), s(24)),
+        decoration: BoxDecoration(
+          color: t.tabBg.withValues(alpha: 1),
+          borderRadius: BorderRadius.circular(s(40)),
+          border: Border.all(color: t.glassBorder, width: s(2)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text(surahName,
+                    style: TextStyle(fontFamily: 'Ruqaa', color: t.gold, fontSize: s(46))),
+                SizedBox(width: s(14)),
+                Text(reciterName,
+                    style: TextStyle(fontFamily: 'UI', color: t.muted, fontSize: s(24))),
+                const Spacer(),
+                Text(_arStr(elapsed),
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                        fontFamily: 'UI',
+                        color: t.muted,
+                        fontSize: s(24),
+                        fontFeatures: const [ui.FontFeature.tabularFigures()])),
+              ],
+            ),
+            SizedBox(height: s(14)),
+            Directionality(
+              textDirection: TextDirection.rtl,
+              child: Text(
+                words.join(' '),
+                textAlign: TextAlign.start,
+                style: TextStyle(
+                  fontFamily: 'AmiriQuran',
+                  color: t.gold,
+                  fontSize: s(40),
+                  height: 1.6,
+                ),
+              ),
+            ),
+            SizedBox(height: s(18)),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(s(4)),
+              child: Stack(
+                children: [
+                  Container(height: s(7), color: t.text.withValues(alpha: 0.12)),
+                  FractionallySizedBox(
+                    widthFactor: progress.clamp(0.0, 1.0),
+                    child: Container(height: s(7), color: t.gold),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
