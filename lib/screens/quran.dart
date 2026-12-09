@@ -700,7 +700,10 @@ class _MushafPageState extends State<_MushafPage> {
     final marked = widget.marked;
     final items = page < Quran.pages.length ? Quran.pages[page] : const <({Surah s, int a})>[];
     // The page is paper: warm cream in the light themes, deep ink in the dark ones.
-    final paper = t.light ? const Color(0xFFF8F2E1) : const Color(0xFF101A16);
+    // The page is tinted by the theme it sits in: warm cream in the light ones, and a
+    // paper that takes its cast from the theme's own background in the dark ones.
+    final paper = Color.lerp(
+        t.light ? const Color(0xFFF8F2E1) : const Color(0xFF101A16), t.bgTop, t.light ? 0.16 : 0.34)!;
     final ink = t.light ? const Color(0xFF1B1A14) : const Color(0xFFEFE9D6);
     final juz = items.isEmpty
         ? 0
@@ -778,7 +781,7 @@ class _MushafPageState extends State<_MushafPage> {
           Positioned.fill(child: CustomPaint(painter: _FramePainter(gold: t.gold, paper: paper))),
           Positioned.fill(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 15, 22, 32),
+              padding: const EdgeInsets.fromLTRB(22, 13, 22, 12),
               child: Column(
                 children: [
                   Row(
@@ -789,14 +792,21 @@ class _MushafPageState extends State<_MushafPage> {
                               fontSize: 12.5,
                               fontFeatures: const [FontFeature.tabularFigures()])),
                       const Spacer(),
-                      plate(),
-                      const SizedBox(width: 10),
                       Text(items.isEmpty ? '' : items.first.s.shortName,
-                          style: TextStyle(fontFamily: 'AmiriQuran', color: t.gold, fontSize: 18)),
+                          style: TextStyle(fontFamily: 'AmiriQuran', color: t.gold, fontSize: 19)),
+                      const Spacer(),
+                      Text('۞',
+                          style: TextStyle(
+                              fontFamily: 'AmiriQuran',
+                              color: t.gold.withValues(alpha: 0.7),
+                              fontSize: 14)),
                     ],
                   ),
-                  const SizedBox(height: 5),
-                  Container(height: 1, color: t.gold.withValues(alpha: 0.35)),
+                  const SizedBox(height: 4),
+                  // The header rule of a printed page: one gold line with a hairline under it.
+                  Container(height: 1, color: t.gold.withValues(alpha: 0.5)),
+                  const SizedBox(height: 1.5),
+                  Container(height: 0.6, color: t.gold.withValues(alpha: 0.25)),
                   const SizedBox(height: 2),
                   Expanded(
                     child: LayoutBuilder(builder: (ctx, box) {
@@ -816,13 +826,17 @@ class _MushafPageState extends State<_MushafPage> {
                           for (var bi = 0; bi < blocks.length; bi++)
                             if (blocks[bi].header != null)
                               Container(
-                                margin: const EdgeInsets.symmetric(vertical: 12),
+                                margin: const EdgeInsets.symmetric(vertical: 10),
                                 padding:
-                                    const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                                    const EdgeInsets.symmetric(vertical: 7, horizontal: 10),
                                 decoration: BoxDecoration(
-                                  color: t.gold.withValues(alpha: 0.10),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: t.gold.withValues(alpha: 0.55)),
+                                  color: t.gold.withValues(alpha: 0.07),
+                                  border: Border(
+                                    top: BorderSide(
+                                        color: t.gold.withValues(alpha: 0.6), width: 1),
+                                    bottom: BorderSide(
+                                        color: t.gold.withValues(alpha: 0.6), width: 1),
+                                  ),
                                 ),
                                 child: Column(
                                   children: [
@@ -881,6 +895,11 @@ class _MushafPageState extends State<_MushafPage> {
                       );
                     }),
                   ),
+                  // The foot of the page: its number, centred, as the printed mushaf has it.
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Center(child: plate()),
+                  ),
                 ],
               ),
             ),
@@ -901,7 +920,8 @@ class _MushafPageState extends State<_MushafPage> {
   }
 }
 
-/// The page border: a gold rule, a hairline inside it, a diamond at each corner.
+/// The page border of a printed mushaf: two gold rules, an ornament at each corner, and a
+/// hairline that ties them together. Drawn, so it keeps its weight at any screen size.
 class _FramePainter extends CustomPainter {
   final Color gold;
   final Color paper;
@@ -916,31 +936,54 @@ class _FramePainter extends CustomPainter {
         outer,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = gold.withValues(alpha: 0.65));
+          ..strokeWidth = 1.6
+          ..color = gold.withValues(alpha: 0.7));
+    final middle = RRect.fromRectAndRadius(
+        Rect.fromLTWH(4.2, 4.2, s.width - 8.4, s.height - 8.4), const Radius.circular(13));
+    canvas.drawRRect(
+        middle,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.6
+          ..color = gold.withValues(alpha: 0.32));
     final inner = RRect.fromRectAndRadius(
-        Rect.fromLTWH(7, 7, s.width - 14, s.height - 14), const Radius.circular(11));
+        Rect.fromLTWH(8, 8, s.width - 16, s.height - 16), const Radius.circular(10));
     canvas.drawRRect(
         inner,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.8
-          ..color = gold.withValues(alpha: 0.45));
-    final dot = Paint()..color = gold.withValues(alpha: 0.85);
-    void diamond(Offset o) {
+          ..strokeWidth = 0.9
+          ..color = gold.withValues(alpha: 0.5));
+
+    final fill = Paint()..color = gold.withValues(alpha: 0.9);
+    final hair = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8
+      ..color = gold.withValues(alpha: 0.55);
+
+    // One corner: a diamond on the rule, a small dot either side of it, and an L of gold
+    // that carries the corner inwards the way a printed frame does.
+    void corner(Offset o, double dx, double dy) {
       final path = Path()
-        ..moveTo(o.dx, o.dy - 3.4)
-        ..lineTo(o.dx + 3.4, o.dy)
-        ..lineTo(o.dx, o.dy + 3.4)
-        ..lineTo(o.dx - 3.4, o.dy)
+        ..moveTo(o.dx, o.dy - 3.6)
+        ..lineTo(o.dx + 3.6, o.dy)
+        ..lineTo(o.dx, o.dy + 3.6)
+        ..lineTo(o.dx - 3.6, o.dy)
         ..close();
-      canvas.drawPath(path, dot);
+      canvas.drawPath(path, fill);
+      canvas.drawCircle(Offset(o.dx + dx * 8, o.dy), 1.1, fill);
+      canvas.drawCircle(Offset(o.dx, o.dy + dy * 8), 1.1, fill);
+      final bracket = Path()
+        ..moveTo(o.dx + dx * 4, o.dy + dy * 14)
+        ..lineTo(o.dx + dx * 4, o.dy + dy * 4)
+        ..lineTo(o.dx + dx * 14, o.dy + dy * 4);
+      canvas.drawPath(bracket, hair);
     }
 
-    diamond(const Offset(7, 7));
-    diamond(Offset(s.width - 7, 7));
-    diamond(Offset(7, s.height - 7));
-    diamond(Offset(s.width - 7, s.height - 7));
+    corner(const Offset(8, 8), 1, 1);
+    corner(Offset(s.width - 8, 8), -1, 1);
+    corner(Offset(8, s.height - 8), 1, -1);
+    corner(Offset(s.width - 8, s.height - 8), -1, -1);
   }
 
   @override

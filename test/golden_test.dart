@@ -191,7 +191,10 @@ void main() {
     // The same tab with a surah playing, so the player bar is looked at too.
     quranTestPlaying = 2;
     await tester.tap(find.text('المصحف').last);
-    await tester.pump(const Duration(milliseconds: 400));
+    // The page has to be read off storage before the reader draws its own header.
+    for (var i = 0; i < 10 && find.text('رجوع').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
     await tester.tap(find.text('رجوع').last);
     for (var i = 0; i < 10 && find.text('تلاوة').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 200));
