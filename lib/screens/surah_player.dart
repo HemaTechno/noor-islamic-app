@@ -310,7 +310,19 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-                  child: _showWords ? _wordsCard() : _hiddenWords(),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    // The card is measured around the words: it takes about a quarter of
+                    // the screen at most, and shrinks to the text instead of leaving an
+                    // empty box.
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: MediaQuery.of(context).size.height / 5,
+                        maxHeight: MediaQuery.of(context).size.height / 4,
+                      ),
+                      child: _showWords ? _wordsCard() : _hiddenWords(),
+                    ),
+                  ),
                 ),
               ),
               _progress(total),
@@ -526,11 +538,12 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
         border: Border.all(color: t.gold.withValues(alpha: 0.28)),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Flexible(
             child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 420),
+            constraints: const BoxConstraints(maxHeight: 260),
             child: SingleChildScrollView(
               child: Directionality(
                 textDirection: TextDirection.rtl,
@@ -567,8 +580,8 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
     }
     final base = TextStyle(
       fontFamily: 'AmiriQuran',
-      fontSize: 29,
-      height: 2.0,
+      fontSize: 36,
+      height: 1.9,
       color: t.text,
     );
     return Text.rich(

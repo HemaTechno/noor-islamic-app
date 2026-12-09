@@ -57,4 +57,35 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/sp_player.png'));
   });
+
+  testWidgets('مشغل السورة: آية طويلة', (tester) async {
+    await _fonts();
+    assetLoader = (p) async => File(p).readAsStringSync();
+    audioPlugin = false;
+    SharedPreferences.setMockInitialValues({});
+    await Quran.load();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    final t = themeById('nest');
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+          fontFamily: 'UI',
+          useMaterial3: true,
+          brightness: Brightness.dark,
+          scaffoldBackgroundColor: t.bgTop,
+          splashFactory: NoSplash.splashFactory),
+      builder: (ctx, child) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: MediaQuery(
+            data: MediaQuery.of(ctx).copyWith(textScaler: const TextScaler.linear(1)),
+            child: child!),
+      ),
+      home: SurahPlayerScreen(t: t, surah: 4, reciterId: 'ar.alafasy'),
+    ));
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/sp_player_long.png'));
+  });
 }

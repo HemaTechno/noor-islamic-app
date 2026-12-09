@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show compute;
 
 import 'asset_io.dart';
+import 'mushaf_lines.dart';
 
 /// The whole Quran, bundled at build time (scripts/fetch-quran.mjs), so reading works offline.
 /// Pages in the standard Madani mushaf, the fallback before the page data loads.
@@ -79,6 +80,9 @@ class Quran {
     }
     pages = p;
     firstPage = {for (final s in surahs) s.n: (s.pages.isNotEmpty ? s.pages.first : 1)};
+    // The printed line table is what the mushaf draws; the ayah table above still answers
+    // where a surah starts and what an ayah says.
+    await MushafLines.load();
     ready = true;
   }
 }

@@ -40,6 +40,7 @@ flutter:
   assets:
     - assets/sounds/
     - assets/quran.json
+    - assets/mushaf_pages.json
     - assets/ayahs.json
     - assets/tafsir.json
     - assets/icons/

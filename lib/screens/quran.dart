@@ -11,6 +11,7 @@ import '../ayah_hit.dart';
 import '../ayah_menu.dart';
 import '../ayah_sheet.dart';
 import '../motion.dart';
+import '../mushaf_lines.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,7 +20,6 @@ import '../icons.dart';
 import '../quran_full.dart';
 import '../quran_audio.dart';
 import '../reciter_picker.dart';
-import '../ayah_hit.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets.dart';
@@ -570,6 +570,7 @@ typedef _AyahRange = ({int surah, int ayah, int start, int end, String text, Str
 
 class _MushafPageState extends State<_MushafPage> {
   final _keys = <GlobalKey>[];
+  final _ranges = <List<_AyahRange>>[];
   String _reciter = reciters.first.id;
 
   @override
@@ -579,6 +580,158 @@ class _MushafPageState extends State<_MushafPage> {
       final r = sp.getString('quran-reciter');
       if (mounted && r != null && reciters.any((x) => x.id == r)) setState(() => _reciter = r);
     }).catchError((_) {});
+  }
+
+  /// The page as the print sets it: fifteen lines, each already broken where the press
+  /// breaks it, the surah band and the basmala in their own line slots.
+  Widget _sheet(BoxConstraints box, Color ink, AppTheme t) {
+    final rows = MushafLines.of(widget.page);
+    if (rows.isEmpty) return const SizedBox.shrink();
+    final width = box.maxWidth;
+    final base = widget.size;
+    // One size for the whole page: the longest line has to fit, so every line shares a
+    // single size and a single leading, the way a printed page does.
+    var widest = 0.0;
+    for (final l in rows) {
+      if (!l.isText) continue;
+      final w = _measure(l.plain, base);
+      if (w > widest) widest = w;
+    }
+    // One size for the whole page, chosen so the longest line reaches the page edges: the
+    // press sets every line at the same size and the shorter lines fall short of the edge,
+    // they are not blown up to fill it.
+    final fs = widest > 0 ? (base * width / widest).clamp(base * 0.6, base * 1.9) : base;
+    _keys.clear();
+    _ranges.clear();
+    final children = <Widget>[];
+    for (final l in rows) {
+      final bi = children.length;
+      _keys.add(GlobalKey());
+      _ranges.add(<_AyahRange>[]);
+      if (l.t == 'h') {
+        children.add(_band(l.x, t));
+      } else if (l.t == 'b') {
+        children.add(SizedBox(
+          height: fs * 1.72,
+          child: Center(
+            child: Text(basmala,
+                maxLines: 1,
+                style: TextStyle(
+                    fontFamily: 'AmiriQuran', color: ink, fontSize: fs * 0.92, height: 1.2)),
+          ),
+        ));
+      } else {
+        children.add(_line(l, bi, fs, ink, t));
+      }
+    }
+    return SingleChildScrollView(
+      primary: false,
+      clipBehavior: Clip.hardEdge,
+      padding: EdgeInsets.zero,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: box.maxHeight),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
+    );
+  }
+
+  double _measure(String s, double fs) {
+    final tp = TextPainter(
+      text: TextSpan(
+          text: s,
+          style: TextStyle(fontFamily: 'AmiriQuran', fontSize: fs, height: 1.2)),
+      textDirection: TextDirection.rtl,
+      maxLines: 1,
+    )..layout();
+    final w = tp.width;
+    tp.dispose();
+    return w;
+  }
+
+  String _surahName(int n) =>
+      n >= 1 && n <= Quran.surahs.length ? Quran.surahs[n - 1].shortName : '';
+
+  Widget _band(String title, AppTheme t) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+          decoration: BoxDecoration(
+            color: t.gold.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(color: t.gold.withValues(alpha: 0.6)),
+          ),
+          child: Text(title,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              style: TextStyle(fontFamily: 'AmiriQuran', color: t.gold, fontSize: 20)),
+        ),
+      );
+
+  /// The ayah number as the printed page draws it: a filled medallion with the number inside.
+  Widget _medallion(int n, double fs, AppTheme t) => Container(
+        width: fs * 0.88,
+        height: fs * 0.88,
+        margin: EdgeInsets.symmetric(horizontal: fs * 0.09),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: t.gold.withValues(alpha: 0.2),
+          border: Border.all(color: t.gold.withValues(alpha: 0.85), width: 1),
+        ),
+        child: Text(ar('$n'),
+            style: TextStyle(
+                fontFamily: 'UI',
+                fontSize: fs * 0.42,
+                height: 1,
+                fontWeight: FontWeight.w600,
+                color: t.gold)),
+      );
+
+  Widget _line(MushafLine l, int bi, double fs, Color ink, AppTheme t) {
+    final spans = <InlineSpan>[];
+    final rs = <_AyahRange>[];
+    var off = 0;
+    for (final f in l.f) {
+      if (f.text == null) {
+        spans.add(WidgetSpan(
+            alignment: PlaceholderAlignment.middle, child: _medallion(f.ayah, fs, t)));
+        off += 1;
+        continue;
+      }
+      final body = f.text!;
+      spans.add(TextSpan(text: '$body '));
+      rs.add((
+        surah: f.surah,
+        ayah: f.ayah - 1,
+        start: off,
+        end: off + body.length + 1,
+        text: body,
+        surahName: _surahName(f.surah),
+      ));
+      off += body.length + 1;
+    }
+    _ranges[bi] = rs;
+    return SizedBox(
+      height: fs * 1.72,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (d) => _prefetch(_ranges, bi, d.globalPosition),
+        onTapUp: (d) => _select(_ranges, bi, d.globalPosition),
+        onLongPressStart: (d) => _select(_ranges, bi, d.globalPosition),
+        child: Text.rich(
+          TextSpan(children: spans),
+          key: _keys[bi],
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.rtl,
+          maxLines: 1,
+          style: TextStyle(fontFamily: 'AmiriQuran', color: ink, fontSize: fs, height: 1.4),
+        ),
+      ),
+    );
   }
 
   /// The ayah under the finger, found from the boxes the text was actually painted in.
@@ -695,7 +848,6 @@ class _MushafPageState extends State<_MushafPage> {
   @override
   Widget build(BuildContext context) {
     final page = widget.page;
-    final size = widget.size;
     final t = widget.t;
     final marked = widget.marked;
     final items = page < Quran.pages.length ? Quran.pages[page] : const <({Surah s, int a})>[];
@@ -722,55 +874,6 @@ class _MushafPageState extends State<_MushafPage> {
     }
 
     // Built as spans so the ayah rosettes can carry the gold on their own.
-    final blocks = <({Surah? header, List<InlineSpan> spans})>[];
-    final ranges = <List<_AyahRange>>[];
-    var cur = <InlineSpan>[];
-    var curRanges = <_AyahRange>[];
-    var off = 0;
-    for (final it in items) {
-      if (it.a == 0) {
-        if (cur.isNotEmpty) {
-          blocks.add((header: null, spans: cur));
-          ranges.add(curRanges);
-          cur = <InlineSpan>[];
-          curRanges = <_AyahRange>[];
-          off = 0;
-        }
-        blocks.add((header: it.s, spans: const <InlineSpan>[]));
-        // Keep one entry per block so a block's index finds its own ayahs.
-        ranges.add(<_AyahRange>[]);
-        // The basmala is drawn by the header block above and is not in the ayah table, so the
-        // first ayah on the page keeps its own number (Al-Baqarah starts at «الم ﴿١﴾»).
-      }
-      var text = it.s.ayahs[it.a].replaceAll('\ufeff', '').trim();
-      // The first ayah of most surahs arrives with the basmala glued to its front, which is
-      // what made it look as if the basmala itself carried ayah 1. The header draws it.
-      if (it.a == 0 && it.s.n != 1 && text.startsWith(basmalaPrefix)) {
-        text = text.substring(basmalaPrefix.length).trim();
-      }
-      // A non-breaking space glues the rosette to the last word: an ayah marker alone on a
-      // line is unreadable.
-      final body = '$text\u00A0';
-      final mark = '\uFD3F${ar('${it.a + 1}')}\uFD3E ';
-      cur.add(TextSpan(text: body));
-      // Same size as the ayah text: a smaller span changes the line's metrics and the harakat
-      // end up floating off their letters.
-      cur.add(TextSpan(text: mark, style: TextStyle(color: t.gold)));
-      curRanges.add((
-        surah: it.s.n,
-        ayah: it.a,
-        start: off,
-        end: off + body.length + mark.length,
-        text: text,
-        surahName: it.s.shortName,
-      ));
-      off += body.length + mark.length;
-    }
-    if (cur.isNotEmpty) {
-      blocks.add((header: null, spans: cur));
-      ranges.add(curRanges);
-    }
-
     Widget plate() => Container(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 2),
           decoration: BoxDecoration(
@@ -790,7 +893,6 @@ class _MushafPageState extends State<_MushafPage> {
       padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
       child: Stack(
         children: [
-          Positioned.fill(child: CustomPaint(painter: _FramePainter(gold: t.gold, paper: paper))),
           Positioned.fill(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(22, 13, 22, 16),
@@ -815,110 +917,8 @@ class _MushafPageState extends State<_MushafPage> {
                   Container(height: 0.6, color: t.gold.withValues(alpha: 0.25)),
                   const SizedBox(height: 2),
                   Expanded(
-                    child: LayoutBuilder(builder: (ctx, box) {
-                      // Round the visible height down to whole lines: the card then ends on a
-                      // line boundary instead of slicing the next line through its glyphs.
-                      final lineH = size * 2;
-                      final rows = (box.maxHeight / lineH).floor().clamp(1, 1000);
-                      // A short page sits in the middle of the sheet the way a printed page
-                      // does. The half-line at the bottom is the leading under the last line,
-                      // which would otherwise make the block look pushed up.
-                      return SizedBox(
-                        height: rows * lineH,
-                        child: SingleChildScrollView(
-                      primary: false,
-                      clipBehavior: Clip.hardEdge,
-                      padding: EdgeInsets.zero,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(minHeight: rows * lineH),
-                        child: Column(
-                        // The sheet is a fixed number of lines, so a short surah would leave
-                        // one lump of empty paper at the bottom. The block is set in the
-                        // middle of the sheet, with half a line of lead added above it: the
-                        // glyphs sit high in their line box, and without it the page reads as
-                        // pushed up.
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var bi = 0; bi < blocks.length; bi++)
-                            if (blocks[bi].header != null)
-                              // The surah's band, filled the way the printed page fills it,
-                              // with the basmala on its own line under it.
-                              Column(
-                                children: [
-                                  Container(
-                                    margin: const EdgeInsets.only(top: 8, bottom: 6),
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 6, horizontal: 12),
-                                    decoration: BoxDecoration(
-                                      color: t.gold.withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(7),
-                                      border: Border.all(
-                                          color: t.gold.withValues(alpha: 0.65)),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(blocks[bi].header!.name,
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(
-                                                  fontFamily: 'AmiriQuran',
-                                                  color: t.gold,
-                                                  fontSize: 21)),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (blocks[bi].header!.n != 1 && blocks[bi].header!.n != 9)
-                                    Padding(
-                                      padding: const EdgeInsets.only(bottom: 4),
-                                      child: Text(basmala,
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                              fontFamily: 'AmiriQuran',
-                                              color: ink,
-                                              fontSize: 19)),
-                                    ),
-                                ],
-                              )
-                            else
-                              Builder(builder: (_) {
-                                while (_keys.length <= bi) {
-                                  _keys.add(GlobalKey());
-                                }
-                                return GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  // A tap answers at once instead of waiting out the
-                                  // long-press timer, and the touch-down already starts
-                                  // fetching the recitation so «اقرأها» has nothing to wait
-                                  // for.
-                                  onTapDown: (d) => _prefetch(ranges, bi, d.globalPosition),
-                                  onTapUp: (d) => _select(ranges, bi, d.globalPosition),
-                                  // Holding an ayah still works: it is the gesture he knows.
-                                  onLongPressStart: (d) =>
-                                      _select(ranges, bi, d.globalPosition),
-                                  child: Text.rich(
-                                    TextSpan(children: blocks[bi].spans),
-                                    key: _keys[bi],
-                                    // Justified like a printed page: every line reaches both
-                                    // edges instead of leaving a ragged side.
-                                    textAlign: TextAlign.justify,
-                                    textDirection: TextDirection.rtl,
-                                    style: TextStyle(
-                                      fontFamily: 'AmiriQuran',
-                                      color: ink,
-                                      fontSize: size,
-                                      height: 2,
-                                    ),
-                                  ),
-                                );
-                              }),
-                        ],
-                      ),
-                      ),
-                    ),
-                      );
-                    }),
+                    child: LayoutBuilder(
+                        builder: (ctx, box) => _sheet(box, ink, t)),
                   ),
                   // The foot of the page: its number in the middle, and the words the next
                   // page opens with, so it is plain that the surah carries on.
@@ -961,77 +961,6 @@ class _MushafPageState extends State<_MushafPage> {
   }
 }
 
-/// The page border of a printed mushaf: two gold rules, an ornament at each corner, and a
-/// hairline that ties them together. Drawn, so it keeps its weight at any screen size.
-class _FramePainter extends CustomPainter {
-  final Color gold;
-  final Color paper;
-  _FramePainter({required this.gold, required this.paper});
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final outer = RRect.fromRectAndRadius(
-        Rect.fromLTWH(0.8, 0.8, s.width - 1.6, s.height - 1.6), const Radius.circular(16));
-    canvas.drawRRect(outer, Paint()..color = paper);
-    canvas.drawRRect(
-        outer,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6
-          ..color = gold.withValues(alpha: 0.7));
-    final middle = RRect.fromRectAndRadius(
-        Rect.fromLTWH(4.2, 4.2, s.width - 8.4, s.height - 8.4), const Radius.circular(13));
-    canvas.drawRRect(
-        middle,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.6
-          ..color = gold.withValues(alpha: 0.32));
-    final inner = RRect.fromRectAndRadius(
-        Rect.fromLTWH(8, 8, s.width - 16, s.height - 16), const Radius.circular(10));
-    canvas.drawRRect(
-        inner,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.9
-          ..color = gold.withValues(alpha: 0.5));
-
-    final fill = Paint()..color = gold.withValues(alpha: 0.9);
-    final hair = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8
-      ..color = gold.withValues(alpha: 0.55);
-
-    // One corner: a diamond on the rule, a small dot either side of it, and an L of gold
-    // that carries the corner inwards the way a printed frame does.
-    void corner(Offset o, double dx, double dy) {
-      final path = Path()
-        ..moveTo(o.dx, o.dy - 3.6)
-        ..lineTo(o.dx + 3.6, o.dy)
-        ..lineTo(o.dx, o.dy + 3.6)
-        ..lineTo(o.dx - 3.6, o.dy)
-        ..close();
-      canvas.drawPath(path, fill);
-      canvas.drawCircle(Offset(o.dx + dx * 8, o.dy), 1.1, fill);
-      canvas.drawCircle(Offset(o.dx, o.dy + dy * 8), 1.1, fill);
-      final bracket = Path()
-        ..moveTo(o.dx + dx * 4, o.dy + dy * 14)
-        ..lineTo(o.dx + dx * 4, o.dy + dy * 4)
-        ..lineTo(o.dx + dx * 14, o.dy + dy * 4);
-      canvas.drawPath(bracket, hair);
-    }
-
-    corner(const Offset(8, 8), 1, 1);
-    corner(Offset(s.width - 8, 8), -1, 1);
-    corner(Offset(8, s.height - 8), 1, -1);
-    corner(Offset(s.width - 8, s.height - 8), -1, -1);
-  }
-
-  @override
-  bool shouldRepaint(_FramePainter old) => old.gold != gold || old.paper != paper;
-}
-
-/// The bookmark: a strip with a notch cut in the bottom, hanging from the top of the page.
 class _RibbonPainter extends CustomPainter {
   final Color color;
   _RibbonPainter(this.color);
