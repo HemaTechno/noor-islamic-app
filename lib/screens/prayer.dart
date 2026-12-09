@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../loading.dart';
 import '../icons.dart';
 import '../location.dart';
 import '../prayer.dart';
@@ -263,7 +264,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     final t = widget.t;
     if (!_ready || _today == null) {
       return Center(
-        child: CircularProgressIndicator(color: t.gold, strokeWidth: 2.4),
+        child: BaseeraLoading(t: t, label: 'بجهّز مواقيت النهاردة…'),
       );
     }
     final st = SettingsStore.current;

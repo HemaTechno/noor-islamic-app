@@ -439,4 +439,31 @@ void shapes() {
     await tester.pump(const Duration(milliseconds: 400));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/11_hijri_card.png'));
   });
+
+  testWidgets('تحميل التلاوة', (tester) async {
+    await _fonts();
+    assetLoader = (p) async => File(p).readAsStringSync();
+    audioPlugin = false;
+    quranTestBulk = (done: 37, total: 114);
+    SharedPreferences.setMockInitialValues({'guide-seen': true});
+    await SettingsStore.load();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const BaseeraApp());
+    for (var i = 0; i < 20 && find.byType(Dock).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.tap(find.descendant(of: find.byType(Dock), matching: find.text('القرآن')));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.tap(find.text('تلاوة').last);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/12_download.png'));
+    quranTestBulk = null;
+  });
 }

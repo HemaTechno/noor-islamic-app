@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../loading.dart';
 import '../audio.dart';
 import '../icons.dart';
 import '../player.dart';
@@ -17,6 +18,9 @@ import '../widgets.dart';
 
 /// Render tests only: shows the player bar with a fake position, without a player.
 int? quranTestPlaying;
+
+/// Render hook: shows the whole-mushaf download panel at a fixed point.
+({int done, int total})? quranTestBulk;
 
 /// تلاوة — السور كاملة بصوت تسعتاشر شيخ، تسمعها أون لاين أو تنزّلها على الجهاز.
 class QuranAudioView extends StatefulWidget {
@@ -58,6 +62,11 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       _playing = true;
       _dur = const Duration(seconds: 212);
       _pos = const Duration(seconds: 47);
+    }
+    final fakeBulk = quranTestBulk;
+    if (fakeBulk != null) {
+      _bulk = true;
+      _bulkAt = fakeBulk;
     }
     if (!audioPlugin) return;
     final p = quranPlayer;
@@ -451,6 +460,9 @@ class _QuranAudioViewState extends State<QuranAudioView> {
               ),
             ),
             const SizedBox(height: 8),
+            // While a download is running the panel below carries the stop button, so the
+            // outline button steps out instead of saying the same thing twice.
+            if (!(_bulk && _bulkAt != null))
             GestureDetector(
               onTap: _bulkDownload,
               child: Container(
@@ -474,6 +486,53 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                 ),
               ),
             ),
+            if (_bulk && _bulkAt != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                decoration: BoxDecoration(
+                  color: t.glass,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: t.glassBorder),
+                ),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 34,
+                      height: 34,
+                      child: BaseeraLoading(t: t, progress: _bulkAt!.total == 0 ? 0 : _bulkAt!.done / _bulkAt!.total, size: 34),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('بنزّل المصحف كامل',
+                              style: TextStyle(color: t.text, fontSize: 13.5)),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${ar('${_bulkAt!.done}')} من ${ar('${_bulkAt!.total}')} سورة · '
+                            '${ar('${_bulkAt!.total == 0 ? 0 : ((_bulkAt!.done / _bulkAt!.total) * 100).round()}')}٪',
+                            style: TextStyle(color: t.muted, fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: _bulkDownload,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: t.gold.withValues(alpha: 0.5)),
+                        ),
+                        child: Text('وقف', style: TextStyle(color: t.gold, fontSize: 12.5)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             if (list.isEmpty)
               Padding(

@@ -331,3 +331,13 @@ widget through the `style` block of the `widget-v1` JSON:
 - Share renders the card itself through a `RepaintBoundary` at 3x to a PNG in the temp dir and
   hands it to the system share sheet (`share_plus`), so what is shared is the card, not a link.
 - The date comes from `HijriCalendar.fromDate(now)` — the device's own calculation, no hardcoding.
+
+## Loading and download states (unreleased)
+- `lib/loading.dart`: `BaseeraLoading` — a gold arc sweeping a quiet ring, with a label and an
+  optional determinate value. Replaced every bare `CircularProgressIndicator` (prayer times,
+  mushaf, wird, hadith, the wird member sheet).
+- Tilawa: while the whole mushaf downloads, a panel shows the determinate ring, "بنزّل المصحف كامل",
+  `done من total سورة · n٪` and a وقف button; the outline button above hides so the stop action is
+  not said twice. Per-surah rows keep their percent + TideBar.
+- Render hook `quranTestBulk` (like `quranTestPlaying`) lets the goldens show the panel at a fixed
+  point.

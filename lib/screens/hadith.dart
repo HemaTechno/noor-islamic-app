@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../loading.dart';
 import '../asset_io.dart';
 import '../icons.dart';
 import '../theme.dart';
@@ -309,7 +310,7 @@ class _HadithViewState extends State<HadithView> {
               if (_rows == null)
                 Padding(
                   padding: const EdgeInsets.only(top: 40),
-                  child: CircularProgressIndicator(color: t.gold, strokeWidth: 2.4),
+                  child: BaseeraLoading(t: t, size: 34),
                 )
               else if (shown.isEmpty)
                 Padding(

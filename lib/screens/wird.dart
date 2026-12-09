@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../loading.dart';
 import '../icons.dart';
 import '../motion.dart';
 import '../theme.dart';
@@ -272,7 +273,7 @@ class _WirdViewState extends State<WirdView> {
   Widget build(BuildContext context) {
     final t = widget.t;
     final w = _w;
-    if (w == null) return Center(child: CircularProgressIndicator(color: t.gold, strokeWidth: 2.4));
+    if (w == null) return BaseeraLoading(t: t, label: 'بجيب وردك…');
 
     final target = _target();
     final done = w.pagesOn(wd.todayKey());
@@ -642,7 +643,7 @@ class _WirdViewState extends State<WirdView> {
           if (g == null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Center(child: CircularProgressIndicator(color: t.gold, strokeWidth: 2.2)),
+              child: BaseeraLoading(t: t, size: 34),
             ),
           for (final m in g?.members ?? const <wd.GroupMember>[])
             Container(

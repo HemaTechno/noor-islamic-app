@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../loading.dart';
 import '../icons.dart';
 import '../quran_full.dart';
 import '../theme.dart';
@@ -57,7 +58,7 @@ class _QuranTabState extends State<QuranTab> {
         ),
       );
     }
-    if (!_ready) return Center(child: CircularProgressIndicator(color: t.gold, strokeWidth: 2.4));
+    if (!_ready) return BaseeraLoading(t: t, label: 'بفتح المصحف…');
     return Stack(
       children: [
         Positioned.fill(
