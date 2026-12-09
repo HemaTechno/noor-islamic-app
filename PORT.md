@@ -111,4 +111,7 @@ Never attach the APK; link only. Report to main in short Egyptian Arabic.
 - numbers: streak counters stay plain digits (main prints {w.streak} raw); goal/share labels are
   Arabic-Indic like main's toLocaleString('ar-EG').
 - NOT tested: no network in the render harness, so create/join/sync paths have only been read, not run.
-  The group card itself has not been seen rendered (needs a real group or a fake server).
+  The group card is rendered from a seeded fixture (wirdTestGroup in lib/screens/wird.dart, set only by
+  test/golden_test.dart -> goldens/2h_wird_group.png) and was inspected; the network paths are still
+  unexercised. Members' streak numbers are plain digits like main's {m.streak}; goal/share labels are
+  Arabic-Indic like main's toLocaleString('ar-EG').

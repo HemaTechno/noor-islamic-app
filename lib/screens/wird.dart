@@ -10,6 +10,9 @@ import '../util.dart';
 import '../widgets.dart';
 import '../wird.dart' as wd;
 
+/// Seeded by the render tests only, so the group card can be looked at without a server.
+wd.WardGroup? wirdTestGroup;
+
 /// الورد اليومي — وردك الشخصي على الجهاز، ومعاه ورد المجموعة بالأكواد.
 class WirdView extends StatefulWidget {
   final AppTheme t;
@@ -38,6 +41,15 @@ class _WirdViewState extends State<WirdView> {
     super.initState();
     wd.loadWird().then((w) {
       if (!mounted) return;
+      final seeded = wirdTestGroup;
+      if (seeded != null) {
+        w.group = (code: seeded.code, memberId: seeded.members.isEmpty ? 'm1' : seeded.members.first.id, name: seeded.name, lastSync: 0);
+        setState(() {
+          _w = w;
+          _group = seeded;
+        });
+        return;
+      }
       setState(() => _w = w);
       final g = w.group;
       if (g != null && g.memberId.isNotEmpty) _sync(g.code);
@@ -641,7 +653,7 @@ class _WirdViewState extends State<WirdView> {
                 children: [
                   AppIcon(m.readToday ? 'checkCircle' : 'clock', size: 16, color: m.readToday ? t.primary : t.muted),
                   const SizedBox(width: 8),
-                  Text(ar(m.streak), style: TextStyle(color: t.gold, fontSize: 13)),
+                  Text('${m.streak}', style: TextStyle(color: t.gold, fontSize: 13)),
                   const Spacer(),
                   Text('${m.name}${m.id == mine.memberId ? ' (أنت)' : ''}',
                       style: TextStyle(color: t.text, fontSize: 15)),

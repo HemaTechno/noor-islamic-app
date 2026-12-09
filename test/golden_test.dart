@@ -11,6 +11,8 @@ import 'package:baseera/main.dart';
 import 'package:baseera/prayer.dart';
 import 'package:baseera/screens/prayer.dart';
 import 'package:baseera/screens/qibla.dart';
+import 'package:baseera/screens/wird.dart';
+import 'package:baseera/wird.dart' as wd;
 import 'package:baseera/settings.dart';
 import 'package:baseera/theme.dart';
 import 'package:baseera/widgets.dart';
@@ -69,6 +71,40 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/2g_quran_wird.png'));
+
+    // The group card, seeded with a group the way the server returns one.
+    wirdTestGroup = const wd.WardGroup(
+      code: 'BSR742',
+      name: 'ورد العيلة',
+      today: '2026-12-09',
+      streak: 5,
+      maxMembers: 10,
+      limitMin: 5,
+      limitMax: 25,
+      isOwner: true,
+      goal: wd.WardGoal(type: 'khatma', amount: 1, days: 30),
+      share: 3,
+      shareNote: 'النصيب ثابت للنهاردة.',
+      progress: 42,
+      daysLeft: 26,
+      turnId: 'm2',
+      turnName: 'أحمد',
+      members: [
+        wd.GroupMember(id: 'm1', name: 'أنا', streak: 5, readToday: true),
+        wd.GroupMember(id: 'm2', name: 'أحمد', streak: 3, readToday: false),
+        wd.GroupMember(id: 'm3', name: 'محمود', streak: 1, readToday: true),
+      ],
+    );
+    await tester.tap(find.text('السور').last);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('الورد اليومي').last);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.scrollUntilVisible(find.text('اخرج'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/2h_wird_group.png'));
+    wirdTestGroup = null;
 
     for (final entry in {
       '3_azkar': 'الأذكار',
