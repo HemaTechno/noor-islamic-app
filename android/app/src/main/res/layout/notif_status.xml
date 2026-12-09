@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The standing notification: the app's own card. Two lines, so nothing can collide: the label
-     and the countdown share the top line, and the prayer and its time get the second line to
-     themselves. The countdown is a real Chronometer the system ticks by itself. -->
+     on top, and the prayer with its time under it. The countdown is not drawn here: a Chronometer
+     in a card can only print Latin digits, and this card is Arabic-Indic like the rest of the app.
+     The live countdown is the notification's own timestamp, which the system ticks and localises
+     (setWhen + setUsesChronometer + count down). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/ns_root"
     android:layout_width="match_parent"
@@ -40,18 +42,7 @@
             android:textColor="#E8C87A"
             android:textSize="11sp" />
 
-        <Chronometer
-            android:id="@+id/ns_timer"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:countDown="true"
-            android:fontFamily="sans-serif-medium"
-            android:text="00:00"
-            android:textColor="#F6F1E7"
-            android:textDirection="ltr"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+
     </LinearLayout>
 
     <TextView

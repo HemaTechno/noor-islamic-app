@@ -681,7 +681,7 @@ class _WirdViewState extends State<WirdView> {
                 children: [
                   AppIcon(m.readToday ? 'checkCircle' : 'clock', size: 16, color: m.readToday ? t.primary : t.muted),
                   const SizedBox(width: 8),
-                  Text('${m.streak}', style: TextStyle(color: t.gold, fontSize: 13)),
+                  Text(ar('${m.streak}'), style: TextStyle(color: t.gold, fontSize: 13)),
                   const Spacer(),
                   Text('${m.name}${m.id == mine.memberId ? ' (أنت)' : ''}',
                       style: TextStyle(color: t.text, fontSize: 15)),

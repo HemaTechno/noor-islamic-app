@@ -71,11 +71,6 @@ void main() {
                         ),
                         const SizedBox(width: 9),
                         Expanded(child: label('الصلاة القادمة', 11, gold)),
-                        const SizedBox(width: 10),
-                        Directionality(
-                          textDirection: TextDirection.ltr,
-                          child: label('4:21:20', 16, cream, bold: true),
-                        ),
                       ],
                     ),
                     const SizedBox(height: 3),

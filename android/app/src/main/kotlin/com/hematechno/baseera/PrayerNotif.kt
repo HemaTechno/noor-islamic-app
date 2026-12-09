@@ -72,9 +72,6 @@ object PrayerNotif {
                 if (label.isEmpty()) WidgetData.label(n.first)
                 else "${WidgetData.label(n.first)} · الساعة $label"
             )
-            val base = SystemClock.elapsedRealtime() + (n.second - System.currentTimeMillis())
-            rv.setChronometer(R.id.ns_timer, base, null, true)
-            if (Build.VERSION.SDK_INT >= 24) rv.setChronometerCountDown(R.id.ns_timer, true)
 
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, STATUS_CHANNEL)
             else Notification.Builder(ctx)
