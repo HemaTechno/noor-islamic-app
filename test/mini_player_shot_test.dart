@@ -19,7 +19,7 @@ Future<void> _fonts() async {
     'UI': ['assets/fonts/UIReg.ttf', 'assets/fonts/UIBold.ttf'],
     'AmiriQuran': ['assets/fonts/AmiriQuran.ttf'],
     'Ruqaa': ['assets/fonts/Ruqaa.ttf'],
-    'Amiri': ['assets/fonts/Amiri.ttf'],
+    'Amiri': ['assets/fonts/Amiri.ttf', 'assets/fonts/Amiri-Bold.ttf'],
   };
   for (final e in families.entries) {
     final loader = FontLoader(e.key);
