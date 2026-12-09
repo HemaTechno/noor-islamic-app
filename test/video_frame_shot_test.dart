@@ -58,7 +58,7 @@ void main() {
         ayahNumber: 3,
         ayahCount: 30,
         progress: 0.18,
-        remaining: '-05:24',
+        elapsed: '00:52',
       ),
     ));
     await tester.runAsync(() async {

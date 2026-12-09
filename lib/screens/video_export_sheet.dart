@@ -73,7 +73,7 @@ class _VideoExportSheetState extends State<VideoExportSheet> {
     }
     final mm = (s ~/ 60).toString().padLeft(2, '0');
     final ss = (s % 60).round().toString().padLeft(2, '0');
-    return '${ar(n)} ${n == 1 ? 'آية' : 'آيات'} · حوالي $mm:$ss';
+    return '${ar(n)} ${n == 1 ? 'آية' : 'آيات'} · حوالي ${ar('$mm:$ss')}';
   }
 
   @override

@@ -19,7 +19,8 @@ class VideoFrame extends StatelessWidget {
   final int ayahNumber;
   final int ayahCount;
   final double progress;
-  final String remaining;
+  /// الوقت اللي فات من الفيديو، بيكبر. الكليب بيتفرج عليه لوحده، فالسالب مش مفهوم فيه.
+  final String elapsed;
   final bool showMark;
 
   const VideoFrame({
@@ -32,7 +33,7 @@ class VideoFrame extends StatelessWidget {
     required this.ayahNumber,
     required this.ayahCount,
     required this.progress,
-    required this.remaining,
+    required this.elapsed,
     this.showMark = true,
   });
 
@@ -117,7 +118,7 @@ class VideoFrame extends StatelessWidget {
                         style: TextStyle(
                             fontFamily: 'UI', color: t.muted, fontSize: s(26))),
                     const Spacer(),
-                    Text(_arStr(remaining),
+                    Text(_arStr(elapsed),
                         textDirection: TextDirection.ltr,
                         style: TextStyle(
                             fontFamily: 'UI',
