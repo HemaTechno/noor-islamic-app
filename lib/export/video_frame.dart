@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../icons.dart';
 import '../theme.dart';
 
 /// إطار واحد من الفيديو اللي بيتحفظ. نفس لغة المشغل الصغير اللي اتوافق عليه:
@@ -26,6 +27,9 @@ class VideoFrame extends StatelessWidget {
   /// وضع الشريط: نفس مقاسات المشغل الصغير، مش كلام كبير ماكل الكادر.
   final bool compact;
 
+  /// النسخة الكاملة: بانر ورا، صورة القارئ، زرار التشغيل، وشريط تقدم واضح.
+  final bool rich;
+
   const VideoFrame({
     super.key,
     required this.t,
@@ -39,6 +43,7 @@ class VideoFrame extends StatelessWidget {
     required this.elapsed,
     this.showMark = true,
     this.compact = false,
+    this.rich = false,
   });
 
   @override
@@ -54,6 +59,27 @@ class VideoFrame extends StatelessWidget {
         stops: const [0, 0.55, 1],
       ),
     );
+    if (compact && rich) {
+      return DecoratedBox(
+        decoration: bg,
+        child: Stack(
+          children: [
+            // بانر خفيف ورا الكارت، مش ورا الكلام نفسه
+            Positioned(
+              left: s(120),
+              right: s(120),
+              top: s(56),
+              child: Opacity(
+                opacity: 0.13,
+                child: Image.asset('assets/calligraphy_allah.png',
+                    height: s(360), fit: BoxFit.contain),
+              ),
+            ),
+            Center(child: _richBar(s)),
+          ],
+        ),
+      );
+    }
     if (compact) return DecoratedBox(decoration: bg, child: _bar(s));
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -159,6 +185,110 @@ class VideoFrame extends StatelessWidget {
                 ],
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// النسخة الكاملة من الكارت: صورة القارئ، اسم السورة، زرار التشغيل، الآية كاملة،
+  /// وشريط تقدم واضح بالوقت. مفيش صورة للقراء في التطبيق، فالمكان ده دايرة ذهبية
+  /// فيها علامة التطبيق لحد ما تبقى فيه صور حقيقية.
+  Widget _richBar(double Function(double) s) {
+    return Container(
+      margin: EdgeInsets.symmetric(horizontal: s(44)),
+      padding: EdgeInsets.fromLTRB(s(28), s(26), s(28), s(26)),
+      decoration: BoxDecoration(
+        color: t.tabBg.withValues(alpha: 0.97),
+        borderRadius: BorderRadius.circular(s(44)),
+        border: Border.all(color: t.gold.withValues(alpha: 0.35), width: s(2)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: s(96),
+                height: s(96),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: t.gold.withValues(alpha: 0.10),
+                  border: Border.all(color: t.gold, width: s(3)),
+                ),
+                child: Center(
+                  child: Image.asset('assets/logo_mark.png',
+                      width: s(62), filterQuality: FilterQuality.high),
+                ),
+              ),
+              SizedBox(width: s(18)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(surahName,
+                      style: TextStyle(
+                          fontFamily: 'Ruqaa', color: t.gold, fontSize: s(50), height: 1.3)),
+                  SizedBox(height: s(2)),
+                  Text(reciterName,
+                      style: TextStyle(fontFamily: 'UI', color: t.muted, fontSize: s(24))),
+                ],
+              ),
+              const Spacer(),
+              Container(
+                width: s(84),
+                height: s(84),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: t.gold,
+                  boxShadow: [
+                    BoxShadow(
+                        color: t.gold.withValues(alpha: 0.35),
+                        blurRadius: s(24),
+                        spreadRadius: s(2)),
+                  ],
+                ),
+                child: Center(child: AppIcon('pause', size: s(30), color: t.bgTop)),
+              ),
+            ],
+          ),
+          SizedBox(height: s(24)),
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: Text(
+              words.join(' '),
+              textAlign: TextAlign.start,
+              style: TextStyle(
+                  fontFamily: 'AmiriQuran', color: t.gold, fontSize: s(42), height: 1.65),
+            ),
+          ),
+          SizedBox(height: s(24)),
+          Row(
+            children: [
+              Text(_arStr(elapsed),
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                      fontFamily: 'UI',
+                      color: t.text,
+                      fontSize: s(24),
+                      fontFeatures: const [ui.FontFeature.tabularFigures()])),
+              SizedBox(width: s(14)),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(s(6)),
+                  child: Stack(
+                    children: [
+                      Container(height: s(10), color: t.text.withValues(alpha: 0.14)),
+                      FractionallySizedBox(
+                        widthFactor: progress.clamp(0.0, 1.0),
+                        child: Container(height: s(10), color: t.gold),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

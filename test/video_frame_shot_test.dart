@@ -62,13 +62,21 @@ void main() {
           progress: 0.18,
           elapsed: '00:52',
           compact: true,
+          rich: true,
         ),
       ));
+      await tester.runAsync(() async {
+        for (final e in tester.allElements) {
+          final w = e.widget;
+          if (w is Image) {
+            await precacheImage(w.image, e);
+          }
+        }
+      });
       await tester.pump(const Duration(milliseconds: 300));
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
     }
 
-    await shot(const Size(1080, 1920), 'vx_a');
-    await shot(const Size(1080, 1080), 'vx_b');
+    await shot(const Size(1080, 1080), 'vx_c');
   });
 }
