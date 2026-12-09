@@ -569,6 +569,20 @@ class _MushafPage extends StatefulWidget {
 typedef _AyahRange = ({int surah, int ayah, int start, int end, String text, String surahName});
 
 class _MushafPageState extends State<_MushafPage> {
+  /// The band skin of this page, taken from the theme so it switches on its own: the light
+  /// theme keeps the deep teal band, and every dark theme gets the band from its own colour.
+  Color get _bandColor => widget.t.light
+      ? const Color(0xFF0F4C48)
+      : Color.lerp(widget.t.primary, const Color(0xFF04070A), 0.62)!;
+  Color get _paperColor => widget.t.light
+      ? const Color(0xFFFBF7EC)
+      : Color.lerp(widget.t.bgBottom, const Color(0xFFEFE3C6), 0.22)!;
+  Color get _inkColor => widget.t.light
+      ? const Color(0xFF16302C)
+      : Color.lerp(widget.t.text, const Color(0xFFF3E9D2), 0.45)!;
+  Color get _copperColor => widget.t.light ? const Color(0xFFB4703A) : widget.t.gold;
+  Color get _onBandColor => widget.t.light ? const Color(0xFFFBF7EC) : const Color(0xFFF6EFDD);
+
   final _keys = <GlobalKey>[];
   final _ranges = <List<_AyahRange>>[];
   String _reciter = reciters.first.id;
@@ -624,18 +638,17 @@ class _MushafPageState extends State<_MushafPage> {
         children.add(_line(l, bi, fs, ink, t));
       }
     }
-    return SingleChildScrollView(
-      primary: false,
-      clipBehavior: Clip.hardEdge,
-      padding: EdgeInsets.zero,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: box.maxHeight),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
-        ),
-      ),
+    // The printed page has fifteen lines and the page is exactly as tall as they are: every
+    // line takes an equal share of the height, so a page that runs short still fills the paper
+    // instead of leaving a hole under the last line.
+    final rowH = box.maxHeight / children.length;
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final c in children)
+          SizedBox(height: rowH, child: Center(widthFactor: 1, child: c)),
+      ],
     );
   }
 
@@ -660,14 +673,18 @@ class _MushafPageState extends State<_MushafPage> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
           decoration: BoxDecoration(
-            color: t.gold.withValues(alpha: 0.14),
+            color: _bandColor.withValues(alpha: 0.10),
             borderRadius: BorderRadius.circular(7),
-            border: Border.all(color: t.gold.withValues(alpha: 0.6)),
+            border: Border.all(color: _bandColor.withValues(alpha: 0.55)),
           ),
           child: Text(title,
               textAlign: TextAlign.center,
               maxLines: 1,
-              style: TextStyle(fontFamily: 'AmiriQuran', color: t.gold, fontSize: 20)),
+              style: TextStyle(
+                  fontFamily: 'Amiri',
+                  fontWeight: FontWeight.w700,
+                  color: _bandColor,
+                  fontSize: 17)),
         ),
       );
 
@@ -679,8 +696,8 @@ class _MushafPageState extends State<_MushafPage> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: t.gold.withValues(alpha: 0.2),
-          border: Border.all(color: t.gold.withValues(alpha: 0.85), width: 1),
+          color: _bandColor.withValues(alpha: 0.08),
+          border: Border.all(color: _bandColor.withValues(alpha: 0.75), width: 0.9),
         ),
         child: Text(ar('$n'),
             style: TextStyle(
@@ -688,7 +705,7 @@ class _MushafPageState extends State<_MushafPage> {
                 fontSize: fs * 0.42,
                 height: 1,
                 fontWeight: FontWeight.w600,
-                color: t.gold)),
+                color: _bandColor)),
       );
 
   Widget _line(MushafLine l, int bi, double fs, Color ink, AppTheme t) {
@@ -854,9 +871,8 @@ class _MushafPageState extends State<_MushafPage> {
     // The page is paper: warm cream in the light themes, deep ink in the dark ones.
     // The page is tinted by the theme it sits in: warm cream in the light ones, and a
     // paper that takes its cast from the theme's own background in the dark ones.
-    final paper = Color.lerp(
-        t.light ? const Color(0xFFF8F2E1) : const Color(0xFF101A16), t.bgTop, t.light ? 0.16 : 0.34)!;
-    final ink = t.light ? const Color(0xFF1B1A14) : const Color(0xFFEFE9D6);
+    final paper = _paperColor;
+    final ink = _inkColor;
     final juz = items.isEmpty
         ? 0
         : (items.first.a < items.first.s.juz.length ? items.first.s.juz[items.first.a] : 0);
@@ -890,35 +906,79 @@ class _MushafPageState extends State<_MushafPage> {
         );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
       child: Stack(
         children: [
+          // The band: a solid colour around a paper window, the way the printed page is bound.
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                color: _bandColor,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              padding: const EdgeInsets.all(7),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: _paperColor,
+                  border: Border.all(color: _copperColor.withValues(alpha: 0.85), width: 1.1),
+                ),
+              ),
+            ),
+          ),
           Positioned.fill(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 13, 22, 16),
+              padding: const EdgeInsets.fromLTRB(11, 11, 11, 11),
               child: Column(
                 children: [
+                  // The band across the top of the page, with the surah centred in it.
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: _bandColor,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      items.isEmpty ? '' : 'سورة ${items.first.s.shortName}',
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontFamily: 'Amiri',
+                          fontWeight: FontWeight.w700,
+                          color: _onBandColor,
+                          fontSize: 17.5,
+                          height: 1.4),
+                    ),
+                  ),
+                  const SizedBox(height: 5),
                   Row(
                     children: [
                       Text(juz > 0 ? 'الجزء ${ar('$juz')}' : '',
                           style: TextStyle(
-                              color: t.gold.withValues(alpha: 0.85),
-                              fontSize: 12.5,
+                              color: widget.t.light ? _bandColor : _copperColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
                               fontFeatures: const [FontFeature.tabularFigures()])),
                       const Spacer(),
-                      Text(items.isEmpty ? '' : items.first.s.shortName,
-                          style: TextStyle(fontFamily: 'AmiriQuran', color: t.gold, fontSize: 19)),
+                      Text('صفحة ${ar('$page')}',
+                          style: TextStyle(
+                              color: widget.t.light ? _bandColor : _copperColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [FontFeature.tabularFigures()])),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  // The header rule of a printed page: one gold line with a hairline under it.
-                  Container(height: 1, color: t.gold.withValues(alpha: 0.5)),
-                  const SizedBox(height: 1.5),
-                  Container(height: 0.6, color: t.gold.withValues(alpha: 0.25)),
-                  const SizedBox(height: 2),
+                  // The copper hairline where the band meets the page.
+                  Container(height: 0.9, color: _copperColor.withValues(alpha: 0.75)),
+                  const SizedBox(height: 3),
                   Expanded(
-                    child: LayoutBuilder(
-                        builder: (ctx, box) => _sheet(box, ink, t)),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(5, 4, 5, 2),
+                      child: LayoutBuilder(
+                          builder: (ctx, box) => _sheet(box, _inkColor, t)),
+                    ),
                   ),
                   // The foot of the page: its number in the middle, and the words the next
                   // page opens with, so it is plain that the surah carries on.

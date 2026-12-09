@@ -226,6 +226,7 @@ class MushafDesignPage extends StatelessWidget {
               ),
               child: Text(title,
                   maxLines: 1,
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                       fontFamily: 'Amiri',
                       fontWeight: FontWeight.w700,
