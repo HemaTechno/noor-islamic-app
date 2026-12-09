@@ -294,3 +294,24 @@ widget through the `style` block of the `widget-v1` JSON:
   dialogs; shown after the guide, and on demand from Settings → معلومات.
 - **Motion**: `AnimatedSwitcher` between tabs, `FadeSlideIn` (in `lib/motion.dart`) staggering the
   three home cards.
+
+### 0.7.3 release
+- build 254, tag `flutter-0.7.3`, sha `62e60aba9f496785e8353bdf42c5c6fffa15862b`,
+  release id 474748196, asset id 853981397, 76,612,308 B,
+  sha256 `95ae6a90572019a77a4d64d889b9ab4cf681f618cbb57b816028212aa3f50461`,
+  cert `11D38B2C…315E`, anonymous download 200.
+
+## Launcher icons per occasion (unreleased)
+- Four icons ship in the APK: `default`, `ramadan`, `fitr`, `adha` — each an adaptive icon
+  (`mipmap-anydpi-v26/ic_launcher_<v>.xml`) plus legacy square/round PNGs at every dpi, generated
+  from the app's own cream line-art mark (same arch, same lettering) with a per-occasion palette
+  and, on the round variant, a thin gold ring.
+- The manifest gives each one an `<activity-alias>` (`.IconDefault/.IconRamadan/.IconFitr/.IconAdha`)
+  carrying the LAUNCHER filter; `MainActivity` no longer has it. Only the default alias is enabled in
+  the manifest, so a fresh install always has a launcher entry.
+- `MainActivity` channel `com.hematechno.baseera/icon` (`set`/`get`) enables the wanted alias first
+  and then disables the rest, with `DONT_KILL_APP`, so the launcher never has zero.
+- `lib/app_icon.dart`: `autoIconId` uses the hijri calendar (Ramadan = month 9, Eid al-Fitr = 1-3
+  Shawwal, Eid al-Adha = 10-13 Dhu al-Hijjah), `wantedIcon` lets a manual pick win, and
+  `syncAppIcon()` runs at boot and after a pick. Test `test/app_icon_test.dart` walks 400 days.
+- Settings → المظهر → «أيقونة التطبيق» shows a preview chip per variant (assets/icons/*.png).
