@@ -1,0 +1,172 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+
+import '../theme.dart';
+
+/// إطار واحد من الفيديو اللي بيتحفظ. نفس لغة المشغل الصغير اللي اتوافق عليه:
+/// كلمات الآية في النص والكلمة اللي بتتقرأ بالذهبي، اسم السورة محفور باهت ورا الكلام،
+/// القارئ فوق، وشريط التقدم والوقت المتبقي تحت.
+///
+/// الآية الطويلة مبتتقصّش: بيتعرض منها مقطع بحد أقصى سطرين، والمقطع بيتزحلق
+/// مع الكلمة اللي بتتقرأ، فالآية كلها بتتقرأ بالترتيب على الفيديو.
+class VideoFrame extends StatelessWidget {
+  final AppTheme t;
+  final String surahName;
+  final String reciterName;
+  final List<String> words;
+  final int activeWord;
+  final int ayahNumber;
+  final int ayahCount;
+  final double progress;
+  final String remaining;
+  final bool showMark;
+
+  const VideoFrame({
+    super.key,
+    required this.t,
+    required this.surahName,
+    required this.reciterName,
+    required this.words,
+    required this.activeWord,
+    required this.ayahNumber,
+    required this.ayahCount,
+    required this.progress,
+    required this.remaining,
+    this.showMark = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.of(context).size.width;
+    final scale = w / 1080.0;
+    double s(double v) => v * scale;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [t.bgTop, t.bgMid, t.bgBottom],
+          stops: const [0, 0.55, 1],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(s(96), s(150), s(96), s(120)),
+            child: Column(
+              children: [
+                Text(surahName,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontFamily: 'Ruqaa', color: t.gold, fontSize: s(54), height: 1.5)),
+                SizedBox(height: s(4)),
+                Text(reciterName,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontFamily: 'UI', color: t.muted, fontSize: s(28), height: 1.4)),
+                Expanded(
+                  child: Center(
+                    child: Directionality(
+                      textDirection: TextDirection.rtl,
+                      child: Text.rich(
+                        TextSpan(children: [
+                          for (var i = 0; i < words.length; i++)
+                            TextSpan(
+                              text: '${words[i]} ',
+                              style: i == activeWord
+                                  ? TextStyle(
+                                      color: t.gold,
+                                      shadows: [
+                                        Shadow(
+                                            color: t.gold.withValues(alpha: 0.45),
+                                            blurRadius: s(26))
+                                      ],
+                                    )
+                                  : null,
+                            ),
+                        ]),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'AmiriQuran',
+                          color: t.text,
+                          fontSize: s(84),
+                          height: 1.9,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(height: s(18)),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(s(4)),
+                  child: Stack(
+                    children: [
+                      Container(height: s(7), color: t.text.withValues(alpha: 0.12)),
+                      FractionallySizedBox(
+                        widthFactor: progress.clamp(0.0, 1.0),
+                        child: Container(height: s(7), color: t.gold),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: s(18)),
+                Row(
+                  children: [
+                    Text('آية ${_ar(ayahNumber)} من ${_ar(ayahCount)}',
+                        style: TextStyle(
+                            fontFamily: 'UI', color: t.muted, fontSize: s(26))),
+                    const Spacer(),
+                    Text(_arStr(remaining),
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                            fontFamily: 'UI',
+                            color: t.muted,
+                            fontSize: s(26),
+                            fontFeatures: const [ui.FontFeature.tabularFigures()])),
+                  ],
+                ),
+                if (showMark) ...[
+                  SizedBox(height: s(46)),
+                  Opacity(
+                    opacity: 0.42,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Image.asset('assets/logo_mark.png',
+                            height: s(40), filterQuality: FilterQuality.high),
+                        SizedBox(width: s(10)),
+                        Text('بصيرة',
+                            style: TextStyle(
+                                fontFamily: 'UI', color: t.muted, fontSize: s(24))),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static const _d = '٠١٢٣٤٥٦٧٨٩';
+  static String _arStr(String v) {
+    final b = StringBuffer();
+    for (final ch in v.split('')) {
+      final i = '0123456789'.indexOf(ch);
+      b.write(i >= 0 ? _d[i] : ch);
+    }
+    return b.toString();
+  }
+
+  static String _ar(int v) {
+    final b = StringBuffer();
+    for (final ch in '$v'.split('')) {
+      final i = '0123456789'.indexOf(ch);
+      b.write(i >= 0 ? _d[i] : ch);
+    }
+    return b.toString();
+  }
+}
