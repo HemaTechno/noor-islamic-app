@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show compute;
+
 import 'asset_io.dart';
 
 /// The whole Quran, bundled at build time (scripts/fetch-quran.mjs), so reading works offline.
@@ -31,6 +33,10 @@ const basmala = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّ
 /// The reader draws it as an unnumbered header, so it is cut off before the ayah is numbered.
 const String basmalaPrefix = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ';
 
+/// The parse for [Quran.load], run in its own isolate.
+List<Map<String, dynamic>> _parseSurahs(String raw) =>
+    (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+
 class Quran {
   static List<Surah> surahs = const [];
   static List<List<({Surah s, int a})>> pages = const [];
@@ -40,7 +46,11 @@ class Quran {
   static Future<void> load() async {
     if (ready) return;
     final raw = await assetLoader('assets/quran.json');
-    final list = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+    // Parsed off the UI isolate: opening the mushaf used to parse the whole table on the
+    // frame that the page appeared.
+    // Off the UI isolate in the app; inline in the tests, where awaiting an isolate inside
+    // the fake clock never completes.
+    final list = inTestHarness() ? _parseSurahs(raw) : await compute(_parseSurahs, raw);
     surahs = [
       for (final j in list)
         Surah(

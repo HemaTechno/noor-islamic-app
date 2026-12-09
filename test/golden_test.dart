@@ -130,6 +130,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await expectLater(
         find.byType(MaterialApp), matchesGoldenFile('goldens/2e_quran_mushaf_marked.png'));
+    // The bookmark button opens the saved-ayahs sheet. It was left open, and its barrier ate
+    // the next tap, so the run ended on a warning instead of the screenshots after it.
+    await tester.tapAt(const Offset(360, 24)); // the sheet's barrier, not a back button
+    await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(find.text('السور').last);
     await tester.pump(const Duration(milliseconds: 500));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/2f_quran_list.png'));

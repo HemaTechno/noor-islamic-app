@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -74,6 +76,7 @@ class _HadithViewState extends State<HadithView> {
   ({String key, String title, String short})? _book;
   String? _kitab;
   String _q = '';
+  Timer? _debounce;
   List<_Hadith>? _rows;
   final _search = TextEditingController();
 
@@ -135,6 +138,7 @@ class _HadithViewState extends State<HadithView> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -375,7 +379,14 @@ class _HadithViewState extends State<HadithView> {
                   controller: _search,
                   textAlign: TextAlign.right,
                   textDirection: TextDirection.rtl,
-                  onChanged: (v) => setState(() => _q = v),
+                  // Typing over 34k hadith re-filtered the whole book on every keystroke.
+                  // A short pause is enough to feel instant and keeps the list smooth.
+                  onChanged: (v) {
+                    _debounce?.cancel();
+                    _debounce = Timer(const Duration(milliseconds: 250), () {
+                      if (mounted) setState(() => _q = v);
+                    });
+                  },
                   style: TextStyle(color: t.text, fontSize: 14),
                   decoration: InputDecoration(
                     isDense: true,

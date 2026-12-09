@@ -78,7 +78,22 @@ CalculationParameters _params(Settings s) {
   return p;
 }
 
+/// The last days computed, so a rebuild does not recompute the same day again. The app asks
+/// for today, tomorrow and yesterday on every tick and on every screen that shows a time.
+final Map<String, PrayerDay> _dayCache = {};
+
 PrayerDay computeDay(double lat, double lon, DateTime date, Settings s) {
+  final key = '${date.year}-${date.month}-${date.day}|${lat.toStringAsFixed(3)}|'
+      '${lon.toStringAsFixed(3)}|${s.method}|${s.madhab}|${s.adjust}';
+  final hit = _dayCache[key];
+  if (hit != null) return hit;
+  final out = _computeDay(lat, lon, date, s);
+  if (_dayCache.length > 90) _dayCache.remove(_dayCache.keys.first);
+  _dayCache[key] = out;
+  return out;
+}
+
+PrayerDay _computeDay(double lat, double lon, DateTime date, Settings s) {
   final t = PrayerTimes(
     coordinates: Coordinates(lat, lon),
     date: DateTime(date.year, date.month, date.day),

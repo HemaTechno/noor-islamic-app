@@ -10,6 +10,7 @@ import 'rn_migrate.dart';
 import 'player.dart';
 import 'notifications.dart';
 import 'island.dart';
+import 'tafsir.dart';
 import 'power.dart';
 import 'perm_sheet.dart';
 import 'screens/guide.dart';
@@ -172,6 +173,9 @@ class _BaseeraAppState extends State<BaseeraApp> {
       }
     } catch (_) {}
     try {
+      // The tafsir file is parsed once, in the background, so opening a tafsir later does not
+      // freeze the sheet.
+      WidgetsBinding.instance.addPostFrameCallback((_) => Tafsir.warm());
       // A fresh Android 13+ install has no notification permission until the app asks. Without
       // this the whole app is silent and looks broken, which is exactly how it looked.
       try {

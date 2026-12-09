@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+
+import 'net.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'util.dart' show ar;
@@ -348,7 +350,8 @@ Future<Map<String, dynamic>> _call(String path, {String method = 'GET', Map<Stri
   try {
     final payload = jsonEncode(body ?? const <String, dynamic>{});
     res = method == 'GET'
-        ? await http.get(uri, headers: headers).timeout(const Duration(seconds: 15))
+        ? (await getWithRetry(uri, headers: headers, timeout: const Duration(seconds: 15)) ??
+            await http.get(uri, headers: headers).timeout(const Duration(seconds: 15)))
         : await http.post(uri, headers: headers, body: payload).timeout(const Duration(seconds: 15));
   } catch (_) {
     throw WirdApiError('network');

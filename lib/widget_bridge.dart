@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+
+import 'net.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'location.dart';
@@ -84,8 +86,8 @@ Future<void> refreshWidgetWeather({bool force = false}) async {
       'https://api.open-meteo.com/v1/forecast?latitude=${Loc.lat.toStringAsFixed(3)}'
       '&longitude=${Loc.lon.toStringAsFixed(3)}&current=temperature_2m,weather_code&timezone=auto',
     );
-    final r = await http.get(uri).timeout(const Duration(seconds: 8));
-    if (r.statusCode != 200) return;
+    final r = await getWithRetry(uri, timeout: const Duration(seconds: 8));
+    if (r == null || r.statusCode != 200) return;
     final j = jsonDecode(r.body);
     final cur = j is Map ? j['current'] : null;
     if (cur is! Map) return;
