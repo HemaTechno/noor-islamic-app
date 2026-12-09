@@ -568,6 +568,11 @@ class _MushafPage extends StatefulWidget {
 /// needs to know which ayah was pressed and where it sits on the screen.
 typedef _AyahRange = ({int surah, int ayah, int start, int end, String text, String surahName});
 
+/// Leading of one printed line, as a multiple of the type size: the ratio the page is laid
+/// out with, used for the line box and for working out how large the type can be.
+const double _lineHeight = 1.3;
+const double _lineBox = 1.55;
+
 class _MushafPageState extends State<_MushafPage> {
   /// The band skin of this page, taken from the theme so it switches on its own: the light
   /// theme keeps the deep teal band, and every dark theme gets the band from its own colour.
@@ -614,7 +619,13 @@ class _MushafPageState extends State<_MushafPage> {
     // One size for the whole page, chosen so the longest line reaches the page edges: the
     // press sets every line at the same size and the shorter lines fall short of the edge,
     // they are not blown up to fill it.
-    final fs = widest > 0 ? (base * width / widest).clamp(base * 0.6, base * 1.9) : base;
+    final rowH = box.maxHeight / rows.length;
+    // The type is set as large as the page allows on both axes: the longest line has to reach
+    // the paper edge, and the fifteen lines still have to sit inside the frame without the
+    // last one falling out of it.
+    final fsW = widest > 0 ? base * width / widest : base;
+    final fsH = rowH / _lineBox;
+    final fs = (fsW < fsH ? fsW : fsH).clamp(base * 0.6, base * 2.3);
     _keys.clear();
     _ranges.clear();
     final children = <Widget>[];
@@ -626,12 +637,12 @@ class _MushafPageState extends State<_MushafPage> {
         children.add(_band(l.x, t));
       } else if (l.t == 'b') {
         children.add(SizedBox(
-          height: fs * 1.72,
+          height: fs * _lineBox,
           child: Center(
             child: Text(basmala,
                 maxLines: 1,
                 style: TextStyle(
-                    fontFamily: 'AmiriQuran', color: ink, fontSize: fs * 0.92, height: 1.2)),
+                    fontFamily: 'AmiriQuran', color: ink, fontSize: fs * 0.92, height: 1.15)),
           ),
         ));
       } else {
@@ -641,7 +652,6 @@ class _MushafPageState extends State<_MushafPage> {
     // The printed page has fifteen lines and the page is exactly as tall as they are: every
     // line takes an equal share of the height, so a page that runs short still fills the paper
     // instead of leaving a hole under the last line.
-    final rowH = box.maxHeight / children.length;
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -739,7 +749,7 @@ class _MushafPageState extends State<_MushafPage> {
     }
     _ranges[bi] = rs;
     return SizedBox(
-      height: fs * 1.72,
+      height: fs * _lineBox,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: (d) => _prefetch(_ranges, bi, d.globalPosition),
@@ -751,7 +761,7 @@ class _MushafPageState extends State<_MushafPage> {
           textAlign: TextAlign.center,
           textDirection: TextDirection.rtl,
           maxLines: 1,
-          style: TextStyle(fontFamily: 'AmiriQuran', color: ink, fontSize: fs, height: 1.4),
+          style: TextStyle(fontFamily: 'AmiriQuran', color: ink, fontSize: fs, height: _lineHeight),
         ),
       ),
     );
@@ -897,7 +907,7 @@ class _MushafPageState extends State<_MushafPage> {
 
     // Built as spans so the ayah rosettes can carry the gold on their own.
     Widget plate() => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
           decoration: BoxDecoration(
             color: paper,
             borderRadius: BorderRadius.circular(9),
@@ -906,13 +916,13 @@ class _MushafPageState extends State<_MushafPage> {
           child: Text(ar('$page'),
               style: TextStyle(
                   color: t.gold,
-                  fontSize: 12.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                   fontFeatures: const [FontFeature.tabularFigures()])),
         );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+      padding: const EdgeInsets.fromLTRB(4, 2, 4, 5),
       child: Stack(
         children: [
           // The band: a solid colour around a paper window, the way the printed page is bound.
@@ -922,7 +932,7 @@ class _MushafPageState extends State<_MushafPage> {
                 color: _bandColor,
                 borderRadius: BorderRadius.circular(8),
               ),
-              padding: const EdgeInsets.all(7),
+              padding: const EdgeInsets.all(6),
               child: Container(
                 decoration: BoxDecoration(
                   color: _paperColor,
@@ -933,13 +943,13 @@ class _MushafPageState extends State<_MushafPage> {
           ),
           Positioned.fill(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(11, 11, 11, 11),
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
               child: Column(
                 children: [
                   // The band across the top of the page, with the surah centred in it.
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+                    padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
                     decoration: BoxDecoration(
                       color: _bandColor,
                       borderRadius: BorderRadius.circular(6),
@@ -957,7 +967,7 @@ class _MushafPageState extends State<_MushafPage> {
                           height: 1.4),
                     ),
                   ),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       Text(juz > 0 ? 'الجزء ${ar('$juz')}' : '',
@@ -975,13 +985,13 @@ class _MushafPageState extends State<_MushafPage> {
                               fontFeatures: const [FontFeature.tabularFigures()])),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 3),
                   // The copper hairline where the band meets the page.
                   Container(height: 0.9, color: _copperColor.withValues(alpha: 0.75)),
                   const SizedBox(height: 3),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(5, 4, 5, 2),
+                      padding: const EdgeInsets.fromLTRB(2, 3, 2, 1),
                       child: LayoutBuilder(
                           builder: (ctx, box) => _sheet(box, _inkColor, t)),
                     ),
@@ -989,19 +999,19 @@ class _MushafPageState extends State<_MushafPage> {
                   // The foot of the page: its number in the middle, and the words the next
                   // page opens with, so it is plain that the surah carries on.
                   Padding(
-                    padding: const EdgeInsets.only(top: 6),
+                    padding: const EdgeInsets.only(top: 4),
                     child: Column(
                       children: [
                         if (nextWords.isNotEmpty)
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.only(bottom: 4),
                             child: Text('تكملة الصفحة: $nextWords',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                     fontFamily: 'AmiriQuran',
                                     color: t.gold.withValues(alpha: 0.75),
-                                    fontSize: 13)),
+                                    fontSize: 12.5)),
                           ),
                         plate(),
                       ],
