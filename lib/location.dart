@@ -1,5 +1,6 @@
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'util.dart';
 
 /// Where the app computes prayer times from. Cairo until a real fix arrives, exactly
 /// like the old app's fallback.
@@ -7,7 +8,32 @@ class Loc {
   static double lat = 30.0444;
   static double lon = 31.2357;
   static String city = 'القاهرة';
+
+  /// True once the user has named the city themselves, so [label] can tell a typed
+  /// name from the Cairo fallback the old app shipped with.
+  static bool named = false;
   static bool fixed = false;
+
+  /// What the prayer card calls this place: the name the user typed, else «موقعك الحالي»
+  /// once there is a real fix, else the Cairo fallback. No network lookup: a name we do
+  /// not have stays unnamed, and the app works with no connection at all.
+  static String get label => named && city.isNotEmpty ? city : (fixed ? 'موقعك الحالي' : 'القاهرة');
+
+  /// Saves a name the user typed. An empty name goes back to «موقعك الحالي».
+  static Future<void> setName(String name) async {
+    final n = name.trim();
+    city = n.isEmpty ? 'القاهرة' : n;
+    named = n.isNotEmpty;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      if (n.isEmpty) {
+        await sp.remove('loc-city');
+      } else {
+        await sp.setString('loc-city', n);
+      }
+    } catch (_) {}
+    Bus.fire();
+  }
 
   static Future<void> load() async {
     try {
@@ -20,7 +46,10 @@ class Loc {
         lon = b;
         fixed = true;
       }
-      if (c != null && c.isNotEmpty) city = c;
+      if (c != null && c.isNotEmpty) {
+        city = c;
+        named = true;
+      }
     } catch (_) {}
   }
 

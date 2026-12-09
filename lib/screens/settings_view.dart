@@ -40,8 +40,9 @@ const _adhans = <({String id, String label})>[
   (id: 'none', label: 'بدون صوت'),
 ];
 
-const _appVersion = '0.7.2';
-const _appBuild = '253';
+/// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
+const String appVersion = '0.7.4';
+const String appBuild = '255';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -412,6 +413,30 @@ class _SettingsViewState extends State<SettingsView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('اسم المدينة', style: TextStyle(color: t.text, fontSize: 13.5)),
+                      const SizedBox(height: 2),
+                      Text(Loc.label, style: TextStyle(color: t.muted, fontSize: 12)),
+                    ],
+                  ),
+                ),
+                _pill(t, 'تغيير', () async {
+                  final name = await showDialog<String>(
+                    context: context,
+                    builder: (_) => _CityDialog(t: t, initial: Loc.named ? Loc.city : ''),
+                  );
+                  if (name == null) return;
+                  await Loc.setName(name);
+                  if (mounted) setState(() {});
+                }),
+              ],
+            ),
+            const SizedBox(height: 14),
             _label(t, 'طريقة الحساب'),
             Wrap(
               spacing: 8,
@@ -970,7 +995,7 @@ class _SettingsViewState extends State<SettingsView> {
         t: t,
         child: Column(
           children: [
-            Text('الإصدار $_appVersion (كود $_appBuild)',
+            Text('الإصدار $appVersion (كود $appBuild)',
                 style: TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
             Text('بصيرة — مواقيت وأذان وورد وأذكار، بتشتغل أوفلاين بالكامل.',
@@ -1310,6 +1335,79 @@ class _PassDialogState extends State<_PassDialog> {
           TextButton(
             onPressed: _submit,
             child: Text(widget.export ? 'تم' : 'افتح', style: TextStyle(color: t.gold)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks for the name shown under the prayer card. An empty name goes back to
+/// «موقعك الحالي» (or القاهرة before there is a fix), so nothing is ever invented.
+class _CityDialog extends StatefulWidget {
+  final AppTheme t;
+  final String initial;
+  const _CityDialog({required this.t, required this.initial});
+
+  @override
+  State<_CityDialog> createState() => _CityDialogState();
+}
+
+class _CityDialogState extends State<_CityDialog> {
+  late final TextEditingController _c = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        backgroundColor: t.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: t.glassBorder),
+        ),
+        title: Text('اسم المدينة',
+            style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w700)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'الاسم ده بيظهر تحت كارت الصلاة وفي الويدجت. سيبّه فاضي وهو يكتب «موقعك الحالي» لما الموقع يكون متاح.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 13, height: 1.7),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _c,
+              autofocus: true,
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.text),
+              decoration: InputDecoration(
+                hintText: 'مثال: طنطا',
+                hintStyle: TextStyle(color: t.muted),
+                filled: true,
+                fillColor: t.glass,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text('إلغاء', style: TextStyle(color: t.muted)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(_c.text),
+            child: Text('حفظ', style: TextStyle(color: t.primary, fontWeight: FontWeight.w700)),
           ),
         ],
       ),

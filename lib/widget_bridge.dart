@@ -120,10 +120,11 @@ const _cityEn = {
   'أسوان': 'Aswan',
   'الغردقة': 'Hurghada',
   'شرم الشيخ': 'Sharm El Sheikh',
+  'موقعك الحالي': 'Your location',
 };
 
 /// The city name in the language chosen on the widget tab.
-String cityLabel() => SettingsStore.current.cityLang == 'en' ? (_cityEn[Loc.city] ?? Loc.city) : Loc.city;
+String cityLabel() => SettingsStore.current.cityLang == 'en' ? (_cityEn[Loc.label] ?? Loc.label) : Loc.label;
 
 Future<void> pushWidgetData({
   required PrayerDay today,

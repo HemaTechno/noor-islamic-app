@@ -360,3 +360,14 @@ widget through the `style` block of the `widget-v1` JSON:
 - Open for the next build: the city label says «القاهرة» even after a location fix. Show
   «موقعك الحالي» once a fix exists (no reverse geocoding, the app stays offline), and keep the manual
   city picker.
+
+## City name, top mask, version honesty (unreleased, on top of the 0.7.4 tag)
+- `Loc.label`: a name the user typed wins, else «موقعك الحالي» once a real fix exists, else the
+  القاهرة fallback. `Loc.setName` saves/clears the `loc-city` key that `Loc.load` already reads.
+  No reverse geocoding: the app stays offline and never invents a name.
+- Settings → المواقيت → «اسم المدينة» row with a «تغيير» dialog (empty = back to auto).
+  `widget_bridge.cityLabel` now maps «موقعك الحالي» → "Your location" for the English widget.
+- `Sidebar` paints a top scrim, so a scrolling list no longer shows through the gaps around the pill.
+- The about screen printed a hardcoded 0.7.2/253 while the build was 0.7.4/255. It now reads
+  `appVersion`/`appBuild`, and `test/version_test.dart` fails if they drift from pubspec.
+- pubspec still says 0.7.4+255: bump to 0.7.5+256 only when main says ship.

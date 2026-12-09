@@ -367,6 +367,27 @@ void shapes() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/7_guide.png'));
   });
 
+  testWidgets('حساب المواقيت: اسم المدينة', (tester) async {
+    await _fonts();
+    assetLoader = (p) async => File(p).readAsStringSync();
+    SharedPreferences.setMockInitialValues({'guide-seen': true});
+    await SettingsStore.load();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const BaseeraApp());
+    for (var i = 0; i < 20 && find.text('الإعدادات').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.tap(find.text('الإعدادات').last);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('المواقيت').last);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -120));
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/14_settings_city.png'));
+  });
+
   testWidgets('أيقونة التطبيق في الإعدادات', (tester) async {
     await _fonts();
     assetLoader = (p) async => File(p).readAsStringSync();

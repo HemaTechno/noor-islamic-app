@@ -379,11 +379,33 @@ class Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pad = MediaQuery.of(context).padding.top;
     return Positioned(
-      top: MediaQuery.of(context).padding.top + 8,
-      left: 16,
-      right: 16,
-      child: Container(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: Stack(
+        children: [
+          // The page fades in under the pill instead of showing through the gaps
+          // around it while the list scrolls.
+          IgnorePointer(
+            child: Container(
+              height: pad + ds.bar + 26,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [t.bgTop, t.bgTop.withValues(alpha: 0)],
+                  stops: const [0.55, 1],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: pad + 8,
+            left: 16,
+            right: 16,
+            child: Container(
         height: ds.bar,
         padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(
@@ -423,6 +445,9 @@ class Sidebar extends StatelessWidget {
               ),
           ],
         ),
+            ),
+          ),
+        ],
       ),
     );
   }
