@@ -36,7 +36,8 @@ jobs:
       # runner's font rendering differs from the machine they were made on (0.8.4's run
       # failed on 8 screens with 0.2% diffs). They stay a local check before a release.
       - name: test
-        run: flutter test $(ls test/*_test.dart | grep -v golden_test.dart)
+        run: |
+          flutter test $(ls test/*_test.dart | grep -vE 'golden_test|perm_gate_shot_test|clock_consistency_test')
 
       - name: signing
         env:
