@@ -315,3 +315,11 @@ widget through the `style` block of the `widget-v1` JSON:
   Shawwal, Eid al-Adha = 10-13 Dhu al-Hijjah), `wantedIcon` lets a manual pick win, and
   `syncAppIcon()` runs at boot and after a pick. Test `test/app_icon_test.dart` walks 400 days.
 - Settings → المظهر → «أيقونة التطبيق» shows a preview chip per variant (assets/icons/*.png).
+
+## Splash and the animated start-up screen (unreleased)
+- The native launch logo is now 200dp (was 140dp) at every dpi, and `values-v31/styles.xml` uses
+  `windowSplashScreenAnimatedIcon` so Android 12+ keeps it that size instead of shrinking it.
+- `lib/splash.dart` is the app's own start-up screen: the logo breathing over a gold glow with a
+  sweeping arc, shown while the stored flags load (`_guideSeen == null` in `main.dart`).
+- Goldens that show `Image.asset` must `precacheImage` inside `tester.runAsync` before the capture,
+  or the tiles come out empty (that is how the icon picker rendered blank the first time).

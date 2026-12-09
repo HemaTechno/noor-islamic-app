@@ -222,8 +222,10 @@ class _SettingsViewState extends State<SettingsView> {
               spacing: 10,
               runSpacing: 10,
               children: [
-                _iconChip(t, st, 'auto', 'تلقائي', null),
-                for (final v in appIconVariants) _iconChip(t, st, v.id, v.label, 'assets/icons/icon_${v.id}.png'),
+                // «تلقائي» shows the icon the calendar is asking for today, not a generic mark.
+                _iconChip(t, st, 'auto', 'تلقائي', 'assets/icons/icon_${autoIconId(DateTime.now())}.png'),
+                for (final v in appIconVariants)
+                  _iconChip(t, st, v.id, v.label, 'assets/icons/icon_${v.id}.png'),
               ],
             ),
           ],
@@ -1085,15 +1087,21 @@ class _SettingsViewState extends State<SettingsView> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: asset == null
-                  ? Container(
-                      width: 56,
-                      height: 56,
-                      alignment: Alignment.center,
-                      color: t.gold.withValues(alpha: 0.12),
-                      child: AppIcon('sparkles', size: 22, color: t.gold),
-                    )
-                  : Image.asset(asset, width: 56, height: 56),
+              child: Image.asset(
+                asset!,
+                width: 56,
+                height: 56,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.medium,
+                // A missing file shows as a gold tile with the app mark, never an empty box.
+                errorBuilder: (c, e, st2) => Container(
+                  width: 56,
+                  height: 56,
+                  alignment: Alignment.center,
+                  color: t.gold.withValues(alpha: 0.12),
+                  child: AppIcon('sparkles', size: 22, color: t.gold),
+                ),
+              ),
             ),
             const SizedBox(height: 6),
             Text(label,

@@ -7,16 +7,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:baseera/app_icon.dart';
 import 'package:baseera/asset_io.dart';
 import 'package:baseera/audio.dart';
 import 'package:baseera/main.dart';
 import 'package:baseera/prayer.dart';
 import 'package:baseera/screens/prayer.dart';
+import 'package:baseera/screens/settings_view.dart';
 import 'package:baseera/screens/qibla.dart';
 import 'package:baseera/screens/quran_audio_view.dart';
 import 'package:baseera/screens/wird.dart';
 import 'package:baseera/wird.dart' as wd;
 import 'package:baseera/settings.dart';
+import 'package:baseera/splash.dart';
 import 'package:baseera/theme.dart';
 import 'package:baseera/widgets.dart';
 
@@ -372,6 +375,40 @@ void shapes() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -260));
     await tester.pump(const Duration(milliseconds: 400));
+    // Image.asset decodes off the test's fake clock: decode every preview first, then the tiles
+    // are real pixels in the golden instead of empty boxes.
+    await tester.runAsync(() async {
+      final ctx = tester.element(find.byType(SettingsView));
+      for (final v in appIconVariants) {
+        await precacheImage(AssetImage('assets/icons/icon_${v.id}.png'), ctx);
+      }
+      await precacheImage(
+          AssetImage('assets/icons/icon_${autoIconId(DateTime.now())}.png'), ctx);
+    });
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/9_settings_icon.png'));
+  });
+
+  testWidgets('شاشة الدخول', (tester) async {
+    await _fonts();
+    final th = themeById('nest');
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: AppBackground(t: th, child: BaseeraSplash(t: th)),
+      ),
+    ));
+    // Image.asset decodes off the fake clock, so decode the logo before the capture.
+    await tester.runAsync(() async {
+      await precacheImage(const AssetImage('assets/logo.png'), tester.element(find.byType(BaseeraSplash)));
+    });
+    await tester.pump(const Duration(milliseconds: 650));
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/10_splash.png'));
   });
 }

@@ -17,6 +17,7 @@ import 'screens/settings_view.dart';
 import 'screens/reminders.dart';
 import 'screens/tools.dart';
 import 'settings.dart';
+import 'splash.dart';
 import 'theme.dart';
 import 'util.dart';
 import 'widgets.dart';
@@ -225,7 +226,7 @@ class _BaseeraAppState extends State<BaseeraApp> {
         child: Builder(builder: (ctx) {
           final firstRun = _guideSeen == false;
           final Widget body = _guideSeen == null
-              ? const SizedBox.shrink()
+              ? BaseeraSplash(t: t)
               : firstRun
                   ? GuideScreen(
                       t: t,
