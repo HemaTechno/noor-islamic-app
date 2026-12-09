@@ -456,7 +456,7 @@ class Dock extends StatelessWidget {
           width: MediaQuery.of(context).size.width * 0.92,
           constraints: const BoxConstraints(maxWidth: 460),
           height: ds.bar,
-          padding: const EdgeInsets.all(5),
+          padding: const EdgeInsets.all(7),
           decoration: BoxDecoration(
             color: t.tabBg,
             borderRadius: BorderRadius.circular(ds.radiusPill),
@@ -469,18 +469,24 @@ class Dock extends StatelessWidget {
             builder: (context, c) {
               final n = items.length;
               final w = c.maxWidth / n;
-              return Stack(
+              return SizedBox(
+                width: c.maxWidth,
+                height: c.maxHeight,
+                child: Stack(
                 children: [
-                  AnimatedAlign(
+                  // The pill sits inside the bar's rounded edge and is exactly one tab wide,
+                  // so every tab is the same width and the highlight is never clipped.
+                  AnimatedPositioned(
                     duration: const Duration(milliseconds: 320),
                     curve: Curves.easeOutCubic,
-                    alignment: Alignment(1 - (2 * index) / (n - 1), 0),
+                    left: (n - 1 - index) * w + 2,
+                    top: 0,
+                    bottom: 0,
+                    width: w - 4,
                     child: Container(
-                      width: w,
-                      height: c.maxHeight,
                       decoration: BoxDecoration(
                         color: t.primary.withValues(alpha: 0.33),
-                        borderRadius: BorderRadius.circular(23),
+                        borderRadius: BorderRadius.circular(19),
                         border: Border.all(color: t.primary.withValues(alpha: 0.53)),
                       ),
                     ),
@@ -525,6 +531,7 @@ class Dock extends StatelessWidget {
                     ],
                   ),
                 ],
+                ),
               );
             },
           ),

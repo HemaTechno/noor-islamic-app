@@ -101,6 +101,10 @@ void main() {
     await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -520));
     await tester.pump(const Duration(milliseconds: 400));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/1c_prayer_ayah.png'));
+    // The very bottom of home: the last card clears the dock instead of running under it.
+    await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -1200));
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/13_home_bottom.png'));
     await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, 1040));
     await tester.pump(const Duration(milliseconds: 400));
 

@@ -271,6 +271,27 @@ class _BaseeraAppState extends State<BaseeraApp> {
                   ),
                 ),
               ),
+              // A soft floor behind the dock: whatever scrolls under it fades out instead
+              // of showing through the bar or leaking past its bottom edge.
+              if (!firstRun)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: Container(
+                      height: ds.bar + 30 + MediaQuery.of(context).padding.bottom,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [t.bgBottom.withValues(alpha: 0), t.bgBottom],
+                          stops: const [0, 0.62],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               if (!firstRun)
                 Dock(
                   items: _tabs,

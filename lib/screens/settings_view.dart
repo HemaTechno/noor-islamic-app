@@ -560,8 +560,24 @@ class _SettingsViewState extends State<SettingsView> {
       final np = nextPrayer(t0, now, y, tm);
       name = prayerNames[np.key] ?? '';
       final d = np.time.difference(now);
-      String two(int v) => v.toString().padLeft(2, '0');
-      cd = '$name خلال ${d.inHours}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
+      final hh = d.inHours;
+      final mm = d.inMinutes % 60;
+      String hour(int n) => n == 1
+          ? 'ساعة'
+          : n == 2
+          ? 'ساعتين'
+          : '${ar('$n')} ساعات';
+      String min(int n) => n == 1
+          ? 'دقيقة'
+          : n == 2
+          ? 'دقيقتين'
+          : '${ar('$n')} دقايق';
+      final left = hh <= 0
+          ? min(mm)
+          : mm == 0
+          ? hour(hh)
+          : '${hour(hh)} و${min(mm)}';
+      cd = '$name خلال $left';
       hijri = hijriText(now);
       greg = gregDay(now);
     } catch (_) {}

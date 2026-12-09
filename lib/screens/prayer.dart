@@ -762,9 +762,14 @@ class HomeRing extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 3),
-        Text(
-          _leftWords(left.inHours < 0 ? 0 : left.inHours, left.inMinutes % 60),
-          style: TextStyle(color: t.muted, fontSize: 12),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            _leftWords(left.inHours < 0 ? 0 : left.inHours, left.inMinutes % 60),
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(color: t.muted, fontSize: 12),
+          ),
         ),
         Container(
           height: 1,
