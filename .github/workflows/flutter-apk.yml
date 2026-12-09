@@ -44,10 +44,10 @@ jobs:
           printf 'storeFile=baseera.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASS" "$KEY_ALIAS" "$KEY_PASS" > android/key.properties
 
       - name: build
-        run: flutter build apk --release
+        run: flutter build apk --release --target-platform android-arm64 --split-per-abi
 
       - uses: actions/upload-artifact@v4
         with:
           name: baseera-flutter-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           if-no-files-found: error
