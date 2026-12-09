@@ -127,6 +127,13 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/2j_quran_playing.png'));
     quranTestPlaying = null;
 
+    // Settings: the widget tab.
+    await tester.tap(find.text('الإعدادات').last);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('الويدجت').last);
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/8b_settings_widget.png'));
+
     for (final entry in {
       '3_azkar': 'الأذكار',
       '4_tools': 'أدوات',

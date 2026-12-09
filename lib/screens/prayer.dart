@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../icons.dart';
 import '../location.dart';
 import '../prayer.dart';
+import '../widget_bridge.dart';
 import '../settings.dart';
 import '../theme.dart';
 import '../util.dart';
@@ -277,6 +278,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
       st,
     );
     final np = nextPrayer(today, _now, yesterday, tomorrow);
+    pushWidgetData(today: today, next: np, hijri: hijriText(_now, withYear: true));
     final span = np.time.difference(np.previous).inMilliseconds;
     final progress = span <= 0
         ? 0.0

@@ -7,11 +7,13 @@ import 'prayer.dart' show homeShapes;
 import '../prayer.dart' hide fardKeys;
 import '../settings.dart';
 import '../theme.dart';
+import '../widget_bridge.dart';
 import '../util.dart';
 import '../widgets.dart';
 
 const _tabs = <({String id, String label, String icon})>[
   (id: 'look', label: 'المظهر', icon: 'palette'),
+  (id: 'widget', label: 'الويدجت', icon: 'grid'),
   (id: 'alerts', label: 'الأذان', icon: 'volume'),
   (id: 'times', label: 'المواقيت', icon: 'clock'),
   (id: 'more', label: 'معلومات', icon: 'info'),
@@ -68,6 +70,7 @@ class _SettingsViewState extends State<SettingsView> {
               const SizedBox(height: 16),
               ...switch (_tab) {
                 'alerts' => _alerts(t),
+                'widget' => _widget(t),
                 'times' => _times(t),
                 'more' => _more(t),
                 _ => _look(t),
@@ -408,6 +411,69 @@ class _SettingsViewState extends State<SettingsView> {
   }
 
   // ── معلومات ───────────────────────────────────────────────────────────────
+  List<Widget> _widget(AppTheme t) {
+    Widget pill(String label, String provider) => Padding(
+          padding: const EdgeInsets.only(left: 8, bottom: 8),
+          child: GestureDetector(
+            onTap: () async {
+              final ok = await pinWidget(provider);
+              if (!mounted) return;
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+                content: Text(
+                  ok
+                      ? 'تمام، اتبع الخطوات اللي ظهرت على الشاشة'
+                      : 'اللانشر ده مش بيضيف الويدجت لوحده. اضغط مطولًا على شاشة الموبايل واختار الويدجت من هناك.',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(fontSize: 13),
+                ),
+                behavior: SnackBarBehavior.floating,
+              ));
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              decoration: BoxDecoration(
+                color: t.gold.withValues(alpha: 0.13),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: t.gold.withValues(alpha: 0.4)),
+              ),
+              child: Text(label, style: TextStyle(color: t.text, fontSize: 14)),
+            ),
+          ),
+        );
+
+    return [
+      Glass(
+        t: t,
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('ويدجت على شاشة الموبايل', style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Text(
+              'الويدجت بيوريك الصلاة القادمة والعدّاد، والمواقيت الخمسة وورد النهاردة. بيتحدّث لوحده كل ما تفتح التطبيق وتتحسب المواقيت.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.7),
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              children: [
+                pill('ويدجت الصلاة', 'PrayerWidgetProvider'),
+                pill('الويدجت الشاملة', 'AllWidgetProvider'),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'ويدجت مشغّل التلاوة لسه مش موجود.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
   List<Widget> _more(AppTheme t) {
     return [
       Section('معلومات', icon: 'info', t: t),

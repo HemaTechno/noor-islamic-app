@@ -140,3 +140,35 @@ Never attach the APK; link only. Report to main in short Egyptian Arabic.
 - MainActivity now extends AudioServiceActivity; manifest has the AudioService service,
   MediaButtonReceiver, FOREGROUND_SERVICE and FOREGROUND_SERVICE_MEDIA_PLAYBACK.
 - NOT verified on a device: notification, lock-screen controls, surviving a kill.
+
+## Next: home-screen widget (plan)
+`main` has no android/ folder in the repo (managed workflow), so there is no widget code to copy —
+it has to be written here, matching main's widget as it looks on his phone (ask for a screenshot if
+the look matters). Plan:
+1. Dart side: when prayer times are computed (lib/prayer.dart) write a small JSON to SharedPreferences
+   (today's five times + hijri date + city + the next prayer) under key `widget-v1`, then call a
+   method channel `baseera/widget` with `refresh`.
+2. Kotlin: AppWidgetProvider `BaseeraWidget` reading that key, three RemoteViews layouts
+   (small: next prayer + time; medium: five times row; large: + hijri date), tap opens the app.
+   Update on APPWIDGET_UPDATE, on the Dart `refresh` call, and by an AlarmManager set to the next
+   prayer time so it rolls over without opening the app.
+3. Manifest: receiver + appwidget-provider XML (minWidth/minHeight, updatePeriodMillis 0,
+   previewImage, resizeMode).
+4. Verify: `unzip -l app-release.apk | grep -i widget` after the CI build, and render the layouts
+   with `aapt`/screenshot if possible; otherwise say plainly it is unverified on a device.
+
+## Home-screen widgets — first pass (done)
+- Dart: lib/widget_bridge.dart writes one JSON blob to shared prefs (`widget-v1`: hijri, next key/time/
+  minutes, the five times, wird) and asks the launcher to redraw through MethodChannel
+  com.hematechno.baseera/widget. Called from the prayer screen right after nextPrayer().
+- Kotlin: BaseeraWidgets.kt — WidgetData (reads the Flutter shared-prefs key), Widgets.buildPrayer /
+  buildAll, PrayerWidgetProvider and AllWidgetProvider; MainActivity handles `refresh` and `pin`
+  (requestPinAppWidget on API 26+).
+- res: layout/widget_prayer.xml, layout/widget_all.xml, drawable/widget_bg.xml, values/widget_styles.xml,
+  xml/widget_{prayer,all}_info.xml, widget strings in both locales, two receivers in the manifest.
+- Settings: new الويدجت tab with the two pin buttons and the honest line that the recitation widget is
+  not there yet.
+- NOT done / NOT verified: the recitation (Quran player) widget, widget background photo + colours from
+  main's widget tab, the battery/alarm roll-over so the widget updates at the next prayer without opening
+  the app, and the actual RemoteViews rendering (no Android SDK or device here — only the Kotlin compile
+  on CI proves it builds).

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Basira</string>
+    <string name="widget_prayer_desc">Next prayer and its countdown</string>
+    <string name="widget_all_desc">Prayer times and today's wird</string>
 </resources>

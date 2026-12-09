@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">بصيرة</string>
+    <string name="widget_prayer_desc">الصلاة القادمة والعدّاد</string>
+    <string name="widget_all_desc">المواقيت وورد النهاردة</string>
 </resources>
