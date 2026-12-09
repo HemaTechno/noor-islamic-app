@@ -95,5 +95,7 @@ void main() {
     await _shot(tester, 'pd_a_page', PlayerDesignPage(t: t, d: dA), t);
     await _shot(tester, 'pd_b_cover', PlayerDesignCover(t: t, d: d), t);
     await _shot(tester, 'pd_c_immersive', PlayerDesignImmersive(t: t, d: d), t);
+    await _shot(tester, 'pd_c_bottom',
+        PlayerDesignImmersive(t: t, d: d, controlsAtBottom: true), t);
   });
 }

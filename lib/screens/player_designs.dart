@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../icons.dart';
 import '../mushaf_lines.dart';
 import '../theme.dart';
+import '../util.dart';
 
 /// Three whole-screen directions for the surah player, drawn with the same data the real
 /// player has. They are sketches for a decision, not the shipped screen: once one is picked,
@@ -106,8 +107,14 @@ class PlayerDesignPage extends StatelessWidget {
                         Text(d.reciterName,
                             style: TextStyle(
                                 fontFamily: 'Ruqaa', color: t.gold, fontSize: 22)),
-                        Text('آية ${d.ayahIndex} من ${d.ayahCount}',
-                            style: TextStyle(fontFamily: 'UI', color: t.muted, fontSize: 11)),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                              'آية ${ar('${d.ayahIndex}')} من ${ar('${d.ayahCount}')}',
+                              maxLines: 1,
+                              style:
+                                  TextStyle(fontFamily: 'UI', color: t.muted, fontSize: 11)),
+                        ),
                       ],
                     ),
                     const Spacer(),
@@ -403,9 +410,14 @@ class PlayerDesignCover extends StatelessWidget {
                       const SizedBox(height: 10),
                       Row(
                         children: [
-                          Text('آية ${d.ayahIndex} من ${d.ayahCount}',
-                              style: TextStyle(
-                                  fontFamily: 'UI', color: t.muted, fontSize: 12)),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                                'آية ${ar('${d.ayahIndex}')} من ${ar('${d.ayahCount}')}',
+                                maxLines: 1,
+                                style: TextStyle(
+                                    fontFamily: 'UI', color: t.muted, fontSize: 12)),
+                          ),
                           const Spacer(),
                           AppIcon('download', size: 16, color: t.gold),
                         ],
@@ -480,7 +492,102 @@ class PlayerDesignCover extends StatelessWidget {
 class PlayerDesignImmersive extends StatelessWidget {
   final AppTheme t;
   final PlayerData d;
-  const PlayerDesignImmersive({super.key, required this.t, required this.d});
+
+  /// التحكم ينزل لقاع الشاشة بدل ما يمشي مع الكلمات.
+  final bool controlsAtBottom;
+  const PlayerDesignImmersive(
+      {super.key, required this.t, required this.d, this.controlsAtBottom = false});
+
+  Widget _words(double h) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 26),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: h / 6, maxHeight: h / 4),
+          child: Center(
+            child: SingleChildScrollView(
+              primary: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  wordsOf(d, t.text, t.gold, 34, height: 1.9),
+                  const SizedBox(height: 10),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                        'آية ${ar('${d.ayahIndex}')} من ${ar('${d.ayahCount}')}',
+                        maxLines: 1,
+                        style: TextStyle(fontFamily: 'UI', color: t.muted, fontSize: 13)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _controls() => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _round(AppIcon('share', size: 17, color: t.text), t),
+              const SizedBox(width: 26),
+              SizedBox(
+                width: 88,
+                height: 88,
+                child: CustomPaint(
+                  painter: _Ring(progress: d.progress, gold: t.gold, track: t.text),
+                  child: Center(
+                    child: Container(
+                      width: 66,
+                      height: 66,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: t.gold,
+                        boxShadow: [
+                          BoxShadow(
+                              color: t.gold.withValues(alpha: 0.45),
+                              blurRadius: 26,
+                              spreadRadius: 2),
+                        ],
+                      ),
+                      child: Center(
+                        child: AppIcon('play', size: 26, color: t.bgTop),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 26),
+              _round(AppIcon('skipNext', size: 17, color: t.text), t),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(d.elapsed,
+                    style: TextStyle(
+                        fontFamily: 'UI',
+                        color: t.muted,
+                        fontSize: 11,
+                        fontFeatures: const [FontFeature.tabularFigures()])),
+                const SizedBox(width: 10),
+                AppIcon('repeat', size: 15, color: t.muted),
+                const SizedBox(width: 10),
+                Text(d.remaining,
+                    style: TextStyle(
+                        fontFamily: 'UI',
+                        color: t.muted,
+                        fontSize: 11,
+                        fontFeatures: const [FontFeature.tabularFigures()])),
+              ],
+            ),
+          ),
+        ],
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -542,103 +649,28 @@ class PlayerDesignImmersive extends StatelessWidget {
                 ),
                 // The words take about a quarter of the screen and no more: the block is
                 // measured around the text itself, so a short ayah gets a small block and a
-                // long one stops at the quarter instead of running down the page. The
-                // controls travel with it, so the screen reads as one group in the middle.
+                // long one stops at the quarter instead of running down the page. In the
+                // default the controls travel with the words; with [controlsAtBottom] they
+                // sit on the bottom edge instead.
                 Expanded(
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 26),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: h / 6,
-                              maxHeight: h / 4,
-                            ),
-                            child: Center(
-                              child: SingleChildScrollView(
-                                primary: false,
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    wordsOf(d, t.text, t.gold, 34, height: 1.9),
-                                    const SizedBox(height: 10),
-                                    Text('آية ${d.ayahIndex} من ${d.ayahCount}',
-                                        style: TextStyle(
-                                            fontFamily: 'UI',
-                                            color: t.muted,
-                                            fontSize: 12)),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 40),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                  child: controlsAtBottom
+                      ? Column(
                           children: [
-                            _round(AppIcon('share', size: 17, color: t.text), t),
-                            const SizedBox(width: 26),
-                            SizedBox(
-                              width: 88,
-                              height: 88,
-                              child: CustomPaint(
-                                painter:
-                                    _Ring(progress: d.progress, gold: t.gold, track: t.text),
-                                child: Center(
-                                  child: Container(
-                                    width: 66,
-                                    height: 66,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: t.gold,
-                                      boxShadow: [
-                                        BoxShadow(
-                                            color: t.gold.withValues(alpha: 0.45),
-                                            blurRadius: 26,
-                                            spreadRadius: 2),
-                                      ],
-                                    ),
-                                    child: Center(
-                                      child: AppIcon('play', size: 26, color: t.bgTop),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 26),
-                            _round(AppIcon('skipNext', size: 17, color: t.text), t),
+                            Expanded(child: Center(child: _words(h))),
+                            _controls(),
+                            const SizedBox(height: 26),
                           ],
-                        ),
-                        const SizedBox(height: 16),
-                        Directionality(
-                          textDirection: TextDirection.ltr,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                        )
+                      : Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(d.elapsed,
-                                  style: TextStyle(
-                                      fontFamily: 'UI',
-                                      color: t.muted,
-                                      fontSize: 11,
-                                      fontFeatures: const [FontFeature.tabularFigures()])),
-                              const SizedBox(width: 10),
-                              AppIcon('repeat', size: 15, color: t.muted),
-                              const SizedBox(width: 10),
-                              Text(d.remaining,
-                                  style: TextStyle(
-                                      fontFamily: 'UI',
-                                      color: t.muted,
-                                      fontSize: 11,
-                                      fontFeatures: const [FontFeature.tabularFigures()])),
+                              _words(h),
+                              const SizedBox(height: 40),
+                              _controls(),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
                 ),
                 const SizedBox(height: 18),
               ],
