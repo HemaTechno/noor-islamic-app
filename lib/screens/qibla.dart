@@ -130,7 +130,7 @@ class _QiblaViewState extends State<QiblaView> {
                 : 1 - ((ad - 5) / 15) * 0.8;
     final shown = heading == null
         ? '···'
-        : '${delta < 0 ? '-' : ''}${ar('${ad.round()}')}°';
+        : '${delta < 0 ? '-' : ''}${ad.round()}°';
 
     return SingleChildScrollView(
       primary: false,
@@ -334,75 +334,42 @@ class _Kaaba extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 150,
-      height: 135,
-      child: CustomPaint(painter: _KaabaPainter(rings: rings, t: t)),
+      width: 160,
+      height: 120,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (rings)
+            CustomPaint(
+              size: const Size(160, 120),
+              painter: _RingPainter(t: t),
+            ),
+          AppIcon('cube', size: 62, color: t.gold),
+        ],
+      ),
     );
   }
 }
 
-class _KaabaPainter extends CustomPainter {
-  final bool rings;
+class _RingPainter extends CustomPainter {
   final AppTheme t;
-  _KaabaPainter({required this.rings, required this.t});
+  _RingPainter({required this.t});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    double x(double v) => v / 200 * w;
-    double y(double v) => v / 180 * h;
-
-    if (rings) {
-      for (var k = 0; k < 4; k++) {
-        final rx = [98.0, 80.0, 62.0, 44.0][k];
-        canvas.drawOval(
-          Rect.fromCenter(center: Offset(x(100), y(148)), width: x(rx * 2), height: y(rx * 0.6)),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1
-            ..color = t.gold.withValues(alpha: 0.4 - k * 0.08),
-        );
-      }
+    final center = Offset(size.width / 2, size.height * 0.92);
+    for (var k = 0; k < 4; k++) {
+      final rx = [74.0, 60.0, 46.0, 32.0][k];
+      canvas.drawOval(
+        Rect.fromCenter(center: center, width: rx * 2, height: rx * 0.62),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = t.gold.withValues(alpha: 0.34 - k * 0.06),
+      );
     }
-
-    Path poly(List<Offset> pts, {bool close = true}) {
-      final p = Path()..moveTo(x(pts.first.dx), y(pts.first.dy));
-      for (final q in pts.skip(1)) {
-        p.lineTo(x(q.dx), y(q.dy));
-      }
-      if (close) p.close();
-      return p;
-    }
-
-    void fill(List<Offset> pts, Color color, {double opacity = 1, Color? stroke}) {
-      final path = poly(pts);
-      canvas.drawPath(
-          path, Paint()..color = color.withValues(alpha: opacity)..style = PaintingStyle.fill);
-      if (stroke != null) {
-        canvas.drawPath(
-            path,
-            Paint()
-              ..color = stroke
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.2);
-      }
-    }
-
-    fill(const [Offset(100, 12), Offset(178, 42), Offset(100, 72), Offset(22, 42)],
-        const Color(0xFFC9C6BC), stroke: const Color(0xFF6B6A63));
-    fill(const [Offset(22, 42), Offset(100, 72), Offset(100, 150), Offset(22, 120)],
-        const Color(0xFF1D1D20));
-    fill(const [Offset(100, 72), Offset(178, 42), Offset(178, 120), Offset(100, 150)],
-        const Color(0xFF101012));
-    fill(const [Offset(22, 68), Offset(100, 98), Offset(100, 110), Offset(22, 80)], t.gold);
-    fill(const [Offset(100, 98), Offset(178, 68), Offset(178, 80), Offset(100, 110)], t.gold,
-        opacity: 0.85);
-    fill(const [Offset(22, 104), Offset(100, 134), Offset(100, 150), Offset(22, 120)],
-        const Color(0xFF9C8656));
-    fill(const [Offset(100, 134), Offset(178, 104), Offset(178, 120), Offset(100, 150)],
-        const Color(0xFF7F6D45));
   }
 
   @override
-  bool shouldRepaint(_KaabaPainter o) => o.rings != rings || o.t != t;
+  bool shouldRepaint(_RingPainter o) => o.t != t;
 }

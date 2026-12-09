@@ -93,3 +93,8 @@ Never attach the APK; link only. Report to main in short Egyptian Arabic.
   so it is the test harness, not the data). Before the release, build the APK and confirm the file is inside
   (unzip -l app-release.apk | grep quran.json) and that the tab opens on a device/emulator. Do not call the
   Quran tab done until that check passes.
+
+## Release 0.5.0 (build 249)
+- first build where all seven tabs render: prayer (5 shapes), quran (mushaf + surah list), azkar, tools
+  (hadith, qibla, tasbih, salawat, dhikr audio), reminders, settings (4 tabs), guide.
+- still missing: daily wird + tarteel audio inside the Quran tab, the Android widget tab, backup/restore.
