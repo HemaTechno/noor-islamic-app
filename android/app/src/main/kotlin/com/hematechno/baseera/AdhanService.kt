@@ -282,7 +282,8 @@ object AdhanAlarm {
                 BASE + i,
                 Intent(ctx, AdhanReceiver::class.java)
                     .setAction("com.hematechno.baseera.ADHAN_$i")
-                    .putExtra("sound", sound),
+                    .putExtra("sound", sound)
+                    .putExtra("prayer", e.optString("key", "")),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             if (at <= now + 2_000L) {
@@ -305,6 +306,36 @@ class AdhanReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent?) {
         try {
             AdhanService.play(ctx, intent?.getStringExtra("sound"), false)
+        } catch (_: Throwable) {
+        }
+        // The adhan has just gone: the iqama card starts counting down, and the standing card
+        // moves on to the next prayer. This is the same job the old build did from one alarm.
+        try {
+            val prayer = intent?.getStringExtra("prayer").orEmpty()
+            val mins = PrayerNotif.iqamaMins(ctx, prayer)
+            if (prayer.isNotEmpty() && mins > 0) {
+                PrayerNotif.iqama(ctx, WidgetData.label(prayer), System.currentTimeMillis() + mins * 60_000L)
+            }
+            PrayerNotif.updateStatus(ctx)
+        } catch (_: Throwable) {
+        }
+    }
+}
+
+/// Reboot, app update, clock or timezone change: everything that wipes pending alarms. The old
+/// build listened for exactly these, and that is why its reminders kept arriving.
+class BootReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent?) {
+        try {
+            AdhanAlarm.arm(ctx)
+        } catch (_: Throwable) {
+        }
+        try {
+            Widgets.refreshAll(ctx)
+        } catch (_: Throwable) {
+        }
+        try {
+            PrayerNotif.updateStatus(ctx)
         } catch (_: Throwable) {
         }
     }

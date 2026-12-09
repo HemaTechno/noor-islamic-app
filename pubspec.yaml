@@ -1,7 +1,7 @@
 name: baseera
 description: بصيرة — مواقيت وأذان وورد وأذكار، بتشتغل أوفلاين بالكامل.
 publish_to: 'none'
-version: 0.8.3+264
+version: 0.8.4+265
 
 environment:
   sdk: ^3.14.2

@@ -67,6 +67,8 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The standing card exists as soon as the app does.
+        try { PrayerNotif.updateStatus(this) } catch (_: Throwable) {}
         super.onCreate(savedInstanceState)
         readSeek(intent)
     }

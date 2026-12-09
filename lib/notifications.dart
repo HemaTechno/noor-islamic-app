@@ -236,7 +236,21 @@ class Notify {
       );
 
   /// [mode] is 'adhan' for the wait to the next prayer, 'iqama' for the wait to its iqama.
+  /// The standing card is built natively now (PrayerNotif.kt), with a real Chronometer and the
+  /// app's own colours. This keeps the call sites and does nothing, so the plugin never posts a
+  /// second copy of it.
   static Future<void> status({
+    required bool on,
+    required String mode,
+    required String name,
+    required String timeText,
+    required DateTime at,
+    int iqamaMins = 0,
+  }) async {
+    return;
+  }
+
+  static Future<void> _statusLegacy({
     required bool on,
     required String mode,
     required String name,
@@ -391,18 +405,8 @@ class Notify {
           );
           // Iqama: the adhan plus the minutes set for this prayer. Nothing used to be
           // scheduled here at all, so iqama never fired.
-          if (s.iqamaOn) {
-            final iq = at.add(Duration(minutes: s.iqamaMins[k] ?? 15));
-            if (iq.isAfter(now)) {
-              await _sched(
-                id: 900 + id,
-                title: 'إقامة صلاة ${prayerNames[k]}',
-                body: 'حان الآن وقت إقامة صلاة ${prayerNames[k]}',
-                at: iq,
-                details: _iqamaDetails(s.iqamaSound, s.iqamaTone),
-              );
-            }
-          }
+          // The iqama card is native (PrayerNotif.kt): a live countdown with a «صليتها» action.
+          // Nothing is scheduled here, so there is exactly one iqama notification.
           // A prayer that came and was not marked done: keep nudging every quarter of an hour
           // for two hours, and stop the moment he marks it. Today only.
           if (i == 0 && (s.alert[k] ?? true) && s.alertsOn && done['${dkOf(now)}-$k'] != true) {

@@ -235,6 +235,12 @@ Future<void> pushWidgetData({
       // The adhan alarms on the Android side, so the app plays the adhan itself at the level
       // chosen in the settings even with the app shut.
       'adhan': adhanPlan(clockNow()),
+      // The iqama minutes per prayer, so the native side can count down to the iqama itself
+      // when the adhan alarm fires with the app shut.
+      'iqama': {
+        if (SettingsStore.current.iqamaOn)
+          for (final k in fardKeys) k: SettingsStore.current.iqamaMins[k] ?? 15,
+      },
       if (wirdTarget != null && wirdTarget > 0) 'wird': '${wirdDone ?? 0} / $wirdTarget',
       'style': widgetStyleJson(cfg),
       'at': clockNow().millisecondsSinceEpoch,

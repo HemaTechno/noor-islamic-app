@@ -811,6 +811,11 @@ object Widgets {
         if (n.isNotEmpty()) mgr.updateAppWidget(n, buildNow(ctx))
         val t = mgr.getAppWidgetIds(ComponentName(ctx, NowTilesWidgetProvider::class.java))
         if (t.isNotEmpty()) mgr.updateAppWidget(t, buildNowTiles(ctx))
+        // The standing notification is part of the same state: keep it in step.
+        try {
+            PrayerNotif.updateStatus(ctx)
+        } catch (_: Throwable) {
+        }
     }
 }
 
