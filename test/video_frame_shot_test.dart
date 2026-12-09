@@ -38,6 +38,7 @@ void main() {
     Future<void> shot(Size size, String name) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
+      tester.view.padding = FakeViewPadding.zero;
       await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: ThemeData(fontFamily: 'UI', useMaterial3: true, brightness: Brightness.dark),
@@ -63,7 +64,7 @@ void main() {
           elapsed: '00:52',
           compact: true,
           rich: true,
-          avatarAsset: 'assets/reciters/alafasy.jpg',
+          avatarAsset: 'assets/reciters/ar.alafasy.jpg',
         ),
       ));
       await tester.runAsync(() async {
@@ -75,7 +76,7 @@ void main() {
         }
       });
       await tester.pump(const Duration(milliseconds: 300));
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+      await expectLater(find.byType(VideoFrame), matchesGoldenFile('goldens/$name.png'));
     }
 
     await shot(const Size(1080, 1080), 'vx_c');

@@ -83,9 +83,9 @@ class VideoFrame extends StatelessWidget {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      t.bgTop.withValues(alpha: 0.82),
-                      t.bgMid.withValues(alpha: 0.93),
-                      t.bgBottom.withValues(alpha: 0.97),
+                      t.bgTop.withValues(alpha: 0.55),
+                      t.bgMid.withValues(alpha: 0.68),
+                      t.bgBottom.withValues(alpha: 0.78),
                     ],
                   ),
                 ),

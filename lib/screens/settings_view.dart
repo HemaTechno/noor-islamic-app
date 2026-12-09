@@ -1351,6 +1351,9 @@ class _SettingsViewState extends State<SettingsView> {
           'الأذان ١ و٢: CC0 (Aishatu98, Adam-synagda). الأذان ٣ و٤: CC BY-SA 4.0 (Andrewler, Aaqib Azeez/Atcovi) عبر Wikimedia Commons.\n\n'
           'أصوات الأذكار: CC0 (ibrahim_baig, Freesound).\n\n'
           'تلاوات القرآن: islamic.network و mp3quran.net.\n\n'
+          'صور القراء: مشاري العفاسي (استخدام حر، quranic.ru)، عبد الباسط عبد الصمد ومحمود خليل الحصري ومحمد صديق المنشاوي (ملك عام)، '
+          'ماهر المعيقلي (CC BY-SA 3.0)، عبد الرحمن السديس (GODL-India) — كلها عبر ويكيميديا كومنز.\n\n'
+          'صورة الخلفية: كثبان مرزوكة، Mustang Joe (CC0).\n\n'
           'بيانات الطقس: Open-Meteo.com (CC BY 4.0).',
           textAlign: TextAlign.right,
           style: TextStyle(color: t.muted, fontSize: 12, height: 1.9),
