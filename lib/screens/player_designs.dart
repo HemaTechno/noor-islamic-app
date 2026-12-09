@@ -44,7 +44,7 @@ class PlayerData {
 
 /// The ayah with the word being read carrying the gold.
 Widget wordsOf(PlayerData d, Color ink, Color gold, double size,
-    {TextAlign align = TextAlign.center, double height = 1.9}) {
+    {TextAlign align = TextAlign.center, double height = 1.9, int? maxLines}) {
   final words = d.ayahText.split(RegExp(r'\s+'));
   return Directionality(
     textDirection: TextDirection.rtl,
@@ -62,6 +62,8 @@ Widget wordsOf(PlayerData d, Color ink, Color gold, double size,
           ),
       ]),
       textAlign: align,
+      maxLines: maxLines,
+      overflow: maxLines == null ? TextOverflow.clip : TextOverflow.ellipsis,
       style: TextStyle(fontFamily: 'AmiriQuran', color: ink, fontSize: size, height: height),
     ),
   );
