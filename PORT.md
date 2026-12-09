@@ -348,3 +348,15 @@ widget through the `style` block of the `widget-v1` JSON:
 - `lib/clock.dart`: `clockNow()` replaced every `DateTime.now()` in the app. Production behaviour is
   identical; the golden test pins `testNow` to one instant so the renders stop drifting with the
   wall clock (they used to fail on every run as the countdown moved).
+
+### 0.7.4 release
+- build 255, tag `flutter-0.7.4`, sha `ee6e07748abe3a061e38637583e2ebe1ea3fe65a`,
+  release id 474785309, asset id 854131102, 77,788,824 B,
+  sha256 `c9f7fb5e75d6591cda31b914c64bab6b304f0605ad5b60d1c0bedea1e0d5d4c1`,
+  cert `11D38B2C…315E`, anonymous download 200.
+- In it: equal-width dock with an inset pill and a soft floor under the bar, countdown that scales
+  instead of clipping, Arabic-Indic words in the settings card, the branded loading state and the
+  tilawa download panel, occasion icons, splash, hijri card, home cards, widget fix, guide.
+- Open for the next build: the city label says «القاهرة» even after a location fix. Show
+  «موقعك الحالي» once a fix exists (no reverse geocoding, the app stays offline), and keep the manual
+  city picker.
