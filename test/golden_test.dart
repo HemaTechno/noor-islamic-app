@@ -133,6 +133,11 @@ void main() {
     await tester.tap(find.text('الويدجت').last);
     await tester.pump(const Duration(milliseconds: 400));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/8b_settings_widget.png'));
+    await tester.tap(find.text('معلومات').last);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.scrollUntilVisible(find.text('صدّر نسخة'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/8c_settings_backup.png'));
 
     for (final entry in {
       '3_azkar': 'الأذكار',

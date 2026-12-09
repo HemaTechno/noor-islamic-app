@@ -8,6 +8,7 @@ import '../prayer.dart' hide fardKeys;
 import '../settings.dart';
 import '../theme.dart';
 import '../widget_bridge.dart';
+import '../backup.dart';
 import '../util.dart';
 import '../widgets.dart';
 
@@ -503,8 +504,71 @@ class _SettingsViewState extends State<SettingsView> {
           style: TextStyle(color: t.muted, fontSize: 12, height: 1.9),
         ),
       ),
+      Section('النسخة الاحتياطية', icon: 'download', t: t),
+      Glass(
+        t: t,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'نسخة من إعداداتك ووردك ومفضلاتك في ملف واحد، تقدر تحفظه في درايف أو واتساب. الملف مش متشفّر، فحطه في مكان تثق فيه.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.7),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _pill(t, 'صدّر نسخة', () async {
+                  final ok = await exportBackup();
+                  if (!mounted) return;
+                  _say(ok ? 'النسخة اتجهزت' : 'مش عارف أعمل النسخة، جرّب تاني');
+                }),
+                _pill(t, 'استرجع من ملف', () async {
+                  final r = await importBackup();
+                  if (!mounted) return;
+                  if (r == true) {
+                    await SettingsStore.load();
+                    if (mounted) setState(() {});
+                    _say('اترجعت. راجع إعداداتك، ولو كنت في مجموعة ادخل بكودها تاني.');
+                  } else if (r == null) {
+                    _say('مفيش ملف اتختار');
+                  } else {
+                    _say('الملف ده مش نسخة بصيرة صالحة');
+                  }
+                }),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'بعد الاسترجاع، عضوية المجموعة محتاجة لمسة واحدة: ادخل بكود المجموعة تاني.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.6),
+            ),
+          ],
+        ),
+      ),
     ];
   }
+
+  Widget _pill(AppTheme t, String label, Future<void> Function() onTap) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          decoration: BoxDecoration(
+            color: t.gold.withValues(alpha: 0.13),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: t.gold.withValues(alpha: 0.4)),
+          ),
+          child: Text(label, style: TextStyle(color: t.text, fontSize: 14)),
+        ),
+      );
+
+  void _say(String msg) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+        content: Text(msg, textAlign: TextAlign.right, style: const TextStyle(fontSize: 13)),
+        behavior: SnackBarBehavior.floating,
+      ));
 
   Widget _label(AppTheme t, String text) => Padding(
         padding: const EdgeInsets.only(top: 12, bottom: 8),

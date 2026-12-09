@@ -172,3 +172,12 @@ the look matters). Plan:
   main's widget tab, the battery/alarm roll-over so the widget updates at the next prayer without opening
   the app, and the actual RemoteViews rendering (no Android SDK or device here — only the Kotlin compile
   on CI proves it builds).
+
+## Backup / restore (lib/backup.dart + settings > معلومات) — done
+- A backup is one JSON file: every shared-preference entry with its type, so a restore is exact.
+  The group membership token is stripped from the wird record on export and never written back, so a
+  shared file cannot carry someone's group session; after a restore the group needs one tap to rejoin.
+- Export writes to a temp file and opens the share sheet (share_plus); import picks a .json
+  (file_picker 13 static API) and writes the entries back, then reloads SettingsStore.
+- NOT done: main's encrypted "save now" (Keystore passkey) — this port stores plainly and does not
+  encrypt at rest, by decision after the Huawei Keystore freeze. Say so if asked about encryption.
