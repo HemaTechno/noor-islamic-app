@@ -111,7 +111,7 @@ class _HijriCardBody extends StatelessWidget {
     final greg = '${ar('${now.day}')} ${months[now.month - 1]} ${ar('${now.year}')}';
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         gradient: LinearGradient(
@@ -130,6 +130,7 @@ class _HijriCardBody extends StatelessWidget {
             child: IgnorePointer(child: CustomPaint(painter: _RingsPainter(t.gold))),
           ),
           Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
@@ -143,34 +144,25 @@ class _HijriCardBody extends StatelessWidget {
                       children: [
                         Text('التاريخ الهجري',
                             style: TextStyle(color: t.muted, fontSize: 12, letterSpacing: 0.4)),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 3),
                         Text('$day $month',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                                 color: t.text, fontSize: 30, fontWeight: FontWeight.w700, height: 1.15)),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 2),
                         Text(year, style: TextStyle(color: t.gold, fontSize: 14.5)),
                       ],
                     ),
                   ),
                 ],
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                child: Container(height: 1, color: t.glassBorder),
-              ),
-              Row(
-                children: [
-                  Text('ميلادي', style: TextStyle(color: t.muted, fontSize: 11.5)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(greg,
-                        textAlign: TextAlign.right,
-                        style: TextStyle(color: t.text, fontSize: 14.5)),
-                  ),
-                ],
-              ),
+              const SizedBox(height: 9),
+              Container(height: 1, color: t.glassBorder),
+              const SizedBox(height: 9),
+              Text(greg,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: t.text, fontSize: 14.5, letterSpacing: 0.2)),
             ],
           ),
         ],
@@ -188,8 +180,8 @@ class _Crescent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 66,
-      height: 66,
+      width: 58,
+      height: 58,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: RadialGradient(colors: [
@@ -199,8 +191,8 @@ class _Crescent extends StatelessWidget {
       ),
       child: Center(
         child: SizedBox(
-          width: 34,
-          height: 34,
+          width: 30,
+          height: 30,
           child: CustomPaint(painter: _CrescentPainter(t.gold)),
         ),
       ),
