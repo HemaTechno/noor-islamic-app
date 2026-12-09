@@ -122,13 +122,15 @@ class _QiblaViewState extends State<QiblaView> {
     final ad = delta.abs();
     final aligned = heading != null && ad <= 5;
     final ring = aligned ? const Color(0xFF3DDC97) : t.gold;
+    // The Kaaba is a landmark: it dims when you are off the qibla, but never so far that you
+    // have to hunt for it on the dark background.
     final kOp = heading == null
-        ? 0.2
+        ? 0.45
         : ad <= 5
             ? 1.0
             : ad >= 20
-                ? 0.2
-                : 1 - ((ad - 5) / 15) * 0.8;
+                ? 0.45
+                : 1 - ((ad - 5) / 15) * 0.55;
     final shown = heading == null
         ? '···'
         : '${delta < 0 ? '-' : ''}${ad.round()}°';

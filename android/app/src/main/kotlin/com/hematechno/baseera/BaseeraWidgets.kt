@@ -55,6 +55,19 @@ object WidgetData {
         return if (h > 0) "باقي $h س $m د" else "باقي $m دقيقة"
     }
 
+    private fun ar(s: String): String {
+        val d = "٠١٢٣٤٥٦٧٨٩"
+        return s.map { c -> if (c.isDigit()) d[c - '0'] else c }.joinToString("")
+    }
+
+    /** The hero countdown: "٠١:٠٩", always two digits each side. */
+    fun clock(mins: Int): String {
+        if (mins <= 0) return ar("00:00")
+        val h = mins / 60
+        val m = mins % 60
+        return ar("${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}")
+    }
+
     fun shortCountdown(mins: Int): String {
         if (mins <= 0) return "دلوقتي"
         val h = mins / 60
@@ -404,6 +417,43 @@ object Widgets {
         return PendingIntent.getBroadcast(ctx, id, i, flags)
     }
 
+    /** The one widget: countdown hero, one date line, one reciter line, five controls. */
+    fun buildNow(ctx: Context): RemoteViews {
+        val d = WidgetData.read(ctx)
+        val rv = RemoteViews(ctx.packageName, R.layout.widget_now)
+        val nextKey = d?.optString("next", "") ?: ""
+        val mins = d?.optInt("nextIn", 0) ?: 0
+        rv.setTextViewText(R.id.w_now_label, WidgetData.label(nextKey))
+        rv.setTextViewText(R.id.w_now_count, WidgetData.clock(mins))
+
+        val parts = ArrayList<String>()
+        d?.optString("hijri", "").orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+        d?.optString("greg", "").orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+        d?.optString("city", "").orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+        rv.setTextViewText(R.id.w_now_dates, parts.joinToString(" · "))
+
+        val q = d?.optJSONObject("quran")
+        val reciter = q?.optString("reciter", "").orEmpty()
+        val title = q?.optString("title", "").orEmpty()
+        val names = listOf(reciter, title).filter { it.isNotEmpty() }.joinToString(" · ")
+        rv.setTextViewText(
+            R.id.w_now_names,
+            if (names.isEmpty()) "اختار سورة من التطبيق" else names
+        )
+        val playing = q?.optBoolean("playing", false) ?: false
+        rv.setImageViewResource(
+            R.id.w_now_toggle,
+            if (playing) R.drawable.ic_w_pause else R.drawable.ic_w_play
+        )
+        rv.setOnClickPendingIntent(R.id.w_now_toggle, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 21))
+        rv.setOnClickPendingIntent(R.id.w_now_surah_next, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_NEXT, 22))
+        rv.setOnClickPendingIntent(R.id.w_now_surah_prev, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS, 23))
+        rv.setOnClickPendingIntent(R.id.w_now_reciter_next, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, 24))
+        rv.setOnClickPendingIntent(R.id.w_now_reciter_prev, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_REWIND, 25))
+        rv.setOnClickPendingIntent(R.id.w_root, openApp(ctx))
+        return rv
+    }
+
     fun buildQuran(ctx: Context): RemoteViews {
         val rv = RemoteViews(ctx.packageName, R.layout.widget_quran)
         val d = WidgetData.read(ctx)
@@ -437,6 +487,8 @@ object Widgets {
         if (a.isNotEmpty()) mgr.updateAppWidget(a, buildAll(ctx))
         val q = mgr.getAppWidgetIds(ComponentName(ctx, QuranWidgetProvider::class.java))
         if (q.isNotEmpty()) mgr.updateAppWidget(q, buildQuran(ctx))
+        val n = mgr.getAppWidgetIds(ComponentName(ctx, NowWidgetProvider::class.java))
+        if (n.isNotEmpty()) mgr.updateAppWidget(n, buildNow(ctx))
     }
 }
 
@@ -455,5 +507,12 @@ class QuranWidgetProvider : AppWidgetProvider() {
 class AllWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
         mgr.updateAppWidget(ids, Widgets.buildAll(context))
+    }
+}
+
+
+class NowWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
+        mgr.updateAppWidget(ids, Widgets.buildNow(context))
     }
 }

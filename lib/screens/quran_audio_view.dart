@@ -87,7 +87,15 @@ class _QuranAudioViewState extends State<QuranAudioView> {
     }));
     _subs.add(p.mediaItem.listen((m) {
       final n = m?.extras?['n'];
+      final rec = m?.extras?['reciter'];
       if (n is int && mounted) setState(() => _cur = n);
+      // The widget's reciter buttons change the voice without this screen: follow them.
+      if (rec is String && rec != _reciter) {
+        if (mounted) setState(() => _reciter = rec);
+        Downloads.list(rec).then((d) {
+          if (mounted) setState(() => _downloaded = d);
+        });
+      }
       _pushWidget(force: true);
     }));
   }
