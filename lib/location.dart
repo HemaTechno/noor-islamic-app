@@ -35,6 +35,23 @@ class Loc {
     Bus.fire();
   }
 
+  /// Takes a town from the built-in list: the name the user picked, and its own coordinates.
+  /// Marked as fixed, so the label shows the town and the times stop leaning on the fallback.
+  static Future<void> setMarkaz(String name, double lat0, double lon0) async {
+    lat = lat0;
+    lon = lon0;
+    city = name;
+    named = true;
+    fixed = true;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setDouble('loc-lat', lat);
+      await sp.setDouble('loc-lon', lon);
+      await sp.setString('loc-city', name);
+    } catch (_) {}
+    Bus.fire();
+  }
+
   static Future<void> load() async {
     try {
       final sp = await SharedPreferences.getInstance();

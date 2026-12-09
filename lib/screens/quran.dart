@@ -94,6 +94,7 @@ class _MushafState extends State<Mushaf> {
   late final PageController _pc;
   int _page = 1;
   double _size = 26;
+  int? _mark;
   bool _loaded = false;
 
   @override
@@ -107,10 +108,12 @@ class _MushafState extends State<Mushaf> {
     final prefs = await SharedPreferences.getInstance();
     final p = prefs.getInt('mushaf-page') ?? 1;
     final s = prefs.getDouble('mushaf-size') ?? 26;
+    final m = prefs.getInt('mushaf-bookmark');
     if (!mounted) return;
     setState(() {
       _page = p.clamp(1, 604);
       _size = s.clamp(18, 40);
+      _mark = m == null ? null : m.clamp(1, 604);
       _loaded = true;
     });
     // jump after the first frame, once the controller has clients
@@ -124,6 +127,19 @@ class _MushafState extends State<Mushaf> {
     if (!_pc.hasClients) return;
     _pc.animateToPage(n - 1,
         duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
+  }
+
+  /// One page at a time: tapping again on the marked page clears it.
+  Future<void> _toggleMark() async {
+    HapticFeedback.mediumImpact();
+    final next = _mark == _page ? null : _page;
+    setState(() => _mark = next);
+    final p = await SharedPreferences.getInstance();
+    if (next == null) {
+      await p.remove('mushaf-bookmark');
+    } else {
+      await p.setInt('mushaf-bookmark', next);
+    }
   }
 
   void _resize(double d) {
@@ -156,7 +172,8 @@ class _MushafState extends State<Mushaf> {
               setState(() => _page = n);
               SharedPreferences.getInstance().then((p) => p.setInt('mushaf-page', n));
             },
-            itemBuilder: (_, i) => _MushafPage(page: i + 1, size: _size, t: t),
+            itemBuilder: (_, i) =>
+                _MushafPage(page: i + 1, size: _size, t: t, marked: _mark == i + 1),
           ),
         ),
         _controls(t),
@@ -184,6 +201,7 @@ class _MushafState extends State<Mushaf> {
         children: [
           btn('menu', () => _openIndex(t)),
           const SizedBox(width: 8),
+          btn('bookmark', _toggleMark),
           btn('plus', () => _resize(2)),
           const SizedBox(width: 8),
           btn('minus', () => _resize(-2)),
@@ -270,98 +288,220 @@ class _MushafPage extends StatelessWidget {
   final int page;
   final double size;
   final AppTheme t;
-  const _MushafPage({required this.page, required this.size, required this.t});
+  final bool marked;
+  const _MushafPage(
+      {required this.page, required this.size, required this.t, this.marked = false});
 
   @override
   Widget build(BuildContext context) {
     final items = page < Quran.pages.length ? Quran.pages[page] : const <({Surah s, int a})>[];
+    // The page is paper: warm cream in the light themes, deep ink in the dark ones.
+    final paper = t.light ? const Color(0xFFF8F2E1) : const Color(0xFF101A16);
     final ink = t.light ? const Color(0xFF1B1A14) : const Color(0xFFEFE9D6);
-    final juz = items.isEmpty ? 0 : (items.first.a < items.first.s.juz.length
-        ? items.first.s.juz[items.first.a]
-        : 0);
+    final juz = items.isEmpty
+        ? 0
+        : (items.first.a < items.first.s.juz.length ? items.first.s.juz[items.first.a] : 0);
 
-    final blocks = <({Surah? header, String text})>[];
-    var cur = StringBuffer();
+    // Built as spans so the ayah rosettes can carry the gold on their own.
+    final blocks = <({Surah? header, List<InlineSpan> spans})>[];
+    var cur = <InlineSpan>[];
     for (final it in items) {
       if (it.a == 0) {
         if (cur.isNotEmpty) {
-          blocks.add((header: null, text: cur.toString()));
-          cur = StringBuffer();
+          blocks.add((header: null, spans: cur));
+          cur = <InlineSpan>[];
         }
-        blocks.add((header: it.s, text: ''));
+        blocks.add((header: it.s, spans: const <InlineSpan>[]));
       }
       final text = it.s.ayahs[it.a].replaceAll('\ufeff', '').trim();
-      cur.write('$text\u00A0\uFD3F${ar('${it.a + 1}')}\uFD3E ');
+      cur.add(TextSpan(text: '$text '));
+      cur.add(TextSpan(
+          text: '\uFD3F${ar('${it.a + 1}')}\uFD3E ',
+          style: TextStyle(color: t.gold, fontSize: size * 0.7)));
     }
-    if (cur.isNotEmpty) blocks.add((header: null, text: cur.toString()));
+    if (cur.isNotEmpty) blocks.add((header: null, spans: cur));
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(22, 4, 22, 6),
-          child: Row(
-            children: [
-              Text(items.isEmpty ? '' : items.first.s.shortName,
-                  style: TextStyle(color: t.gold, fontSize: 15)),
-              const Spacer(),
-              Text(juz > 0 ? 'الجزء ${ar('$juz')}' : '',
-                  style: TextStyle(color: t.gold, fontSize: 15)),
-            ],
+    Widget plate() => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 2),
+          decoration: BoxDecoration(
+            color: paper,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: t.gold.withValues(alpha: 0.6)),
           ),
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            primary: false,
-            padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final b in blocks)
-                  if (b.header != null)
-                    Container(
-                      margin: const EdgeInsets.symmetric(vertical: 10),
-                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: t.gold.withValues(alpha: 0.09),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: t.gold.withValues(alpha: 0.6)),
-                      ),
+          child: Text(ar('$page'),
+              style: TextStyle(
+                  color: t.gold,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()])),
+        );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
+      child: Stack(
+        children: [
+          Positioned.fill(child: CustomPaint(painter: _FramePainter(gold: t.gold, paper: paper))),
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 15, 22, 32),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Text(juz > 0 ? 'الجزء ${ar('$juz')}' : '',
+                          style: TextStyle(
+                              color: t.gold.withValues(alpha: 0.85),
+                              fontSize: 12.5,
+                              fontFeatures: const [FontFeature.tabularFigures()])),
+                      const Spacer(),
+                      Text(items.isEmpty ? '' : items.first.s.shortName,
+                          style: TextStyle(fontFamily: 'AmiriQuran', color: t.gold, fontSize: 18)),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Container(height: 1, color: t.gold.withValues(alpha: 0.35)),
+                  const SizedBox(height: 2),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      primary: false,
+                      padding: const EdgeInsets.only(bottom: 8),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(b.header!.name,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                  fontFamily: 'AmiriQuran', color: t.gold, fontSize: 24)),
-                          if (b.header!.n != 1 && b.header!.n != 9)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Text(basmala,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                      fontFamily: 'AmiriQuran', color: ink, fontSize: 21)),
-                            ),
+                          for (final b in blocks)
+                            if (b.header != null)
+                              Container(
+                                margin: const EdgeInsets.symmetric(vertical: 12),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                                decoration: BoxDecoration(
+                                  color: t.gold.withValues(alpha: 0.10),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: t.gold.withValues(alpha: 0.55)),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Text(b.header!.name,
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                            fontFamily: 'AmiriQuran',
+                                            color: t.gold,
+                                            fontSize: 22)),
+                                    if (b.header!.n != 1 && b.header!.n != 9)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Text(basmala,
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                                fontFamily: 'AmiriQuran',
+                                                color: ink,
+                                                fontSize: 20)),
+                                      ),
+                                  ],
+                                ),
+                              )
+                            else
+                              Text.rich(
+                                TextSpan(children: b.spans),
+                                textAlign: TextAlign.right,
+                                textDirection: TextDirection.rtl,
+                                style: TextStyle(
+                                  fontFamily: 'AmiriQuran',
+                                  color: ink,
+                                  fontSize: size,
+                                  height: 2.15,
+                                ),
+                              ),
                         ],
                       ),
-                    )
-                  else
-                    Text(
-                      b.text,
-                      textAlign: TextAlign.right,
-                      textDirection: TextDirection.rtl,
-                      style: TextStyle(
-                        fontFamily: 'AmiriQuran',
-                        color: ink,
-                        fontSize: size,
-                        height: 2.35,
-                      ),
                     ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+          Positioned(bottom: 3, left: 0, right: 0, child: Center(child: plate())),
+          if (marked)
+            Positioned(
+              top: 5,
+              right: 30,
+              child: SizedBox(
+                width: 15,
+                height: 26,
+                child: CustomPaint(painter: _RibbonPainter(t.gold.withValues(alpha: 0.92))),
+              ),
+            ),
+        ],
+      ),
     );
   }
+}
+
+/// The page border: a gold rule, a hairline inside it, a diamond at each corner.
+class _FramePainter extends CustomPainter {
+  final Color gold;
+  final Color paper;
+  _FramePainter({required this.gold, required this.paper});
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final outer = RRect.fromRectAndRadius(
+        Rect.fromLTWH(0.8, 0.8, s.width - 1.6, s.height - 1.6), const Radius.circular(16));
+    canvas.drawRRect(outer, Paint()..color = paper);
+    canvas.drawRRect(
+        outer,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = gold.withValues(alpha: 0.65));
+    final inner = RRect.fromRectAndRadius(
+        Rect.fromLTWH(7, 7, s.width - 14, s.height - 14), const Radius.circular(11));
+    canvas.drawRRect(
+        inner,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8
+          ..color = gold.withValues(alpha: 0.45));
+    final dot = Paint()..color = gold.withValues(alpha: 0.85);
+    void diamond(Offset o) {
+      final path = Path()
+        ..moveTo(o.dx, o.dy - 3.4)
+        ..lineTo(o.dx + 3.4, o.dy)
+        ..lineTo(o.dx, o.dy + 3.4)
+        ..lineTo(o.dx - 3.4, o.dy)
+        ..close();
+      canvas.drawPath(path, dot);
+    }
+
+    diamond(const Offset(7, 7));
+    diamond(Offset(s.width - 7, 7));
+    diamond(Offset(7, s.height - 7));
+    diamond(Offset(s.width - 7, s.height - 7));
+  }
+
+  @override
+  bool shouldRepaint(_FramePainter old) => old.gold != gold || old.paper != paper;
+}
+
+/// The bookmark: a strip with a notch cut in the bottom, hanging from the top of the page.
+class _RibbonPainter extends CustomPainter {
+  final Color color;
+  _RibbonPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(s.width, 0)
+      ..lineTo(s.width, s.height)
+      ..lineTo(s.width / 2, s.height - 7)
+      ..lineTo(0, s.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_RibbonPainter old) => old.color != color;
 }
 
 // ── السور ───────────────────────────────────────────────────────────────────

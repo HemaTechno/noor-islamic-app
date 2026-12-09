@@ -109,7 +109,6 @@ class _HijriCardBody extends StatelessWidget {
       'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
       'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
     ];
-    final greg = '${ar('${now.day}')} ${months[now.month - 1]} ${ar('${now.year}')}';
 
     // A card that scales with a huge system font would clip its own text, so the card
     // clamps the scale and lets FittedBox do the rest.
@@ -173,15 +172,6 @@ class _HijriCardBody extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  // The mark balances the crescent on the other side of the card, small enough
-                  // that the date stays the loudest thing on it.
-                  Opacity(
-                    opacity: 0.85,
-                    // The arch from the mark itself, without the wordmark: at this size the
-                    // word is a smudge, the arch still reads.
-                    child: Image.asset('assets/logo_mark.png', width: 44),
-                  ),
                 ],
               ),
               const SizedBox(height: 9),
@@ -190,14 +180,18 @@ class _HijriCardBody extends StatelessWidget {
               // The Gregorian line shrinks to fit rather than running past the card's edge.
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(greg,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: TextStyle(color: t.text, fontSize: 14.5, letterSpacing: 0.2)),
-                ),
+                // The day is set a touch larger than the rest of the line: at 15.5 the ٩ in this
+                // face reads smaller and higher than the ٢٠٢٦ beside it.
+                child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(
+                          text: ar('${now.day}'),
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, height: 1)),
+                      TextSpan(text: ' ${months[now.month - 1]} ${ar('${now.year}')}'),
+                    ]),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(color: t.text, fontSize: 15.5, letterSpacing: 0.4)),
               ),
             ],
           ),

@@ -137,7 +137,7 @@ class _AzkarScreenState extends State<AzkarScreen> {
             children: [
               AppIcon('checkCircle', size: 16, color: completed > 0 ? t.primary : t.muted),
               const SizedBox(width: 6),
-              Text('$completed من ${azkarCategories.length} مكتمل النهارده',
+              Text('${ar('$completed')} من ${ar('${azkarCategories.length}')} مكتمل النهارده',
                   style: TextStyle(color: t.muted, fontSize: 13)),
             ],
           ),
@@ -182,7 +182,7 @@ class _AzkarScreenState extends State<AzkarScreen> {
                         Text(
                           _doneFor(c) == c.items.length
                               ? 'تم ✓'
-                              : '${_doneFor(c)} من ${c.items.length}',
+                              : '${ar('${_doneFor(c)}')} من ${ar('${c.items.length}')}',
                           style: TextStyle(color: t.muted, fontSize: 11),
                         ),
                       ],
@@ -243,7 +243,7 @@ class _AzkarScreenState extends State<AzkarScreen> {
                 Row(
                   children: [
                     Text(
-                      allDone ? 'خلصت الأذكار كاملة' : '$done من ${c.items.length}',
+                      allDone ? 'خلصت الأذكار كاملة' : '${ar('$done')} من ${ar('${c.items.length}')}',
                       style: TextStyle(color: t.text, fontSize: 13),
                     ),
                     const Spacer(),
@@ -284,54 +284,86 @@ class _AzkarScreenState extends State<AzkarScreen> {
     final dots = d.count < 10 ? d.count : 10;
     final lit = d.count == 0 ? 0 : ((got / d.count) * dots).round();
 
+    // A dhikr is read off a page, so it sits inside a rule with a mark in each corner, and the
+    // count sits in its own plate above the words instead of under them.
+    Widget plate(String text, {Color? color}) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          decoration: BoxDecoration(
+            color: t.glass,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: color ?? t.glassBorder),
+          ),
+          child: Text(text,
+              style: TextStyle(
+                  color: color ?? t.muted,
+                  fontSize: 11.5,
+                  fontFeatures: const [FontFeature.tabularFigures()])),
+        );
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Opacity(
-        opacity: isDone ? 0.55 : 1,
+        opacity: isDone ? 0.58 : 1,
         child: Glass(
           t: t,
+          padding: const EdgeInsets.all(0),
           onTap: () => _bump(c, i),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(d.text,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    color: isDone ? t.muted : t.text,
-                    fontSize: 19,
-                    height: 1.9,
-                  )),
-              if (d.note != null && d.note!.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(d.note!,
-                    textAlign: TextAlign.right,
-                    style: TextStyle(color: t.muted, fontSize: 13, height: 1.7)),
-              ],
-              const SizedBox(height: 10),
-              Row(
+          child: CustomPaint(
+            painter: _RulePainter(t.gold.withValues(alpha: isDone ? 0.22 : 0.5)),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (isDone)
-                    Row(
-                      children: [
-                        AppIcon('checkCircle', size: 15, color: t.primary),
-                        const SizedBox(width: 5),
-                        Text('تم', style: TextStyle(color: t.primary, fontSize: 12)),
-                      ],
-                    )
-                  else ...[
+                  Row(
+                    children: [
+                      plate(ar('${i + 1}')),
+                      const Spacer(),
+                      if (isDone)
+                        Row(
+                          children: [
+                            AppIcon('checkCircle', size: 15, color: t.primary),
+                            const SizedBox(width: 5),
+                            Text('تم', style: TextStyle(color: t.primary, fontSize: 12)),
+                          ],
+                        )
+                      else
+                        plate('${ar('$left')} من ${ar('${d.count}')}',
+                            color: t.gold.withValues(alpha: 0.9)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(d.text,
+                      textAlign: TextAlign.right,
+                      textDirection: TextDirection.rtl,
+                      style: TextStyle(
+                        color: isDone ? t.muted : t.text,
+                        fontSize: 19,
+                        height: 1.95,
+                      )),
+                  if (d.note != null && d.note!.isNotEmpty) ...[
+                    const SizedBox(height: 10),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsetsDirectional.only(start: 9),
                       decoration: BoxDecoration(
-                        color: t.glass,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: t.glassBorder),
+                        border: BorderDirectional(
+                            start: BorderSide(
+                                color: t.gold.withValues(alpha: 0.45), width: 2)),
                       ),
-                      child: Text('المتبقي $left',
-                          style: TextStyle(color: t.gold, fontSize: 12)),
+                      child: Text(d.note!,
+                          textAlign: TextAlign.right,
+                          textDirection: TextDirection.rtl,
+                          style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.7)),
                     ),
-                    const Spacer(),
+                  ],
+                  if (!isDone) ...[
+                    const SizedBox(height: 10),
                     Row(
                       children: [
+                        Text('اضغط للتسبيح',
+                            style: TextStyle(
+                                color: t.muted.withValues(alpha: 0.8), fontSize: 11)),
+                        const Spacer(),
                         for (var k = 0; k < dots; k++)
                           Container(
                             margin: const EdgeInsetsDirectional.only(start: 3),
@@ -347,10 +379,46 @@ class _AzkarScreenState extends State<AzkarScreen> {
                   ],
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// The rule around a dhikr: a hairline inset from the card edge, a diamond at each corner.
+class _RulePainter extends CustomPainter {
+  final Color color;
+  _RulePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final rect = Rect.fromLTWH(6, 6, s.width - 12, s.height - 12);
+    final rr = RRect.fromRectAndRadius(rect, const Radius.circular(9));
+    canvas.drawRRect(
+        rr,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.9
+          ..color = color);
+    final dot = Paint()..color = color;
+    void diamond(Offset o) {
+      final path = Path()
+        ..moveTo(o.dx, o.dy - 2.8)
+        ..lineTo(o.dx + 2.8, o.dy)
+        ..lineTo(o.dx, o.dy + 2.8)
+        ..lineTo(o.dx - 2.8, o.dy)
+        ..close();
+      canvas.drawPath(path, dot);
+    }
+
+    diamond(rect.topLeft);
+    diamond(rect.topRight);
+    diamond(rect.bottomLeft);
+    diamond(rect.bottomRight);
+  }
+
+  @override
+  bool shouldRepaint(_RulePainter old) => old.color != color;
 }

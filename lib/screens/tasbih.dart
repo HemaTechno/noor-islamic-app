@@ -168,7 +168,7 @@ class _TasbihViewState extends State<TasbihView> {
             target: goal,
             inRound: inRound,
             progress: progress,
-            sub: '$inRound / ${goal > 0 ? goal : 33}',
+            sub: '${ar('$inRound')} / ${ar('${goal > 0 ? goal : 33}')}',
             onTap: _tap,
             onLongPress: _reset,
           ),
@@ -197,7 +197,7 @@ class _TasbihViewState extends State<TasbihView> {
                         ),
                       ),
                       child: Text(
-                        g == 0 ? '∞' : '$g',
+                        g == 0 ? '∞' : ar('$g'),
                         style: TextStyle(
                           color: target == g
                               ? const Color(0xFF1A1305)
@@ -221,7 +221,7 @@ class _TasbihViewState extends State<TasbihView> {
                     t,
                     'repeat',
                     t.primary,
-                    '$rounds',
+                    ar('$rounds'),
                     'جولات النهارده',
                   ),
                 ),
@@ -231,7 +231,7 @@ class _TasbihViewState extends State<TasbihView> {
                     t,
                     'tasbih',
                     t.gold,
-                    '$total',
+                    ar('$total'),
                     'الإجمالي الكلي',
                   ),
                 ),

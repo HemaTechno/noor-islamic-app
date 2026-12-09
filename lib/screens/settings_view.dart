@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../app_icon.dart';
 import '../audio.dart';
 import '../location.dart';
+import '../markaz.dart';
 import '../power.dart';
 import '../perm_sheet.dart';
 import 'guide.dart';
@@ -460,6 +461,67 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
+  Future<void> _pickMarkaz() async {
+    final t = widget.t;
+    final picked = await showModalBottomSheet<Markaz>(
+      context: context,
+      backgroundColor: t.bgMid,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (c) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SizedBox(
+          height: MediaQuery.of(c).size.height * 0.8,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('اختار المركز',
+                    style: TextStyle(color: t.text, fontSize: 20, fontWeight: FontWeight.w600)),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  children: [
+                    for (final g in markazByGov) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12, bottom: 4),
+                        child: Text(g.gov,
+                            style: TextStyle(
+                                color: t.gold, fontSize: 14, fontWeight: FontWeight.w600)),
+                      ),
+                      for (final m in g.items)
+                        InkWell(
+                          onTap: () => Navigator.pop(c, m),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            child: Row(
+                              children: [
+                                Text(m.name,
+                                    style: TextStyle(color: t.text, fontSize: 16)),
+                                const Spacer(),
+                                if (Loc.city == m.name)
+                                  AppIcon('check', size: 16, color: t.gold),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null) return;
+    await Loc.setMarkaz(picked.name, picked.lat, picked.lon);
+    if (mounted) setState(() {});
+  }
+
   // ── المواقيت ──────────────────────────────────────────────────────────────
   List<Widget> _times(AppTheme t) {
     final st = SettingsStore.current;
@@ -491,6 +553,25 @@ class _SettingsViewState extends State<SettingsView> {
                   await Loc.setName(name);
                   if (mounted) setState(() {});
                 }),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // A town from the built-in list: its own coordinates, so the times do not come from
+            // the governorate capital when the GPS is off.
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('المركز', style: TextStyle(color: t.text, fontSize: 13.5)),
+                      const SizedBox(height: 2),
+                      Text('اختار مدينتك من القايمة لو الموقع مقفول',
+                          style: TextStyle(color: t.muted, fontSize: 12)),
+                    ],
+                  ),
+                ),
+                _pill(t, 'القايمة', _pickMarkaz),
               ],
             ),
             const SizedBox(height: 14),

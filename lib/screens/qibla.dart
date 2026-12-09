@@ -133,7 +133,7 @@ class _QiblaViewState extends State<QiblaView> {
                 : 1 - ((ad - 5) / 15) * 0.55;
     final shown = heading == null
         ? '···'
-        : '${delta < 0 ? '-' : ''}${ad.round()}°';
+        : '${delta < 0 ? '-' : ''}${ar(ad.round())}°';
 
     return SingleChildScrollView(
       primary: false,

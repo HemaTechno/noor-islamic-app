@@ -389,7 +389,7 @@ class _WirdViewState extends State<WirdView> {
 
   Widget _stat(AppTheme t, int v, String label) => Column(
         children: [
-          RollingNumber('$v', style: TextStyle(color: t.gold, fontSize: 24, fontWeight: FontWeight.w700)),
+          RollingNumber(ar('$v'), style: TextStyle(color: t.gold, fontSize: 24, fontWeight: FontWeight.w700)),
           const SizedBox(height: 2),
           Text(label, style: TextStyle(color: t.muted, fontSize: 12)),
         ],

@@ -683,7 +683,7 @@ class _RingCounterState extends State<RingCounter> with SingleTickerProviderStat
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      '${widget.count}',
+                      ar('${widget.count}'),
                       style: TextStyle(
                         color: t.text,
                         fontSize: 78,

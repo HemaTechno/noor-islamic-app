@@ -12,6 +12,7 @@ import '../prayer.dart';
 import '../widget_bridge.dart';
 import '../daily.dart';
 import '../hijri_card.dart';
+import '../hijri_carousel.dart';
 import '../motion.dart';
 import '../settings.dart';
 import '../theme.dart';
@@ -326,11 +327,13 @@ class _PrayerScreenState extends State<PrayerScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // The Hijri card sits first, a swipe away from the Ramadan countdown, because it is the
+          // thing people open the app to look at.
+          FadeSlideIn(index: 0, child: HijriCarousel(t: t, now: _now)),
           body,
-          FadeSlideIn(index: 0, child: DailyHadithCard(t: t)),
-          FadeSlideIn(index: 1, child: PrayerStreakCard(t: t, stats: streakStats(_done, _now))),
-          FadeSlideIn(index: 2, child: AyahOfDayCard(t: t)),
-          FadeSlideIn(index: 3, child: HijriDateCard(t: t, now: _now)),
+          FadeSlideIn(index: 1, child: DailyHadithCard(t: t)),
+          FadeSlideIn(index: 2, child: PrayerStreakCard(t: t, stats: streakStats(_done, _now))),
+          FadeSlideIn(index: 3, child: AyahOfDayCard(t: t)),
         ],
       ),
     );
@@ -680,7 +683,7 @@ class _CountdownState extends State<_Countdown> {
     final m = pad2(_left.inMinutes % 60);
     final s = pad2(_left.inSeconds % 60);
     return Text(
-      widget.short ? '$h:$m' : '$h:$m:$s',
+      widget.short ? '${ar(h)}:${ar(m)}' : '${ar(h)}:${ar(m)}:${ar(s)}',
       textDirection: TextDirection.ltr,
       style: widget.style,
     );

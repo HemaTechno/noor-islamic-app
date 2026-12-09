@@ -621,7 +621,7 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                     width: 42,
                     child: Column(
                       children: [
-                        Text('${(p * 100).round()}%', style: TextStyle(color: t.muted, fontSize: 10)),
+                        Text('${ar((p * 100).round())}%', style: TextStyle(color: t.muted, fontSize: 10)),
                         const SizedBox(height: 2),
                         TideBar(progress: p, height: 3, color: t.gold, trackColor: t.glassBorder),
                       ],
