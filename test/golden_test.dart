@@ -23,6 +23,7 @@ import 'package:baseera/screens/wird.dart';
 import 'package:baseera/wird.dart' as wd;
 import 'package:baseera/settings.dart';
 import 'package:baseera/hijri_card.dart';
+import 'package:baseera/power.dart';
 import 'package:baseera/splash.dart';
 import 'package:baseera/theme.dart';
 import 'package:baseera/widgets.dart';
@@ -426,6 +427,28 @@ void shapes() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/9_settings_icon.png'));
+  });
+
+  testWidgets('الإعدادات: التشغيل في الخلفية', (tester) async {
+    await _fonts();
+    powerTestOk = false;
+    addTearDown(() => powerTestOk = null);
+    SharedPreferences.setMockInitialValues({'guide-seen': true});
+    await SettingsStore.load();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const BaseeraApp());
+    for (var i = 0; i < 20 && find.text('الإعدادات').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.tap(find.text('الإعدادات').last);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('الأذان').last);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -420));
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/19_settings_power.png'));
   });
 
   testWidgets('الإعدادات: نغمة التأكيد', (tester) async {

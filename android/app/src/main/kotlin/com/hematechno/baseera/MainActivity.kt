@@ -3,6 +3,9 @@ package com.hematechno.baseera
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.ContentValues
+import android.content.Intent
+import android.net.Uri
+import android.os.PowerManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioManager
@@ -17,6 +20,34 @@ import io.flutter.plugin.common.MethodChannel
 /// AudioServiceActivity keeps the recitation service alive across configuration changes and
 /// lets the media notification reopen the app. The widget channel is the only other native bit.
 class MainActivity : AudioServiceActivity() {
+    private fun unrestricted(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        return try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            pm.isIgnoringBatteryOptimizations(packageName)
+        } catch (e: Exception) {
+            true
+        }
+    }
+
+    /** The one system screen that grants the exemption; falls back to the battery list. */
+    private fun askUnrestricted(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        return try {
+            val i = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+            i.data = Uri.parse("package:$packageName")
+            startActivity(i)
+            true
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                true
+            } catch (e2: Exception) {
+                false
+            }
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/widget")
@@ -27,6 +58,15 @@ class MainActivity : AudioServiceActivity() {
                         result.success(true)
                     }
                     "pin" -> result.success(pin(call.argument<String>("provider")))
+                    else -> result.notImplemented()
+                }
+            }
+        // Battery-optimisation exemption: the recitation must survive Huawei's background killer.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/power")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "status" -> result.success(unrestricted())
+                    "request" -> result.success(askUnrestricted())
                     else -> result.notImplemented()
                 }
             }

@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../app_icon.dart';
 import '../audio.dart';
 import '../location.dart';
+import '../power.dart';
 import '../perm_sheet.dart';
 import 'guide.dart';
 import '../widget_ui.dart';
@@ -58,11 +59,16 @@ class _SettingsViewState extends State<SettingsView> {
 
   bool _canImportRn = false;
 
+  bool? _powerOk;
+
   @override
   void initState() {
     super.initState();
     _loadWeather();
     _checkOldData();
+    powerUnrestricted().then((v) {
+      if (mounted) setState(() => _powerOk = v);
+    });
   }
 
   Future<void> _checkOldData() async {
@@ -291,6 +297,55 @@ class _SettingsViewState extends State<SettingsView> {
                 onChange: (v) => _commit((s) => s.lockMin = v),
               ),
           ],
+        ),
+      ),
+      Section('التشغيل في الخلفية', icon: 'settings', t: t),
+      Glass(
+        t: t,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(6, 12, 6, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('خلي التلاوة تكمّل والشاشة مقفولة',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: t.text, fontSize: 14.5, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Text(
+                _powerOk == true
+                    ? 'بصيرة مستثناة من توفير الطاقة، فالتلاوة مش هتتقطع لما الشاشة تقفل.'
+                    : 'لو الموبايل وفّر الطاقة، ممكن يوقف التلاوة لما الشاشة تقفل. اسمح لبصيرة تشتغل في الخلفية.',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.6),
+              ),
+              if (_powerOk != true)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () async {
+                        await requestPowerExemption();
+                        final ok = await powerUnrestricted();
+                        if (mounted) setState(() => _powerOk = ok);
+                      },
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        backgroundColor: t.gold.withValues(alpha: 0.12),
+                      ),
+                      child: Text('اسمح لبصيرة',
+                          style: TextStyle(color: t.gold, fontSize: 13, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Text(
+                'على هواوي كمان: الإعدادات › البطارية › تشغيل التطبيقات في الخلفية، وخلي «بصيرة» مسموح.',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: t.muted, fontSize: 11, height: 1.6),
+              ),
+            ],
+          ),
         ),
       ),
       Section('صوت الأذان', icon: 'volume', t: t),
