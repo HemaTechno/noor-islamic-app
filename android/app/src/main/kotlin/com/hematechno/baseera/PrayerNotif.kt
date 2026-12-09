@@ -79,6 +79,11 @@ object PrayerNotif {
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, STATUS_CHANNEL)
             else Notification.Builder(ctx)
             b.setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("الصلاة القادمة")
+                .setContentText(
+                    if (label.isEmpty()) WidgetData.label(n.first)
+                    else "${WidgetData.label(n.first)} · الساعة $label"
+                )
                 .setStyle(Notification.DecoratedCustomViewStyle())
                 .setCustomContentView(rv)
                 .setContentIntent(open(ctx))
@@ -117,6 +122,11 @@ object PrayerNotif {
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, IQAMA_CHANNEL)
             else Notification.Builder(ctx)
             b.setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("الصلاة القادمة")
+                .setContentText(
+                    if (label.isEmpty()) WidgetData.label(n.first)
+                    else "${WidgetData.label(n.first)} · الساعة $label"
+                )
                 .setStyle(Notification.DecoratedCustomViewStyle())
                 .setCustomContentView(rv)
                 .setContentIntent(open(ctx))
