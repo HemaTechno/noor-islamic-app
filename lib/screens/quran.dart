@@ -708,6 +708,18 @@ class _MushafPageState extends State<_MushafPage> {
     final juz = items.isEmpty
         ? 0
         : (items.first.a < items.first.s.juz.length ? items.first.s.juz[items.first.a] : 0);
+    // The opening words of the next page, printed at the foot of this one the way a mushaf
+    // tells him the reading carries on.
+    var nextWords = '';
+    if (page + 1 < Quran.pages.length && Quran.pages[page + 1].isNotEmpty) {
+      final nx = Quran.pages[page + 1].first;
+      var t0 = nx.s.ayahs[nx.a].replaceAll('\ufeff', '').trim();
+      if (nx.a == 0 && nx.s.n != 1 && t0.startsWith(basmalaPrefix)) {
+        t0 = t0.substring(basmalaPrefix.length).trim();
+      }
+      final parts = t0.split(RegExp(r'\s+')).take(4).join(' ');
+      nextWords = parts;
+    }
 
     // Built as spans so the ayah rosettes can carry the gold on their own.
     final blocks = <({Surah? header, List<InlineSpan> spans})>[];
@@ -781,7 +793,7 @@ class _MushafPageState extends State<_MushafPage> {
           Positioned.fill(child: CustomPaint(painter: _FramePainter(gold: t.gold, paper: paper))),
           Positioned.fill(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 13, 22, 12),
+              padding: const EdgeInsets.fromLTRB(22, 13, 22, 16),
               child: Column(
                 children: [
                   Row(
@@ -825,45 +837,49 @@ class _MushafPageState extends State<_MushafPage> {
                         // middle of the sheet, with half a line of lead added above it: the
                         // glyphs sit high in their line box, and without it the page reads as
                         // pushed up.
-                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisAlignment: MainAxisAlignment.start,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          SizedBox(height: size),
                           for (var bi = 0; bi < blocks.length; bi++)
                             if (blocks[bi].header != null)
-                              Container(
-                                margin: const EdgeInsets.symmetric(vertical: 10),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 7, horizontal: 10),
-                                decoration: BoxDecoration(
-                                  color: t.gold.withValues(alpha: 0.07),
-                                  border: Border(
-                                    top: BorderSide(
-                                        color: t.gold.withValues(alpha: 0.6), width: 1),
-                                    bottom: BorderSide(
-                                        color: t.gold.withValues(alpha: 0.6), width: 1),
+                              // The surah's band, filled the way the printed page fills it,
+                              // with the basmala on its own line under it.
+                              Column(
+                                children: [
+                                  Container(
+                                    margin: const EdgeInsets.only(top: 8, bottom: 6),
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 6, horizontal: 12),
+                                    decoration: BoxDecoration(
+                                      color: t.gold.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(7),
+                                      border: Border.all(
+                                          color: t.gold.withValues(alpha: 0.65)),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(blocks[bi].header!.name,
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                  fontFamily: 'AmiriQuran',
+                                                  color: t.gold,
+                                                  fontSize: 21)),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                child: Column(
-                                  children: [
-                                    Text(blocks[bi].header!.name,
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                            fontFamily: 'AmiriQuran',
-                                            color: t.gold,
-                                            fontSize: 22)),
-                                    if (blocks[bi].header!.n != 1 && blocks[bi].header!.n != 9)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 4),
-                                        child: Text(basmala,
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(
-                                                fontFamily: 'AmiriQuran',
-                                                color: ink,
-                                                fontSize: 20)),
-                                      ),
-                                  ],
-                                ),
+                                  if (blocks[bi].header!.n != 1 && blocks[bi].header!.n != 9)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: Text(basmala,
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                              fontFamily: 'AmiriQuran',
+                                              color: ink,
+                                              fontSize: 19)),
+                                    ),
+                                ],
                               )
                             else
                               Builder(builder: (_) {
@@ -884,7 +900,9 @@ class _MushafPageState extends State<_MushafPage> {
                                   child: Text.rich(
                                     TextSpan(children: blocks[bi].spans),
                                     key: _keys[bi],
-                                    textAlign: TextAlign.right,
+                                    // Justified like a printed page: every line reaches both
+                                    // edges instead of leaving a ragged side.
+                                    textAlign: TextAlign.justify,
                                     textDirection: TextDirection.rtl,
                                     style: TextStyle(
                                       fontFamily: 'AmiriQuran',
@@ -902,10 +920,26 @@ class _MushafPageState extends State<_MushafPage> {
                       );
                     }),
                   ),
-                  // The foot of the page: its number, centred, as the printed mushaf has it.
+                  // The foot of the page: its number in the middle, and the words the next
+                  // page opens with, so it is plain that the surah carries on.
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Center(child: plate()),
+                    child: Column(
+                      children: [
+                        if (nextWords.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Text('تكملة الصفحة: $nextWords',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontFamily: 'AmiriQuran',
+                                    color: t.gold.withValues(alpha: 0.75),
+                                    fontSize: 13)),
+                          ),
+                        plate(),
+                      ],
+                    ),
                   ),
                 ],
               ),

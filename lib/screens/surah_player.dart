@@ -18,7 +18,6 @@ import '../player.dart';
 import '../quran_full.dart';
 import '../theme.dart';
 import '../util.dart';
-import '../widgets.dart';
 import '../quran_audio.dart' show reciterById;
 
 /// The recitation, read: one surah, ayah by ayah, with its words on the screen following the
@@ -295,27 +294,29 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
         child: SafeArea(
           child: Column(
             children: [
+              // The hairline on the very top edge of the screen.
+              Container(height: 2, color: t.gold.withValues(alpha: 0.85)),
               _topBar(),
+              // The card sits right under the header, the way the recording app lays it out:
+              // nothing floats in the middle of the screen.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 2, 18, 0),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: _showWords ? _hidePill() : _showPill(),
+                ),
+              ),
+              const SizedBox(height: 8),
               Expanded(
-                child: LayoutBuilder(builder: (ctx, box) {
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: box.maxHeight - 12),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: _showWords
-                            ? [_hidePill(), const SizedBox(height: 10), _wordsCard()]
-                            : [_hiddenWords()],
-                      ),
-                    ),
-                  );
-                }),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+                  child: _showWords ? _wordsCard() : _hiddenWords(),
+                ),
               ),
               _progress(total),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               _controls(),
-              SizedBox(height: 8 + pad.bottom),
+              SizedBox(height: 10 + pad.bottom),
             ],
           ),
         ),
@@ -323,101 +324,127 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
     );
   }
 
+  /// The header: the way out on one edge, the surah and its reciter in the middle, and the
+  /// round artwork on the other. Laid out left to right on purpose: that is the order the
+  /// reference puts them in, and it reads the same in an Arabic screen.
   Widget _topBar() {
     final name = reciterById(_reciter).name;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 6, 14, 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              HapticFeedback.selectionClick();
-              Navigator.of(context).maybePop();
-            },
-            child: Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: t.tabBg,
-                shape: BoxShape.circle,
-                border: Border.all(color: t.glassBorder),
-              ),
-              child: AppIcon('chevD', size: 17, color: t.text),
-            ),
-          ),
-          const Spacer(),
-          Expanded(
-            flex: 4,
-            child: Column(
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Column(
               children: [
-                const SizedBox(height: 4),
-                Text('سورة ${_s.shortName}',
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: t.text, fontSize: 17, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                Text(name,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: t.gold, fontSize: 12.5)),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    Navigator.of(context).maybePop();
+                  },
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: t.tabBg,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: t.glassBorder),
+                    ),
+                    child: Center(child: AppIcon('chevD', size: 18, color: t.text)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _saveAll,
+                  child: Container(
+                    width: 44,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: t.tabBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: t.glassBorder),
+                    ),
+                    child: Center(
+                      child: _saving
+                          ? Text('${ar('$_savedCount')}/${ar('$_count')}',
+                              style: TextStyle(color: t.muted, fontSize: 9.5))
+                          : AppIcon('download', size: 15, color: t.muted),
+                    ),
+                  ),
+                ),
               ],
             ),
-          ),
-          const Spacer(),
-          Column(
-            children: [
-              _surahSeal(),
-              const SizedBox(height: 6),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _saveAll,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Column(
                   children: [
-                    AppIcon(_saving ? 'download' : 'download', size: 12, color: t.muted),
-                    const SizedBox(width: 3),
-                    Text(_saving ? '${ar('$_savedCount')}/${ar('$_count')}' : 'حفظ',
-                        style: TextStyle(color: t.muted, fontSize: 10.5)),
+                    Text('سورة ${_s.shortName}',
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: t.text,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            height: 1.35)),
+                    const SizedBox(height: 4),
+                    Text(name,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: t.gold,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
-            ],
-          ),
-        ],
+            ),
+            _surahSeal(),
+          ],
+        ),
       ),
     );
   }
 
-  /// The round seal where the artwork sits in the recording app: the surah's number inside a
-  /// gold ring, with its name in the middle.
+  /// The round seal where the artwork sits in the recording app: the surah's own medallion,
+  /// cream inside a gold ring, with its number in the middle.
   Widget _surahSeal() {
+    const cream = Color(0xFFF5EDDC);
     return Container(
-      width: 62,
-      height: 62,
-      padding: const EdgeInsets.all(3.5),
+      width: 84,
+      height: 84,
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: t.gold.withValues(alpha: 0.85), width: 2),
+        border: Border.all(color: t.gold.withValues(alpha: 0.9), width: 2.2),
       ),
       child: Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: t.primary.withValues(alpha: 0.18),
-          border: Border.all(color: t.gold.withValues(alpha: 0.4)),
+          color: cream,
+          border: Border.all(color: t.gold.withValues(alpha: 0.5)),
         ),
         child: Center(
-          child: Text(
-            ar('${_s.n}'),
-            textDirection: TextDirection.ltr,
-            style: TextStyle(
-                color: t.gold,
-                fontSize: 21,
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                ar('${_s.n}'),
+                textDirection: TextDirection.ltr,
+                style: TextStyle(
+                    color: const Color(0xFF2A1F0E),
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+              Text('سورة',
+                  style: TextStyle(color: const Color(0xFF6B5527), fontSize: 9.5)),
+            ],
           ),
         ),
       ),
@@ -429,19 +456,41 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(() => _showWords = false),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: t.tabBg,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(color: t.glassBorder),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppIcon('eyeOff', size: 13, color: t.muted),
-            const SizedBox(width: 6),
-            Text('إخفاء الكلمات',
-                style: TextStyle(color: t.muted, fontSize: 11.5)),
+            AppIcon('eyeOff', size: 15, color: t.muted),
+            const SizedBox(width: 7),
+            Text('إخفاء الكلمات', style: TextStyle(color: t.text, fontSize: 13)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _showPill() {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _showWords = true),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: t.tabBg,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: t.glassBorder),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIcon('info', size: 15, color: t.muted),
+            const SizedBox(width: 7),
+            Text('إظهار الكلمات', style: TextStyle(color: t.text, fontSize: 13)),
           ],
         ),
       ),
@@ -450,37 +499,15 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
 
   Widget _hiddenWords() {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 36),
+      padding: const EdgeInsets.symmetric(vertical: 30),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
-            width: 170,
-            height: 170,
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: t.gold.withValues(alpha: 0.85), width: 2.5),
-            ),
-            child: Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: t.primary.withValues(alpha: 0.16),
-                border: Border.all(color: t.gold.withValues(alpha: 0.4)),
-              ),
-              child: Center(
-                child: Text('سورة ${_s.shortName}',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontFamily: 'AmiriQuran', color: t.gold, fontSize: 22)),
-              ),
-            ),
-          ),
-          const SizedBox(height: 22),
-          GestureDetector(
-            onTap: () => setState(() => _showWords = true),
-            child: Text('إظهار الكلمات',
-                style: TextStyle(color: t.gold, fontSize: 12.5)),
-          ),
+          _surahSeal(),
+          const SizedBox(height: 18),
+          Text('سورة ${_s.shortName} · ${reciterById(_reciter).name}',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: t.muted, fontSize: 13)),
         ],
       ),
     );
@@ -489,21 +516,21 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
   Widget _wordsCard() {
     return Container(
       width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 140),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      // The card takes the room between the header and the controls, so there is no dead
+      // space on the screen: the words are the subject, as in the reference.
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
       decoration: BoxDecoration(
-        color: t.card,
+        // Lifted off the page a step, so the card reads as its own surface.
+        color: Color.alphaBlend(t.gold.withValues(alpha: 0.06), t.card),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: t.gold.withValues(alpha: 0.35)),
+        border: Border.all(color: t.gold.withValues(alpha: 0.28)),
       ),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('آية ${ar('${_idx + 1}')} من ${ar('$_count')}',
-              style: TextStyle(color: t.muted, fontSize: 11.5)),
-          const SizedBox(height: 12),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 330),
+          Flexible(
+            child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 420),
             child: SingleChildScrollView(
               child: Directionality(
                 textDirection: TextDirection.rtl,
@@ -511,6 +538,10 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
               ),
             ),
           ),
+          ),
+          const SizedBox(height: 10),
+          Text('آية ${ar('${_idx + 1}')} من ${ar('$_count')}',
+              style: TextStyle(color: t.muted, fontSize: 11.5)),
         ],
       ),
     );
@@ -536,7 +567,7 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
     }
     final base = TextStyle(
       fontFamily: 'AmiriQuran',
-      fontSize: 23,
+      fontSize: 29,
       height: 2.0,
       color: t.text,
     );
@@ -550,7 +581,7 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
                   ? base.copyWith(
                       decoration: TextDecoration.underline,
                       decorationColor: t.gold,
-                      decorationThickness: 2.2)
+                      decorationThickness: 2.4)
                   : base,
             ),
         ],
@@ -562,87 +593,94 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
 
   Widget _progress(int total) {
     final frac = (_elapsedMs / total).clamp(0.0, 1.0);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
-      child: Column(
-        children: [
-          LayoutBuilder(builder: (ctx, box) {
-            void jump(Offset local) {
-              // The bar moves through the surah, so a tap moves to the ayah under it.
-              final at = (local.dx / box.maxWidth * total).round();
-              var acc = 0;
-              for (var i = 0; i < _count; i++) {
-                final d = _ms[i] ?? 0;
-                if (at <= acc + d) {
-                  _jump(i);
-                  return;
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
+        child: Column(
+          children: [
+            LayoutBuilder(builder: (ctx, box) {
+              void jump(Offset local) {
+                final at = (local.dx / box.maxWidth * total).round();
+                var acc = 0;
+                for (var i = 0; i < _count; i++) {
+                  final d = _ms[i] ?? 0;
+                  if (at <= acc + d) {
+                    _jump(i);
+                    return;
+                  }
+                  acc += d;
                 }
-                acc += d;
               }
-            }
 
-            return GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: (d) => jump(d.localPosition),
-              onHorizontalDragUpdate: (d) => jump(d.localPosition),
-              child: SizedBox(
-                height: 22,
-                child: Center(
-                  child: Stack(
-                    alignment: AlignmentDirectional.centerStart,
-                    children: [
-                      Container(
-                        height: 3,
-                        decoration: BoxDecoration(
-                            color: t.glassBorder,
-                            borderRadius: BorderRadius.circular(2)),
-                      ),
-                      FractionallySizedBox(
-                        widthFactor: frac,
-                        child: Container(
-                          height: 3,
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (d) => jump(d.localPosition),
+                onHorizontalDragUpdate: (d) => jump(d.localPosition),
+                child: SizedBox(
+                  height: 24,
+                  child: Center(
+                    child: Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [
+                        Container(
+                          height: 6,
                           decoration: BoxDecoration(
-                              color: t.gold, borderRadius: BorderRadius.circular(2)),
+                              color: t.glassBorder,
+                              borderRadius: BorderRadius.circular(3)),
                         ),
-                      ),
-                    ],
+                        FractionallySizedBox(
+                          widthFactor: frac,
+                          child: Container(
+                            height: 6,
+                            decoration: BoxDecoration(
+                                color: t.gold, borderRadius: BorderRadius.circular(3)),
+                          ),
+                        ),
+                        if (frac > 0.01)
+                          FractionallySizedBox(
+                            widthFactor: frac,
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Container(
+                                width: 11,
+                                height: 11,
+                                decoration: BoxDecoration(
+                                    color: t.gold, shape: BoxShape.circle),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          }),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Row(
+              );
+            }),
+            const SizedBox(height: 2),
+            Row(
               children: [
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(_clock(_elapsedMs),
-                      style: TextStyle(
-                          color: t.muted,
-                          fontSize: 11.5,
-                          fontFeatures: const [FontFeature.tabularFigures()])),
-                ),
+                Text(_clock(_elapsedMs),
+                    style: TextStyle(
+                        color: t.muted,
+                        fontSize: 12.5,
+                        fontFeatures: const [FontFeature.tabularFigures()])),
                 const Spacer(),
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text('-${_clock((total - _elapsedMs).clamp(0, total))}',
-                      style: TextStyle(
-                          color: t.muted,
-                          fontSize: 11.5,
-                          fontFeatures: const [FontFeature.tabularFigures()])),
-                ),
+                Text('-${_clock((total - _elapsedMs).clamp(0, total))}',
+                    style: TextStyle(
+                        color: t.muted,
+                        fontSize: 12.5,
+                        fontFeatures: const [FontFeature.tabularFigures()])),
               ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _controls() {
     Widget round(String icon, VoidCallback tap,
-        {double size = 40, bool active = false, double iconSize = 17}) {
+        {double size = 46, bool active = false, double iconSize = 19}) {
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
@@ -653,10 +691,13 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            color: active ? t.primary.withValues(alpha: 0.30) : t.tabBg,
+            color: active ? t.primary.withValues(alpha: 0.30) : Colors.transparent,
             shape: BoxShape.circle,
             border: Border.all(
-                color: active ? t.primary.withValues(alpha: 0.55) : t.glassBorder),
+                color: active
+                    ? t.primary.withValues(alpha: 0.55)
+                    : t.glassBorder,
+                width: 1.2),
           ),
           child: Center(
               child: AppIcon(icon, size: iconSize, color: active ? t.gold : t.text)),
@@ -664,44 +705,75 @@ class _SurahPlayerScreenState extends State<SurahPlayerScreen> {
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          round('share', _share),
-          round('skipNext', () => _jump(_idx + 1)),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              HapticFeedback.mediumImpact();
-              _toggle();
-            },
-            child: Container(
-              width: 62,
-              height: 62,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    t.gold.withValues(alpha: 0.95),
-                    t.gold.withValues(alpha: 0.65),
-                  ],
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            round('share', _share),
+            round('skipNext', () => _jump(_idx + 1)),
+            // The big one in the middle: the icon itself, no disc under it.
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.mediumImpact();
+                _toggle();
+              },
+              child: SizedBox(
+                width: 58,
+                height: 58,
+                child: Center(
+                  child: AppIcon(_playing ? 'pause' : 'play',
+                      size: 38, color: t.text),
                 ),
               ),
-              child: Center(
-                child: AppIcon(_playing ? 'pause' : 'play',
-                    size: 26,
-                    color: t.light ? Colors.white : const Color(0xFF10201A)),
+            ),
+            round('skipPrev', () => _jump(_idx - 1)),
+            // The queue and the repeat share one slot, as they do in the reference.
+            Container(
+              height: 46,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(23),
+                border: Border.all(color: t.glassBorder, width: 1.2),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      _surahPicker();
+                    },
+                    child: SizedBox(
+                      width: 40,
+                      height: 44,
+                      child: Center(child: AppIcon('list', size: 19, color: t.text)),
+                    ),
+                  ),
+                  Container(width: 1, height: 20, color: t.glassBorder),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _repeat = !_repeat);
+                    },
+                    child: SizedBox(
+                      width: 40,
+                      height: 44,
+                      child: Center(
+                          child: AppIcon('repeat',
+                              size: 19, color: _repeat ? t.gold : t.text)),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          round('skipPrev', () => _jump(_idx - 1)),
-          round('list', _surahPicker),
-          round('repeat', () => setState(() => _repeat = !_repeat), active: _repeat),
-        ],
+          ],
+        ),
       ),
     );
   }
