@@ -10,6 +10,7 @@ import '../location.dart';
 import '../prayer.dart';
 import '../widget_bridge.dart';
 import '../daily.dart';
+import '../hijri_card.dart';
 import '../motion.dart';
 import '../settings.dart';
 import '../theme.dart';
@@ -325,6 +326,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
           FadeSlideIn(index: 0, child: DailyHadithCard(t: t)),
           FadeSlideIn(index: 1, child: PrayerStreakCard(t: t, stats: streakStats(_done, _now))),
           FadeSlideIn(index: 2, child: AyahOfDayCard(t: t)),
+          FadeSlideIn(index: 3, child: HijriDateCard(t: t, now: _now)),
         ],
       ),
     );

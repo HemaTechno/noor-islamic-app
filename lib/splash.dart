@@ -34,16 +34,19 @@ class _BaseeraSplashState extends State<BaseeraSplash> with SingleTickerProvider
           final p = _c.value;
           final breath = 1 + math.sin(p * 2 * math.pi) * 0.02;
           final glow = 0.16 + (math.sin(p * 2 * math.pi) + 1) * 0.06;
+          // Two fifths of the screen width: the mark is the statement of this screen.
+          final logo = MediaQuery.sizeOf(context).width * 0.40;
+          final arc = logo * 0.20;
           return SizedBox(
-            width: 280,
-            height: 320,
+            width: logo * 1.45,
+            height: logo * 1.55,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 // the soft glow behind the mark
                 Container(
-                  width: 230,
-                  height: 230,
+                  width: logo * 1.30,
+                  height: logo * 1.30,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: RadialGradient(colors: [
@@ -54,13 +57,13 @@ class _BaseeraSplashState extends State<BaseeraSplash> with SingleTickerProvider
                 ),
                 Transform.scale(
                   scale: breath,
-                  child: Image.asset('assets/logo.png', width: 200, height: 200),
+                  child: Image.asset('assets/logo.png', width: logo, height: logo),
                 ),
                 Positioned(
-                  bottom: 44,
+                  bottom: logo * 0.10,
                   child: SizedBox(
-                    width: 34,
-                    height: 34,
+                    width: arc,
+                    height: arc,
                     child: CustomPaint(painter: _ArcPainter(t.gold, p)),
                   ),
                 ),

@@ -19,6 +19,7 @@ import 'package:baseera/screens/quran_audio_view.dart';
 import 'package:baseera/screens/wird.dart';
 import 'package:baseera/wird.dart' as wd;
 import 'package:baseera/settings.dart';
+import 'package:baseera/hijri_card.dart';
 import 'package:baseera/splash.dart';
 import 'package:baseera/theme.dart';
 import 'package:baseera/widgets.dart';
@@ -410,5 +411,32 @@ void shapes() {
     await tester.pump(const Duration(milliseconds: 650));
     await tester.pump(const Duration(milliseconds: 300));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/10_splash.png'));
+  });
+
+  testWidgets('كارت التاريخ الهجري', (tester) async {
+    await _fonts();
+    final th = themeById('nest');
+    tester.view.physicalSize = const Size(1080, 900);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(fontFamily: 'UI'),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: DefaultTextStyle(
+          style: const TextStyle(fontFamily: 'UI', fontFamilyFallback: ['Amiri'], color: Colors.white),
+          child: AppBackground(
+            t: th,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: HijriDateCard(t: th, now: DateTime(2026, 12, 20)),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/11_hijri_card.png'));
   });
 }

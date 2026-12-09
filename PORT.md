@@ -323,3 +323,11 @@ widget through the `style` block of the `widget-v1` JSON:
   sweeping arc, shown while the stored flags load (`_guideSeen == null` in `main.dart`).
 - Goldens that show `Image.asset` must `precacheImage` inside `tester.runAsync` before the capture,
   or the tiles come out empty (that is how the icon picker rendered blank the first time).
+
+## Hijri date card (unreleased)
+- `lib/hijri_card.dart`: hijri day + month big, the hijri year under it, a hairline, then the
+  Gregorian date, with a drawn crescent in a soft glow on the leading side and faint rings clipped
+  inside the card. It sits on the home tab after the ayah card, fed the same `_now` as the rest.
+- Share renders the card itself through a `RepaintBoundary` at 3x to a PNG in the temp dir and
+  hands it to the system share sheet (`share_plus`), so what is shared is the card, not a link.
+- The date comes from `HijriCalendar.fromDate(now)` — the device's own calculation, no hardcoding.
