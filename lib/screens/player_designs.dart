@@ -484,6 +484,7 @@ class PlayerDesignImmersive extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final h = MediaQuery.of(context).size.height;
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -499,15 +500,15 @@ class PlayerDesignImmersive extends StatelessWidget {
           Positioned(
             left: 0,
             right: 0,
-            top: 150,
+            top: h * 0.16,
             child: Center(
               child: Text(
                 d.surahName,
                 style: TextStyle(
                   fontFamily: 'Ruqaa',
-                  fontSize: 175,
+                  fontSize: 165,
                   height: 1,
-                  color: t.gold.withValues(alpha: 0.05),
+                  color: t.gold.withValues(alpha: 0.06),
                 ),
               ),
             ),
@@ -539,82 +540,107 @@ class PlayerDesignImmersive extends StatelessWidget {
                     ),
                   ),
                 ),
+                // The words take about a quarter of the screen and no more: the block is
+                // measured around the text itself, so a short ayah gets a small block and a
+                // long one stops at the quarter instead of running down the page. The
+                // controls travel with it, so the screen reads as one group in the middle.
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(28, 0, 28, 0),
+                  child: Center(
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        wordsOf(d, t.text, t.gold, 40, height: 2.0),
-                        const SizedBox(height: 12),
-                        Text('آية ${d.ayahIndex} من ${d.ayahCount}',
-                            style: TextStyle(
-                                fontFamily: 'UI', color: t.muted, fontSize: 12)),
-                        const SizedBox(height: 56),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _round(AppIcon('share', size: 17, color: t.text), t),
-                    const SizedBox(width: 26),
-                    SizedBox(
-                      width: 84,
-                      height: 84,
-                      child: CustomPaint(
-                        painter: _Ring(progress: d.progress, gold: t.gold, track: t.text),
-                        child: Center(
-                          child: Container(
-                            width: 64,
-                            height: 64,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: t.gold,
-                              boxShadow: [
-                                BoxShadow(
-                                    color: t.gold.withValues(alpha: 0.45),
-                                    blurRadius: 26,
-                                    spreadRadius: 2),
-                              ],
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 26),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: h / 6,
+                              maxHeight: h / 4,
                             ),
                             child: Center(
-                              child: AppIcon('play', size: 26, color: t.bgTop),
+                              child: SingleChildScrollView(
+                                primary: false,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    wordsOf(d, t.text, t.gold, 34, height: 1.9),
+                                    const SizedBox(height: 10),
+                                    Text('آية ${d.ayahIndex} من ${d.ayahCount}',
+                                        style: TextStyle(
+                                            fontFamily: 'UI',
+                                            color: t.muted,
+                                            fontSize: 12)),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 26),
-                    _round(AppIcon('skipNext', size: 17, color: t.text), t),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(d.elapsed,
-                          style: TextStyle(
-                              fontFamily: 'UI',
-                              color: t.muted,
-                              fontSize: 11,
-                              fontFeatures: const [FontFeature.tabularFigures()])),
-                      const SizedBox(width: 10),
-                      AppIcon('repeat', size: 15, color: t.muted),
-                      const SizedBox(width: 10),
-                      Text(d.remaining,
-                          style: TextStyle(
-                              fontFamily: 'UI',
-                              color: t.muted,
-                              fontSize: 11,
-                              fontFeatures: const [FontFeature.tabularFigures()])),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
+                        const SizedBox(height: 40),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            _round(AppIcon('share', size: 17, color: t.text), t),
+                            const SizedBox(width: 26),
+                            SizedBox(
+                              width: 88,
+                              height: 88,
+                              child: CustomPaint(
+                                painter:
+                                    _Ring(progress: d.progress, gold: t.gold, track: t.text),
+                                child: Center(
+                                  child: Container(
+                                    width: 66,
+                                    height: 66,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: t.gold,
+                                      boxShadow: [
+                                        BoxShadow(
+                                            color: t.gold.withValues(alpha: 0.45),
+                                            blurRadius: 26,
+                                            spreadRadius: 2),
+                                      ],
+                                    ),
+                                    child: Center(
+                                      child: AppIcon('play', size: 26, color: t.bgTop),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 26),
+                            _round(AppIcon('skipNext', size: 17, color: t.text), t),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(d.elapsed,
+                                  style: TextStyle(
+                                      fontFamily: 'UI',
+                                      color: t.muted,
+                                      fontSize: 11,
+                                      fontFeatures: const [FontFeature.tabularFigures()])),
+                              const SizedBox(width: 10),
+                              AppIcon('repeat', size: 15, color: t.muted),
+                              const SizedBox(width: 10),
+                              Text(d.remaining,
+                                  style: TextStyle(
+                                      fontFamily: 'UI',
+                                      color: t.muted,
+                                      fontSize: 11,
+                                      fontFeatures: const [FontFeature.tabularFigures()])),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
                 ),
+                const SizedBox(height: 18),
               ],
             ),
           ),
