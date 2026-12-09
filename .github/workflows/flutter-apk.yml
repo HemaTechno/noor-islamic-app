@@ -29,11 +29,14 @@ jobs:
       - name: analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
-      # The whole suite, not a hand-picked subset: a failing test has to stop the APK.
-      # 0.8.1-0.8.3 shipped with the about screen reporting 0.8.0 because this step
-      # only ran four files and the version test was never one of them.
+      # Every test file, not a hand-picked subset: a failing test has to stop the APK.
+      # 0.8.1-0.8.3 shipped with the about screen reporting 0.8.0 because this step only
+      # ran four files and the version test was never one of them.
+      # The golden screenshots are left out on purpose: they compare pixels, and this
+      # runner's font rendering differs from the machine they were made on (0.8.4's run
+      # failed on 8 screens with 0.2% diffs). They stay a local check before a release.
       - name: test
-        run: flutter test
+        run: flutter test $(ls test/*_test.dart | grep -v golden_test.dart)
 
       - name: signing
         env:
