@@ -454,6 +454,76 @@ object Widgets {
         return rv
     }
 
+    /** The tiles style: the same data as [buildNow], drawn as joined tiles with a player rail. */
+    fun buildNowTiles(ctx: Context): RemoteViews {
+        val d = WidgetData.read(ctx)
+        val l = Look(d)
+        val rv = RemoteViews(ctx.packageName, R.layout.widget_now_tiles)
+        val accent = parseColor(l.accentHex, Color.parseColor("#D9B36A"))
+        val text = Color.parseColor("#F6F1E7")
+        val muted = Color.parseColor("#8FA098")
+        val nextKey = d?.optString("next", "") ?: ""
+        val mins = d?.optInt("nextIn", 0) ?: 0
+        rv.setTextViewText(R.id.w_t_label, WidgetData.label(nextKey))
+        rv.setTextColor(R.id.w_t_label, accent)
+        rv.setTextViewText(R.id.w_t_count, WidgetData.clock(mins))
+        rv.setTextColor(R.id.w_t_count, text)
+        rv.setTextViewText(R.id.w_t_city, d?.optString("city", "").orEmpty())
+
+        val q = d?.optJSONObject("quran")
+        val names = listOf(
+            q?.optString("reciter", "").orEmpty(),
+            q?.optString("title", "").orEmpty()
+        ).filter { it.isNotEmpty() }.joinToString(" · ")
+        rv.setTextViewText(
+            R.id.w_t_names,
+            if (names.isEmpty()) "اختار سورة من التطبيق" else names
+        )
+        val dates = listOf(
+            d?.optString("hijri", "").orEmpty(),
+            d?.optString("greg", "").orEmpty()
+        ).filter { it.isNotEmpty() }.joinToString(" · ")
+        rv.setTextViewText(R.id.w_t_dates, dates)
+
+        val playing = q?.optBoolean("playing", false) ?: false
+        rv.setImageViewResource(
+            R.id.w_t_toggle,
+            if (playing) R.drawable.ic_w_pause else R.drawable.ic_w_play
+        )
+        rv.setOnClickPendingIntent(R.id.w_t_toggle, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 31))
+        rv.setOnClickPendingIntent(R.id.w_t_surah_next, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_NEXT, 32))
+        rv.setOnClickPendingIntent(R.id.w_t_surah_prev, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS, 33))
+        rv.setOnClickPendingIntent(R.id.w_t_reciter_next, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, 34))
+        rv.setOnClickPendingIntent(R.id.w_t_reciter_prev, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_REWIND, 35))
+
+        val times = d?.optJSONObject("times")
+        val keys = listOf("fajr", "dhuhr", "asr", "maghrib", "isha")
+        val labelIds = intArrayOf(R.id.w_t_l1, R.id.w_t_l2, R.id.w_t_l3, R.id.w_t_l4, R.id.w_t_l5)
+        val valueIds = intArrayOf(R.id.w_t_v1, R.id.w_t_v2, R.id.w_t_v3, R.id.w_t_v4, R.id.w_t_v5)
+        val dotIds = intArrayOf(R.id.w_t_d1, R.id.w_t_d2, R.id.w_t_d3, R.id.w_t_d4, R.id.w_t_d5)
+        val bellIds = intArrayOf(R.id.w_t_b1, R.id.w_t_b2, R.id.w_t_b3, R.id.w_t_b4, R.id.w_t_b5)
+        keys.forEachIndexed { i, key ->
+            val isNext = key == nextKey
+            rv.setTextViewText(labelIds[i], WidgetData.label(key))
+            rv.setTextColor(labelIds[i], if (isNext) accent else muted)
+            rv.setTextViewText(valueIds[i], times?.optString(key)?.takeIf { it.isNotEmpty() } ?: "--:--")
+            rv.setTextColor(valueIds[i], if (isNext) accent else text)
+            rv.setInt(
+                dotIds[i],
+                "setBackgroundResource",
+                if (isNext) R.drawable.w_t_dot_on else R.drawable.w_t_dot
+            )
+            if (isNext) {
+                rv.setImageViewBitmap(bellIds[i], iconBitmap(ctx, "bell", accent, 12))
+                rv.setViewVisibility(bellIds[i], View.VISIBLE)
+            } else {
+                rv.setViewVisibility(bellIds[i], View.GONE)
+            }
+        }
+        rv.setOnClickPendingIntent(R.id.w_root, openApp(ctx))
+        return rv
+    }
+
     fun buildQuran(ctx: Context): RemoteViews {
         val rv = RemoteViews(ctx.packageName, R.layout.widget_quran)
         val d = WidgetData.read(ctx)
@@ -489,6 +559,8 @@ object Widgets {
         if (q.isNotEmpty()) mgr.updateAppWidget(q, buildQuran(ctx))
         val n = mgr.getAppWidgetIds(ComponentName(ctx, NowWidgetProvider::class.java))
         if (n.isNotEmpty()) mgr.updateAppWidget(n, buildNow(ctx))
+        val t = mgr.getAppWidgetIds(ComponentName(ctx, NowTilesWidgetProvider::class.java))
+        if (t.isNotEmpty()) mgr.updateAppWidget(t, buildNowTiles(ctx))
     }
 }
 
@@ -514,5 +586,11 @@ class AllWidgetProvider : AppWidgetProvider() {
 class NowWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
         mgr.updateAppWidget(ids, Widgets.buildNow(context))
+    }
+}
+
+class NowTilesWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
+        mgr.updateAppWidget(ids, Widgets.buildNowTiles(context))
     }
 }

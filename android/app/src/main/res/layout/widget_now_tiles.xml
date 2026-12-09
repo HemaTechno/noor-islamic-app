@@ -1,0 +1,396 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The second widget style: the same job as widget_now, drawn as joined tiles — a solid tile
+     with the countdown, a joined row of the five prayers, and a rail of player controls.
+     RemoteViews only: shapes and drawables, no blur. Sizes come from lib/widget_now.dart
+     (TilesWidgetPreview); keep the two in step. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="rtl"
+    android:padding="6dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal">
+
+        <!-- The rail stays on the right in both locales: it is part of the drawing, not text. -->
+        <LinearLayout
+            android:layout_width="52dp"
+            android:layout_height="match_parent"
+            android:background="@drawable/w_tile_rail"
+            android:orientation="vertical"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
+
+            <ImageButton
+                android:id="@+id/w_t_reciter_prev"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@null"
+                android:contentDescription="الشيخ السابق"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_w_reciter_prev" />
+
+            <ImageButton
+                android:id="@+id/w_t_surah_prev"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@null"
+                android:contentDescription="السورة السابقة"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_w_surah_prev" />
+
+            <ImageButton
+                android:id="@+id/w_t_toggle"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@null"
+                android:contentDescription="تشغيل أو إيقاف"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_w_play" />
+
+            <ImageButton
+                android:id="@+id/w_t_surah_next"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@null"
+                android:contentDescription="السورة التالية"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_w_surah_next" />
+
+            <ImageButton
+                android:id="@+id/w_t_reciter_next"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@null"
+                android:contentDescription="الشيخ التالي"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_w_reciter_next" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@drawable/w_tile_big">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:paddingStart="14dp"
+                    android:paddingTop="12dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/w_t_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif-medium"
+                            android:maxLines="1"
+                            android:text="العصر"
+                            android:textColor="#E8C87A"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="1dp"
+                            android:layout_weight="1" />
+
+                        <TextView
+                            android:id="@+id/w_t_city"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="قطور"
+                            android:textColor="#9FAFA8"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/w_t_count"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="٠١:٠٩"
+                        android:textColor="#F6F1E7"
+                        android:textDirection="ltr"
+                        android:textSize="34sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/w_t_names"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="مشاري العفاسي · سورة الكهف"
+                        android:textColor="#E0E6E2"
+                        android:textSize="10sp" />
+
+                    <TextView
+                        android:id="@+id/w_t_dates"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="٢٩ جمادى الثاني · ٩ ديسمبر"
+                        android:textColor="#8FA098"
+                        android:textSize="9sp" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/w_tile_row"
+                android:orientation="horizontal"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/w_t_b1"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:contentDescription="@null"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/w_t_l1"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:text="الفجر"
+                        android:textColor="#9FAFA8"
+                        android:textSize="9sp" />
+
+                    <TextView
+                        android:id="@+id/w_t_d1"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:layout_marginTop="2dp"
+                        android:background="@drawable/w_t_dot" />
+
+                    <TextView
+                        android:id="@+id/w_t_v1"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:maxLines="1"
+                        android:text="٥:١٤"
+                        android:textColor="#F6F1E7"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/w_t_b2"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:contentDescription="@null"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/w_t_l2"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:text="الظهر"
+                        android:textColor="#9FAFA8"
+                        android:textSize="9sp" />
+
+                    <TextView
+                        android:id="@+id/w_t_d2"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:layout_marginTop="2dp"
+                        android:background="@drawable/w_t_dot" />
+
+                    <TextView
+                        android:id="@+id/w_t_v2"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:maxLines="1"
+                        android:text="١١:٥٤"
+                        android:textColor="#F6F1E7"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/w_t_b3"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:contentDescription="@null"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/w_t_l3"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:text="العصر"
+                        android:textColor="#9FAFA8"
+                        android:textSize="9sp" />
+
+                    <TextView
+                        android:id="@+id/w_t_d3"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:layout_marginTop="2dp"
+                        android:background="@drawable/w_t_dot" />
+
+                    <TextView
+                        android:id="@+id/w_t_v3"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:maxLines="1"
+                        android:text="٢:٤٦"
+                        android:textColor="#F6F1E7"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/w_t_b4"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:contentDescription="@null"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/w_t_l4"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:text="المغرب"
+                        android:textColor="#9FAFA8"
+                        android:textSize="9sp" />
+
+                    <TextView
+                        android:id="@+id/w_t_d4"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:layout_marginTop="2dp"
+                        android:background="@drawable/w_t_dot" />
+
+                    <TextView
+                        android:id="@+id/w_t_v4"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:maxLines="1"
+                        android:text="٥:٠٣"
+                        android:textColor="#F6F1E7"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/w_t_b5"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:contentDescription="@null"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/w_t_l5"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:text="العشاء"
+                        android:textColor="#9FAFA8"
+                        android:textSize="9sp" />
+
+                    <TextView
+                        android:id="@+id/w_t_d5"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:layout_marginTop="2dp"
+                        android:background="@drawable/w_t_dot" />
+
+                    <TextView
+                        android:id="@+id/w_t_v5"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:maxLines="1"
+                        android:text="٦:٢٣"
+                        android:textColor="#F6F1E7"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

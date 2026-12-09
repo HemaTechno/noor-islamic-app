@@ -13,36 +13,60 @@ import 'theme.dart';
 import 'util.dart';
 import './clock.dart';
 
+/// The Gregorian line under both cards. Bold and a size up from the old 15.5: at the lighter
+/// weight the ٩ in «٩ ديسمبر» reads as a small raised blob on a phone screen, and the bold
+/// numeral sits solid like the ٢٩ in the title. `height` is left loose on purpose — a tight line
+/// box clips the top of the ٩.
+TextStyle hijriGregStyle(AppTheme t) => TextStyle(
+      color: t.text,
+      fontSize: 16.5,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.4,
+      height: 1.45,
+    );
+
 /// كارت التاريخ الهجري — the hijri day and month big, the hijri year under it, then the Gregorian
 /// date, with a crescent in a soft glow. The card itself is what gets shared as an image.
-class HijriDateCard extends StatefulWidget {
+/// Both carousel cards are laid out at this height so a swipe never changes the card's size.
+const double kHijriCardH = 204;
+
+/// «شارك الكارت» — snapshots the card it points at and hands it to the share sheet.
+class CardShareButton extends StatefulWidget {
   final AppTheme t;
-  final DateTime? now;
-  const HijriDateCard({super.key, required this.t, this.now});
+  final GlobalKey boundaryKey;
+  final String filePrefix;
+  final String text;
+  const CardShareButton({
+    super.key,
+    required this.t,
+    required this.boundaryKey,
+    required this.filePrefix,
+    required this.text,
+  });
 
   @override
-  State<HijriDateCard> createState() => _HijriDateCardState();
+  State<CardShareButton> createState() => _CardShareButtonState();
 }
 
-class _HijriDateCardState extends State<HijriDateCard> {
-  final _key = GlobalKey();
+class _CardShareButtonState extends State<CardShareButton> {
   bool _busy = false;
 
   Future<void> _share() async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final boundary = _key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      final boundary =
+          widget.boundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) return;
       final image = await boundary.toImage(pixelRatio: 3);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       if (bytes == null) return;
       final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/baseera-hijri-${clockNow().millisecondsSinceEpoch}.png');
+      final file = File('${dir.path}/${widget.filePrefix}-${clockNow().millisecondsSinceEpoch}.png');
       await file.writeAsBytes(bytes.buffer.asUint8List());
       await SharePlus.instance.share(ShareParams(
         files: [XFile(file.path)],
-        text: 'التاريخ الهجري من تطبيق بصيرة',
+        text: widget.text,
       ));
     } catch (_) {
       // A cancelled or unavailable share sheet is not an error worth showing.
@@ -54,34 +78,58 @@ class _HijriDateCardState extends State<HijriDateCard> {
   @override
   Widget build(BuildContext context) {
     final t = widget.t;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: GestureDetector(
+        onTap: _share,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: t.glass,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: t.glassBorder),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppIcon('share', size: 14, color: t.gold),
+              const SizedBox(width: 6),
+              Text(_busy ? 'بجهّز الصورة…' : 'شارك الكارت',
+                  style: TextStyle(color: t.text, fontSize: 12.5)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class HijriDateCard extends StatefulWidget {
+  final AppTheme t;
+  final DateTime? now;
+  const HijriDateCard({super.key, required this.t, this.now});
+
+  @override
+  State<HijriDateCard> createState() => _HijriDateCardState();
+}
+
+class _HijriDateCardState extends State<HijriDateCard> {
+  final _key = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
     final now = widget.now ?? clockNow();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         RepaintBoundary(key: _key, child: _HijriCardBody(t: t, now: now)),
         const SizedBox(height: 8),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: GestureDetector(
-            onTap: _share,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: t.glass,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: t.glassBorder),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppIcon('share', size: 14, color: t.gold),
-                  const SizedBox(width: 6),
-                  Text(_busy ? 'بجهّز الصورة…' : 'شارك الكارت',
-                      style: TextStyle(color: t.text, fontSize: 12.5)),
-                ],
-              ),
-            ),
-          ),
+        CardShareButton(
+          t: t,
+          boundaryKey: _key,
+          filePrefix: 'baseera-hijri',
+          text: 'التاريخ الهجري من تطبيق بصيرة',
         ),
       ],
     );
@@ -98,10 +146,15 @@ class _HijriCardBody extends StatelessWidget {
     var day = '';
     var month = '';
     var year = '';
+    var hDay = 15;
+    var hLen = 30;
     try {
       HijriCalendar.language = 'ar';
       final h = HijriCalendar.fromDate(now);
       day = ar('${h.hDay}');
+      hDay = h.hDay;
+      // 30 unless tomorrow falls in the next month.
+      hLen = HijriCalendar.fromDate(now.add(const Duration(days: 1))).hMonth == h.hMonth ? 30 : 29;
       month = h.getLongMonthName();
       year = '${ar('${h.hYear}')} هـ';
     } catch (_) {}
@@ -109,6 +162,12 @@ class _HijriCardBody extends StatelessWidget {
       'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
       'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
     ];
+
+    const weekdays = [
+      'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد',
+    ];
+    final greg =
+        '${weekdays[now.weekday - 1]} ${ar('${now.day}')} ${months[now.month - 1]} ${ar('${now.year}')}';
 
     // A card that scales with a huge system font would clip its own text, so the card
     // clamps the scale and lets FittedBox do the rest.
@@ -118,6 +177,7 @@ class _HijriCardBody extends StatelessWidget {
         textScaler: TextScaler.linear(mq.textScaler.scale(1).clamp(0.8, 1.2)),
       ),
       child: Container(
+      constraints: const BoxConstraints(minHeight: kHijriCardH),
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
@@ -132,9 +192,10 @@ class _HijriCardBody extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: Stack(
+        alignment: AlignmentDirectional.center,
         children: [
           Positioned.fill(
-            child: IgnorePointer(child: CustomPaint(painter: _RingsPainter(t.gold))),
+            child: IgnorePointer(child: CustomPaint(painter: HijriRingsPainter(t.gold))),
           ),
           // Width is pinned to the card's content box: a Stack lays a non-positioned child
           // out with loose constraints, which let the column shrink and sit flush right,
@@ -148,7 +209,7 @@ class _HijriCardBody extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  _Crescent(t: t),
+                  HijriCrescent(t: t, day: hDay, monthLength: hLen),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -180,18 +241,18 @@ class _HijriCardBody extends StatelessWidget {
               // The Gregorian line shrinks to fit rather than running past the card's edge.
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                // The day is set a touch larger than the rest of the line: at 15.5 the ٩ in this
-                // face reads smaller and higher than the ٢٠٢٦ beside it.
-                child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(
-                          text: ar('${now.day}'),
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, height: 1)),
-                      TextSpan(text: ' ${months[now.month - 1]} ${ar('${now.year}')}'),
-                    ]),
-                    maxLines: 1,
-                    softWrap: false,
-                    style: TextStyle(color: t.text, fontSize: 15.5, letterSpacing: 0.4)),
+                child: Text(greg,
+                    maxLines: 1, softWrap: false, style: hijriGregStyle(t)),
+              ),
+              const SizedBox(height: 7),
+              // The lower left of the card was empty: the month's own moons fill it, small
+              // enough to read as a detail.
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: HijriMoonStrip(t: t, day: hDay, monthLength: hLen),
+                ),
               ),
             ],
           ),
@@ -204,10 +265,24 @@ class _HijriCardBody extends StatelessWidget {
   }
 }
 
-/// The crescent in a soft glow, drawn rather than bundled so it stays crisp when shared.
-class _Crescent extends StatelessWidget {
+/// How much of the moon is lit, 0 = new, 1 = full, for a day of a lunar month.
+/// Clamped at the low end so the first day still draws a hairline instead of nothing.
+double moonFraction(int day, int monthLength) {
+  final len = monthLength <= 0 ? 30 : monthLength;
+  final t = ((day - 1) / len).clamp(0.0, 1.0);
+  return ((1 - math.cos(2 * math.pi * t)) / 2).clamp(0.07, 1.0);
+}
+
+/// True while the moon is growing (first half of the month), false while it is shrinking.
+bool moonWaxing(int day, int monthLength) => day <= (monthLength / 2).ceil();
+
+/// The moon of the day, drawn from the phase rather than bundled as an image: it grows through
+/// the first half of the month and shrinks through the second, the way it looks in the sky.
+class HijriCrescent extends StatelessWidget {
   final AppTheme t;
-  const _Crescent({required this.t});
+  final int day;
+  final int monthLength;
+  const HijriCrescent({required this.t, this.day = 15, this.monthLength = 30, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -225,33 +300,112 @@ class _Crescent extends StatelessWidget {
         child: SizedBox(
           width: 30,
           height: 30,
-          child: CustomPaint(painter: _CrescentPainter(t.gold)),
+          child: CustomPaint(
+            painter: _MoonPainter(t.gold, moonFraction(day, monthLength),
+                moonWaxing(day, monthLength)),
+          ),
         ),
       ),
     );
   }
 }
 
-class _CrescentPainter extends CustomPainter {
+/// The month's moons in one quiet row: one per day, today in gold, the rest dim, every one
+/// drawn by the same phase function as the big badge.
+class HijriMoonStrip extends StatelessWidget {
+  final AppTheme t;
+  final int day;
+  final int monthLength;
+  final double size;
+  const HijriMoonStrip({
+    required this.t,
+    required this.day,
+    required this.monthLength,
+    this.size = 8,
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final len = monthLength <= 0 ? 30 : monthLength;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var d = 1; d <= len; d++)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 0.6),
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: CustomPaint(
+                painter: _MoonPainter(
+                  d == day ? t.gold : t.gold.withValues(alpha: 0.20),
+                  moonFraction(d, len),
+                  moonWaxing(d, len),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _MoonPainter extends CustomPainter {
   final Color color;
-  _CrescentPainter(this.color);
+  final double fraction;
+  final bool waxing;
+  _MoonPainter(this.color, this.fraction, this.waxing);
 
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width;
-    final path = Path()..addOval(Rect.fromCircle(center: Offset(s * 0.46, s * 0.5), radius: s * 0.42));
-    final cut = Path()..addOval(Rect.fromCircle(center: Offset(s * 0.66, s * 0.36), radius: s * 0.38));
-    canvas.drawPath(Path.combine(PathOperation.difference, path, cut), Paint()..color = color);
+    final c = Offset(s / 2, s / 2);
+    final r = s * 0.44;
+    final rect = Rect.fromCircle(center: c, radius: r);
+    // The lit limb, as a half disk: the right half, mirrored afterwards when the moon wanes.
+    final half = Path()
+      ..addArc(rect, -math.pi / 2, math.pi)
+      ..close();
+    // The terminator: half of an ellipse whose width is what is left of the disk once the dark
+    // side has taken its share. A thin crescent has a wide terminator, a full moon a flat one.
+    final a = r * (1 - 2 * fraction).abs();
+    final ell = Rect.fromCenter(center: c, width: 2 * a, height: 2 * r);
+    final lit = fraction <= 0.5
+        // Crescent: cut the dark ellipse out of the lit half.
+        ? Path.combine(
+            PathOperation.difference,
+            half,
+            Path()..addArc(ell, -math.pi / 2, math.pi)..close())
+        // Gibbous: add the far half of the ellipse, so the dark side is the thin sliver.
+        : Path.combine(
+            PathOperation.union,
+            half,
+            Path()..addArc(ell, math.pi / 2, math.pi)..close());
+
+    final paint = Paint()..color = color;
+    if (waxing) {
+      canvas.drawPath(lit, paint);
+    } else {
+      // Mirror left to right: a waning moon is lit on the other side.
+      canvas.save();
+      canvas.translate(c.dx, 0);
+      canvas.scale(-1, 1);
+      canvas.translate(-c.dx, 0);
+      canvas.drawPath(lit, paint);
+      canvas.restore();
+    }
   }
 
   @override
-  bool shouldRepaint(_CrescentPainter old) => old.color != color;
+  bool shouldRepaint(_MoonPainter old) =>
+      old.color != color || old.fraction != fraction || old.waxing != waxing;
 }
 
 /// The faint concentric rings in the corners of the card.
-class _RingsPainter extends CustomPainter {
+class HijriRingsPainter extends CustomPainter {
   final Color color;
-  _RingsPainter(this.color);
+  HijriRingsPainter(this.color);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -268,5 +422,5 @@ class _RingsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RingsPainter old) => old.color != color;
+  bool shouldRepaint(HijriRingsPainter old) => old.color != color;
 }

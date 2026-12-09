@@ -110,13 +110,25 @@
 
         <receiver
             android:name=".NowWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_now_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_now_info" />
+        </receiver>
+        <receiver
+            android:name=".NowTilesWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_now_tiles_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_now_tiles_info" />
         </receiver>
         <receiver android:name=".QuranWidgetProvider" android:exported="true">
             <intent-filter>

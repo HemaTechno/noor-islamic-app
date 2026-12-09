@@ -27,6 +27,10 @@ class Surah {
 
 const basmala = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
 
+/// The bundled table carries the basmala at the head of the first ayah of most surahs.
+/// The reader draws it as an unnumbered header, so it is cut off before the ayah is numbered.
+const String basmalaPrefix = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ';
+
 class Quran {
   static List<Surah> surahs = const [];
   static List<List<({Surah s, int a})>> pages = const [];

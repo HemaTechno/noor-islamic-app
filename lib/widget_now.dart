@@ -173,3 +173,217 @@ class NowWidgetPreview extends StatelessWidget {
     );
   }
 }
+
+/// A second look at the same widget, built the way the modular presets on the store do it:
+/// solid tiles with one shape, a rail of player controls joined to the big tile by a notch,
+/// and the five prayers as a row under it. Everything is a rectangle or a rounded rectangle,
+/// so RemoteViews can draw it without blur.
+class TilesWidgetPreview extends StatelessWidget {
+  final AppTheme t;
+  final double width;
+  final double height;
+  final String countdown;
+  final String prayer;
+  final String place;
+  final String hijri;
+  final String greg;
+  final String reciter;
+  final String surah;
+  final List<({String name, String time, bool next})> times;
+
+  /// true puts the control rail on the right (the start side in Arabic), false on the left.
+  final bool railRight;
+
+  const TilesWidgetPreview({
+    super.key,
+    required this.t,
+    required this.width,
+    required this.height,
+    required this.countdown,
+    required this.prayer,
+    required this.place,
+    required this.hijri,
+    required this.greg,
+    required this.reciter,
+    required this.surah,
+    required this.times,
+    this.railRight = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const railW = 54.0;
+    const gap = 7.0;
+    const rowH = 92.0;
+    final mainW = width - railW - gap;
+    final mainH = height - rowH - gap;
+    // The tile colour: one solid tone, near black, faintly green. RemoteViews draws it as a
+    // rounded-rect drawable with this alpha.
+    final tileColor = const Color(0xFF0A0F0C);
+
+    BoxDecoration deco(double r) => BoxDecoration(
+          color: tileColor,
+          borderRadius: BorderRadius.circular(r),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.055)),
+        );
+
+    Widget icon(String name, {double size = 19}) =>
+        AppIcon(name, size: size, color: Colors.white.withValues(alpha: 0.92));
+
+    final rail = Container(
+      width: railW,
+      height: mainH,
+      decoration: deco(27),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          icon('skipPrev'),
+          icon('chevR'),
+          icon('pause', size: 23),
+          icon('chevL'),
+          icon('skipNext'),
+        ],
+      ),
+    );
+
+    final big = Container(
+      width: mainW,
+      height: mainH,
+      decoration: deco(26),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(prayer, style: TextStyle(color: t.gold, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              const Spacer(),
+              Text(place, style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 10.5)),
+            ],
+          ),
+          Expanded(
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(countdown,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 46,
+                      fontWeight: FontWeight.w700,
+                      height: 1,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    )),
+              ),
+            ),
+          ),
+          // The big tile keeps the whole job the glass widget had: who is reciting, what is
+          // playing, and which day it is.
+          Text('$reciter · $surah',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.88),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text('$hijri · $greg',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 10)),
+        ],
+      ),
+    );
+
+    final row = Container(
+      width: width,
+      height: rowH,
+      decoration: deco(26),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      child: Row(
+        children: [
+          for (final e in times)
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(e.name,
+                      maxLines: 1,
+                      style: TextStyle(
+                          color: e.next ? t.gold : Colors.white.withValues(alpha: 0.55),
+                          fontSize: 10.5,
+                          fontWeight: e.next ? FontWeight.w700 : FontWeight.w400)),
+                  const SizedBox(height: 5),
+                  Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: e.next ? t.gold.withValues(alpha: 0.18) : Colors.white.withValues(alpha: 0.05),
+                      border: Border.all(
+                          color: e.next ? t.gold.withValues(alpha: 0.8) : Colors.transparent),
+                    ),
+                    child: Center(
+                      child: e.next
+                          ? AppIcon('bell', size: 13, color: t.gold)
+                          : Container(
+                              width: 5,
+                              height: 5,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white.withValues(alpha: 0.35),
+                              ),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(e.time,
+                      textDirection: TextDirection.ltr,
+                      maxLines: 1,
+                      style: TextStyle(
+                          color: e.next ? Colors.white : Colors.white.withValues(alpha: 0.75),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()])),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Stack(
+        children: [
+          // The notch: a short bridge of the same colour across the gap, drawn behind both
+          // tiles so they read as one shape instead of two boxes side by side.
+          Positioned(
+            top: 46,
+            left: railRight ? mainW - 5 : railW - 5,
+            child: Container(
+              width: gap + 10,
+              height: 34,
+              decoration: BoxDecoration(
+                color: tileColor,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+          Column(
+            children: [
+              Row(
+                children: railRight
+                    ? [big, const SizedBox(width: gap), rail]
+                    : [rail, const SizedBox(width: gap), big],
+              ),
+              const SizedBox(height: gap),
+              row,
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

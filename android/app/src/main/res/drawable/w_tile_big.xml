@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The tiles style: one solid dark tile. Flat on purpose: RemoteViews cannot blur, so the
+     tiles style leans on shape and spacing instead of the glass card's translucency. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="22dp" />
+    <gradient
+        android:angle="315"
+        android:startColor="#12201A"
+        android:endColor="#080C0A"
+        android:type="linear" />
+</shape>

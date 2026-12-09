@@ -81,10 +81,46 @@ class _QuranTabState extends State<QuranTab> {
   }
 }
 
+/// What he saved: the ayahs he marked in the surah view. The old single `quran-mark` is
+/// folded into the list the first time it is read, so nothing he saved earlier is lost.
+Future<List<({int n, int a})>> savedAyahs() async {
+  final p = await SharedPreferences.getInstance();
+  final out = <({int n, int a})>[];
+  final raw = p.getString('quran-marks');
+  if (raw != null) {
+    try {
+      for (final e in (jsonDecode(raw) as List)) {
+        final m = e as Map<String, dynamic>;
+        out.add((n: m['n'] as int, a: m['a'] as int));
+      }
+    } catch (_) {}
+  } else {
+    final one = p.getString('quran-mark');
+    if (one != null) {
+      try {
+        final m = jsonDecode(one) as Map<String, dynamic>;
+        out.add((n: m['n'] as int, a: m['a'] as int));
+        await saveAyahs(out);
+      } catch (_) {}
+    }
+  }
+  return out;
+}
+
+Future<void> saveAyahs(List<({int n, int a})> list) async {
+  final p = await SharedPreferences.getInstance();
+  await p.setString(
+      'quran-marks', jsonEncode([for (final m in list) {'n': m.n, 'a': m.a}]));
+}
+
 // ── المصحف ──────────────────────────────────────────────────────────────────
 class Mushaf extends StatefulWidget {
   final AppTheme t;
-  const Mushaf({super.key, required this.t});
+
+  /// Where to open when nothing is saved yet (the saved page still wins). Used by the
+  /// screenshot tests so a page can be rendered without tapping through the mushaf.
+  final int? startPage;
+  const Mushaf({super.key, required this.t, this.startPage});
 
   @override
   State<Mushaf> createState() => _MushafState();
@@ -106,7 +142,7 @@ class _MushafState extends State<Mushaf> {
 
   Future<void> _boot() async {
     final prefs = await SharedPreferences.getInstance();
-    final p = prefs.getInt('mushaf-page') ?? 1;
+    final p = prefs.getInt('mushaf-page') ?? widget.startPage ?? 1;
     final s = prefs.getDouble('mushaf-size') ?? 26;
     final m = prefs.getInt('mushaf-bookmark');
     if (!mounted) return;
@@ -201,28 +237,160 @@ class _MushafState extends State<Mushaf> {
         children: [
           btn('menu', () => _openIndex(t)),
           const SizedBox(width: 8),
-          btn('bookmark', _toggleMark),
+          btn('bookmark', () => _openSaved(t)),
           btn('plus', () => _resize(2)),
           const SizedBox(width: 8),
           btn('minus', () => _resize(-2)),
           const Spacer(),
           btn('chevR', () => _go(_page - 1)),
-          Padding(
+          // Shrinks instead of overflowing: the counter is the only part of this row whose
+          // width depends on how many digits the page number has.
+          Flexible(
+            child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Directionality(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Directionality(
               textDirection: TextDirection.ltr,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(ar('$_page'), style: TextStyle(color: t.text, fontSize: 15)),
+                  Text(ar('$_page'),
+                      style: TextStyle(
+                          color: t.text,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1.2,
+                          fontFeatures: const [FontFeature.tabularFigures()])),
                   Text(' / ${ar('${Quran.pages.isEmpty ? mushafPages : Quran.pages.length - 1}')}',
-                      style: TextStyle(color: t.muted, fontSize: 15)),
+                      style: TextStyle(
+                          color: t.muted,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1.2,
+                          fontFeatures: const [FontFeature.tabularFigures()])),
                 ],
               ),
+            ),
+            ),
             ),
           ),
           btn('chevL', () => _go(_page + 1)),
         ],
+      ),
+    );
+  }
+
+  /// «المحفوظات»: the page he marked, where he last stopped, and every ayah he saved.
+  Future<void> _openSaved(AppTheme t) async {
+    HapticFeedback.selectionClick();
+    final prefs = await SharedPreferences.getInstance();
+    var marks = await savedAyahs();
+    int? page = prefs.getInt('mushaf-bookmark');
+    final last = prefs.getInt('mushaf-page') ?? _page;
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: t.bgMid,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (c) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: StatefulBuilder(builder: (c, setSheet) {
+          Widget row(String label, String value,
+                  {VoidCallback? onTap, Future<void> Function()? onDelete}) =>
+              InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                  child: Row(
+                    children: [
+                      Expanded(
+                          child: Text(label,
+                              style: TextStyle(color: t.text, fontSize: 15),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis)),
+                      if (value.isNotEmpty)
+                        Text(value, style: TextStyle(color: t.gold, fontSize: 14)),
+                      if (onDelete != null) ...[
+                        const SizedBox(width: 14),
+                        GestureDetector(
+                          onTap: onDelete,
+                          behavior: HitTestBehavior.opaque,
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: AppIcon('close', size: 15, color: t.muted),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.6),
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.only(bottom: 16),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
+                    child: Text('المحفوظات',
+                        style: TextStyle(
+                            color: t.text, fontSize: 19, fontWeight: FontWeight.w600)),
+                  ),
+                  row(_mark == _page ? 'شيل حفظ الصفحة دي' : 'احفظ الصفحة دي', '',
+                      onTap: () async {
+                    await _toggleMark();
+                    final p = await SharedPreferences.getInstance();
+                    setSheet(() => page = p.getInt('mushaf-bookmark'));
+                    if (mounted) setState(() {});
+                  }),
+                  if (page != null)
+                    row('الصفحة المحفوظة', ar('$page'), onTap: () {
+                      Navigator.pop(c);
+                      _go(page!);
+                    }, onDelete: () async {
+                      final p = await SharedPreferences.getInstance();
+                      await p.remove('mushaf-bookmark');
+                      setSheet(() => page = null);
+                      if (mounted) setState(() => _mark = null);
+                    }),
+                  row('آخر قراءة', ar('$last'), onTap: () {
+                    Navigator.pop(c);
+                    _go(last);
+                  }),
+                  if (marks.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+                      child: Text('لسه محفظتش آية. اضغط مطوّل على أي آية في تبويب السور.',
+                          style: TextStyle(color: t.muted, fontSize: 13)),
+                    )
+                  else
+                    for (final m in List.of(marks))
+                      row(
+                        '${Quran.surahs[m.n - 1].shortName} · آية ${ar('${m.a + 1}')}',
+                        '',
+                        onTap: () {
+                          Navigator.pop(c);
+                          final s = Quran.surahs[m.n - 1];
+                          _go(m.a < s.pages.length ? s.pages[m.a] : 1);
+                        },
+                        onDelete: () async {
+                          marks = List.of(marks)..remove(m);
+                          await saveAyahs(marks);
+                          setSheet(() {});
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                ],
+              ),
+            ),
+          );
+        }),
       ),
     );
   }
@@ -312,12 +480,22 @@ class _MushafPage extends StatelessWidget {
           cur = <InlineSpan>[];
         }
         blocks.add((header: it.s, spans: const <InlineSpan>[]));
+        // The basmala is drawn by the header block above and is not in the ayah table, so the
+        // first ayah on the page keeps its own number (Al-Baqarah starts at «الم ﴿١﴾»).
       }
-      final text = it.s.ayahs[it.a].replaceAll('\ufeff', '').trim();
-      cur.add(TextSpan(text: '$text '));
-      cur.add(TextSpan(
-          text: '\uFD3F${ar('${it.a + 1}')}\uFD3E ',
-          style: TextStyle(color: t.gold, fontSize: size * 0.7)));
+      var text = it.s.ayahs[it.a].replaceAll('\ufeff', '').trim();
+      // The first ayah of most surahs arrives with the basmala glued to its front, which is
+      // what made it look as if the basmala itself carried ayah 1. The header draws it.
+      if (it.a == 0 && it.s.n != 1 && text.startsWith(basmalaPrefix)) {
+        text = text.substring(basmalaPrefix.length).trim();
+      }
+      // A non-breaking space glues the rosette to the last word: an ayah marker alone on a
+      // line is unreadable.
+      cur.add(TextSpan(text: '$text\u00A0'));
+      // Same size as the ayah text: a smaller span changes the line's metrics and the harakat
+      // end up floating off their letters.
+      cur.add(TextSpan(text: '\uFD3F${ar('${it.a + 1}')}\uFD3E ',
+          style: TextStyle(color: t.gold)));
     }
     if (cur.isNotEmpty) blocks.add((header: null, spans: cur));
 
@@ -354,6 +532,8 @@ class _MushafPage extends StatelessWidget {
                               fontSize: 12.5,
                               fontFeatures: const [FontFeature.tabularFigures()])),
                       const Spacer(),
+                      plate(),
+                      const SizedBox(width: 10),
                       Text(items.isEmpty ? '' : items.first.s.shortName,
                           style: TextStyle(fontFamily: 'AmiriQuran', color: t.gold, fontSize: 18)),
                     ],
@@ -362,9 +542,17 @@ class _MushafPage extends StatelessWidget {
                   Container(height: 1, color: t.gold.withValues(alpha: 0.35)),
                   const SizedBox(height: 2),
                   Expanded(
-                    child: SingleChildScrollView(
+                    child: LayoutBuilder(builder: (ctx, box) {
+                      // Round the visible height down to whole lines: the card then ends on a
+                      // line boundary instead of slicing the next line through its glyphs.
+                      final lineH = size * 2;
+                      final rows = (box.maxHeight / lineH).floor().clamp(1, 1000);
+                      return SizedBox(
+                        height: rows * lineH,
+                        child: SingleChildScrollView(
                       primary: false,
-                      padding: const EdgeInsets.only(bottom: 8),
+                      clipBehavior: Clip.hardEdge,
+                      padding: EdgeInsets.zero,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -409,18 +597,19 @@ class _MushafPage extends StatelessWidget {
                                   fontFamily: 'AmiriQuran',
                                   color: ink,
                                   fontSize: size,
-                                  height: 2.15,
+                                  height: 2,
                                 ),
                               ),
                         ],
                       ),
                     ),
+                      );
+                    }),
                   ),
                 ],
               ),
             ),
           ),
-          Positioned(bottom: 3, left: 0, right: 0, child: Center(child: plate())),
           if (marked)
             Positioned(
               top: 5,
@@ -532,9 +721,18 @@ class _SurahListState extends State<SurahList> {
 
   Future<void> _save(int n, int a) async {
     HapticFeedback.mediumImpact();
-    setState(() => _mark = (n: n, a: a));
+    final list = await savedAyahs();
+    final had = list.any((m) => m.n == n && m.a == a);
+    final next = List.of(list);
+    if (had) {
+      next.removeWhere((m) => m.n == n && m.a == a);
+    } else {
+      next.add((n: n, a: a));
+    }
+    await saveAyahs(next);
     final p = await SharedPreferences.getInstance();
     await p.setString('quran-mark', jsonEncode({'n': n, 'a': a}));
+    if (mounted) setState(() => _mark = had ? null : (n: n, a: a));
   }
 
   @override

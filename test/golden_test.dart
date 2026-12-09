@@ -19,13 +19,18 @@ import 'package:baseera/screens/prayer.dart';
 import 'package:baseera/screens/settings_view.dart';
 import 'package:baseera/screens/qibla.dart';
 import 'package:baseera/screens/quran_audio_view.dart';
+import 'package:baseera/screens/quran.dart';
+import 'package:baseera/quran_full.dart';
 import 'package:baseera/screens/wird.dart';
 import 'package:baseera/wird.dart' as wd;
 import 'package:baseera/settings.dart';
 import 'package:baseera/hijri_card.dart';
+import 'package:baseera/icons.dart';
+import 'package:baseera/hijri_carousel.dart';
 import 'package:baseera/power.dart';
 import 'package:baseera/splash.dart';
 import 'package:baseera/theme.dart';
+import 'package:baseera/util.dart';
 import 'package:baseera/widgets.dart';
 
 /// Renders every tab to a PNG at phone size so the design can be looked at before
@@ -118,6 +123,12 @@ void main() {
     }
     await tester.pump(const Duration(milliseconds: 500));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/2e_quran_mushaf.png'));
+
+    // The page bookmark: tap the ribbon button and the mark shows on the page.
+    await tester.tap(find.byWidgetPredicate((w) => w is AppIcon && w.name == 'bookmark'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/2e_quran_mushaf_marked.png'));
     await tester.tap(find.text('السور').last);
     await tester.pump(const Duration(milliseconds: 500));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/2f_quran_list.png'));
@@ -394,6 +405,24 @@ void shapes() {
     await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -120));
     await tester.pump(const Duration(milliseconds: 400));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/14_settings_city.png'));
+
+    // The markaz list: Gharbia's eight towns first, then the governorates.
+    // ignore: avoid_print
+    print('PILLS ${find.text('القايمة').evaluate().length}');
+    await tester.tap(find.text('القايمة').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
+    // ignore: avoid_print
+    print('SHEET ${find.text('اختار المركز').evaluate().length}');
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/14b_settings_markaz.png'));
+
+    // Picking a markaz: the sheet closes and the row shows the town, not the old city.
+    await tester.tap(find.text('قطور').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/14c_settings_markaz_set.png'));
   });
 
   testWidgets('أيقونة التطبيق في الإعدادات', (tester) async {
@@ -427,6 +456,46 @@ void shapes() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/9_settings_icon.png'));
+  });
+
+  testWidgets('كارت الهجري: سحب بين كرتين', (tester) async {
+    await _fonts();
+    final th = themeById('nest');
+    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    Widget frame(int page) => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(fontFamily: 'UI'),
+          home: Material(
+            color: Colors.transparent,
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: AppBackground(
+                t: th,
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: HijriCarousel(
+                      t: th, now: DateTime(2026, 12, 9, 15, 21), initialPage: page),
+                ),
+              ),
+            ),
+          ),
+        );
+    await tester.pumpWidget(frame(0));
+    await tester.runAsync(() async {
+      await precacheImage(const AssetImage('assets/logo_mark.png'),
+          tester.element(find.byType(HijriCarousel)));
+    });
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/20_hijri_carousel_0.png'));
+
+    // The swipe itself: the second card is reached by dragging, not by a flag.
+    await tester.drag(find.byType(PageView), const Offset(360, 0));
+    await tester.pumpAndSettle();
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/20_hijri_carousel_1.png'));
   });
 
   testWidgets('الإعدادات: التشغيل في الخلفية', (tester) async {
@@ -469,62 +538,202 @@ void shapes() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/16_settings_sound.png'));
   });
 
-  testWidgets('ويدجت الصلاة والتلاوة ٤×٢ و٤×٤', (tester) async {
+  testWidgets('ويدجت الصلاة والتلاوة: الزجاج', (tester) async {
     await _fonts();
     final th = themeById('nest');
     const reciter = 'مشاري راشد العفاسي';
     const surah = 'سورة الكهف';
-    Widget frame(Widget child, double w, double h) => MaterialApp(
+
+    // A stand-in wallpaper, so the glass is judged against something behind it and not against
+    // an empty screen. Not a screenshot of anything: a few soft shapes.
+    Widget wallpaper(Widget child) => Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF16302A), Color(0xFF2C5747), Color(0xFF6B5426)],
+            ),
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                left: -60,
+                top: 120,
+                child: Container(
+                  width: 260,
+                  height: 260,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFF7FD8B0).withValues(alpha: 0.18),
+                  ),
+                ),
+              ),
+              Positioned(
+                right: -40,
+                bottom: 80,
+                child: Container(
+                  width: 220,
+                  height: 220,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFE8C87A).withValues(alpha: 0.16),
+                  ),
+                ),
+              ),
+              Center(child: child),
+            ],
+          ),
+        );
+
+    Widget shot(double w, double h, String glass, {bool big = false}) => MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: ThemeData(fontFamily: 'UI'),
           home: Material(
             color: Colors.transparent,
             child: Directionality(
               textDirection: TextDirection.rtl,
-              child: AppBackground(
+              child: wallpaper(NowWidgetPreview(
                 t: th,
-                child: Center(child: child),
+                width: w,
+                height: h,
+                prayer: 'المغرب',
+                countdown: '٠١:٠٩',
+                hijri: '١٥ رمضان ١٤٤٦',
+                greg: '١٥ مارس ٢٠٢٥',
+                place: 'القاهرة',
+                reciter: reciter,
+                surah: surah,
+                big: big,
+                glass: glass,
+              )),
+            ),
+          ),
+        );
+
+    Future<void> shoot(String name, double w, double h, String glass, {bool big = false}) async {
+      await tester.pumpWidget(shot(w, h, glass, big: big));
+      await tester.runAsync(() async {
+        await precacheImage(const AssetImage('assets/calligraphy_allah.png'),
+            tester.element(find.byType(NowWidgetPreview)));
+      });
+      await tester.pump(const Duration(milliseconds: 300));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+    }
+
+    tester.view.physicalSize = const Size(1000, 620);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await shoot('17_widget_glass_dark_4x2', 328, 152, 'dark');
+
+    tester.view.physicalSize = const Size(1000, 620);
+    await shoot('18_widget_glass_light_4x2', 328, 152, 'light');
+
+    tester.view.physicalSize = const Size(1000, 1000);
+    await shoot('19_widget_glass_dark_4x4', 328, 328, 'dark', big: true);
+
+    tester.view.physicalSize = const Size(1000, 1000);
+    await shoot('20_widget_glass_light_4x4', 328, 328, 'light', big: true);
+  });
+
+  testWidgets('أطوار القمر في الشهر', (tester) async {
+    await _fonts();
+    final th = themeById('nest');
+    tester.view.physicalSize = const Size(1080, 360);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(fontFamily: 'UI'),
+      home: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Material(
+          color: th.bgMid,
+          child: Center(
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 14,
+              runSpacing: 12,
+              children: [
+                for (final d in const [1, 7, 14, 21, 29])
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      HijriCrescent(t: th, day: d, monthLength: 30),
+                      const SizedBox(height: 6),
+                      Text('$d', style: TextStyle(color: th.muted, fontSize: 13, fontFamily: 'UI')),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 200));
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/21_moon_phases.png'));
+  });
+
+  testWidgets('ويدجت البلاطات (نمط الوحدات)', (tester) async {
+    await _fonts();
+    final th = themeById('nest');
+    // The same prayer state the glass widget's golden uses: المغرب next with 1h09 to go,
+    // 15 Ramadan 1446, Cairo. Times are the ones that make that countdown true.
+    final times = <({String name, String time, bool next})>[
+      (name: 'الفجر', time: '٥:٠٧', next: false),
+      (name: 'الظهر', time: '١١:٥٨', next: false),
+      (name: 'العصر', time: '٣:٢٢', next: false),
+      (name: 'المغرب', time: '٦:٢٣', next: true),
+      (name: 'العشاء', time: '٧:٤٧', next: false),
+    ];
+
+    Widget shot(bool railRight) => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(fontFamily: 'UI'),
+          home: Material(
+            color: Colors.transparent,
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF16302A), Color(0xFF2C5747), Color(0xFF6B5426)],
+                  ),
+                ),
+                child: Center(
+                  child: TilesWidgetPreview(
+                    t: th,
+                    width: 328,
+                    height: 328,
+                    countdown: '٠١:٠٩',
+                    prayer: 'المغرب',
+                    place: 'القاهرة',
+                    hijri: '١٥ رمضان ١٤٤٦',
+                    greg: '١٥ مارس ٢٠٢٥',
+                    reciter: 'مشاري العفاسي',
+                    surah: 'سورة الكهف',
+                    times: times,
+                    railRight: railRight,
+                  ),
+                ),
               ),
             ),
           ),
         );
-    Widget widgetAt(double w, double h, {bool big = false}) => frame(
-          NowWidgetPreview(
-            t: th,
-            width: w,
-            height: h,
-            prayer: 'المغرب',
-            countdown: '٠١:٠٩',
-            hijri: '١٥ رمضان ١٤٤٦',
-            greg: '١٥ مارس ٢٠٢٥',
-            place: 'القاهرة',
-            reciter: reciter,
-            surah: surah,
-            big: big,
-          ),
-          w,
-          h,
-        );
-
-    tester.view.physicalSize = const Size(1000, 560);
-    tester.view.devicePixelRatio = 2.75;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(widgetAt(328, 152));
-    await tester.runAsync(() async {
-      await precacheImage(const AssetImage('assets/calligraphy_allah.png'),
-          tester.element(find.byType(NowWidgetPreview)));
-    });
-    await tester.pump(const Duration(milliseconds: 300));
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/17_widget_4x2.png'));
 
     tester.view.physicalSize = const Size(1000, 1000);
-    await tester.pumpWidget(widgetAt(328, 328, big: true));
-    await tester.runAsync(() async {
-      await precacheImage(const AssetImage('assets/calligraphy_allah.png'),
-          tester.element(find.byType(NowWidgetPreview)));
-    });
-    await tester.pump(const Duration(milliseconds: 300));
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/18_widget_4x4.png'));
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(shot(true));
+    await tester.pump(const Duration(milliseconds: 200));
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/22_tiles_rail_start.png'));
+    await tester.pumpWidget(shot(false));
+    await tester.pump(const Duration(milliseconds: 200));
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/23_tiles_rail_end.png'));
   });
 
   testWidgets('شيت المشاركة', (tester) async {
@@ -680,5 +889,36 @@ void shapes() {
     await tester.pump(const Duration(milliseconds: 400));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/12_download.png'));
     quranTestBulk = null;
+  });
+
+  testWidgets('المصحف: صفحة البقرة، البسملة مش آية', (tester) async {
+    await _fonts();
+    final th = themeById('nest');
+    assetLoader = (p) async => File(p).readAsStringSync();
+    SharedPreferences.setMockInitialValues({'mushaf-size': 26.0});
+    // Another test in this file already loaded the Quran from a small stub: start clean so
+    // this page is the real one.
+    Quran.ready = false;
+    Quran.surahs = const [];
+    Quran.pages = const [];
+    await Quran.load();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(fontFamily: 'UI'),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: DefaultTextStyle(
+          style: const TextStyle(fontFamily: 'UI', color: Colors.white),
+          child: AppBackground(t: th, child: Mushaf(t: th, startPage: 2)),
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/2e2_mushaf_baqarah.png'));
   });
 }
