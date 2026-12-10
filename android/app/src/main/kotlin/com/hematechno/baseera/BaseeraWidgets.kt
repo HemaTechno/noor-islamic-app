@@ -330,7 +330,7 @@ private fun skyBitmap(ctx: Context, l: Look, radiusDp: Int, w: Int = 600, h: Int
 
     // The faint concentric rings in two corners, the banner's quiet texture.
     val ring = Paint(Paint.ANTI_ALIAS_FLAG)
-    ring.style = PaintingStyle.STROKE
+    ring.style = Paint.Style.STROKE
     ring.strokeWidth = h * 0.006f
     ring.color = withAlpha(0xFFD9B36A.toInt(), (alpha * 0.085f).toInt())
     for (i in 1..3) {
@@ -374,6 +374,18 @@ private fun skyBitmap(ctx: Context, l: Look, radiusDp: Int, w: Int = 600, h: Int
     floor.color = Color.argb((44 * alpha / 255), 0, 0, 0)
     c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), floor)
     return bmp
+}
+
+/// «٥:١٠ ص» — the same shape the app prints, for the instants the widget works out itself.
+internal fun clockLabel(ms: Long): String {
+    val c = java.util.Calendar.getInstance()
+    c.timeInMillis = ms
+    var h = c.get(java.util.Calendar.HOUR_OF_DAY)
+    val m = c.get(java.util.Calendar.MINUTE)
+    val pm = h >= 12
+    if (h > 12) h -= 12
+    if (h == 0) h = 12
+    return WidgetData.ar("$h:" + m.toString().padLeft(2, '0')) + if (pm) " م" else " ص"
 }
 
 private fun withAlpha(color: Int, alpha: Int): Int =
@@ -727,15 +739,47 @@ object Widgets {
         dates(d, l, rv)
         weather(ctx, d, l, rv)
 
-        // The next prayer is worked out here, from the instants the app left behind, not read
-        // from the payload's own «next»: after the last prayer of the day that field is hours
-        // old, and the card used to sit on a frozen countdown until the app was opened.
+        // One countdown, always to the next thing that will really happen: the adhan, then the
+        // iqama of that same prayer once its adhan has gone, then the next prayer's adhan. The
+        // label and the line under the number say which of the three it is counting to, so the
+        // card is never counting to something it does not name.
+        val nowMs = System.currentTimeMillis()
+        var nextKey = ""
+        var nextAt = 0L
+        var nextTime = "--:--"
+        var forIqama = false
+
+        // The nearest adhan still ahead, from the instants the app left behind, today's five
+        // then tomorrow's. Not the payload's own «next»: after the last prayer of the day that
+        // field is hours old, and the card used to sit on a frozen countdown.
         val fresh = WidgetData.nextNow(d)
-        val nextKey = fresh?.first ?: d?.optString("next", "") ?: ""
-        val nextAt = fresh?.second ?: (d?.optLong("nextAt", 0L) ?: 0L)
-        val nextTime = fresh?.third?.takeIf { it.isNotEmpty() }
-            ?: d?.optString("nextTime") ?: "--:--"
-        val mins = if (nextAt > 0L) ((nextAt - System.currentTimeMillis()) / 60000L).toInt() else 0
+        if (fresh != null) {
+            nextKey = fresh.first
+            nextAt = fresh.second
+            nextTime = fresh.third.takeIf { it.isNotEmpty() } ?: clockLabel(fresh.second)
+        }
+        // The nearest iqama still ahead, from the app's own plan, which is sorted by time.
+        val plan = d?.optJSONArray("iqamaPlan")
+        if (plan != null) {
+            for (i in 0 until plan.length()) {
+                val o = plan.optJSONObject(i) ?: continue
+                val at = o.optLong("at", 0L)
+                if (at <= nowMs) continue
+                if (nextAt == 0L || at < nextAt) {
+                    nextKey = o.optString("key", "")
+                    nextAt = at
+                    nextTime = clockLabel(at)
+                    forIqama = true
+                }
+                break
+            }
+        }
+        if (nextAt == 0L) {
+            nextKey = d?.optString("next", "") ?: ""
+            nextAt = d?.optLong("nextAt", 0L) ?: 0L
+            nextTime = d?.optString("nextTime") ?: "--:--"
+        }
+        val mins = if (nextAt > 0L) ((nextAt - nowMs) / 60000L).toInt() else 0
 
         val shown = page(ctx)
         rv.setViewVisibility(R.id.w_page_now, if (shown == 0) View.VISIBLE else View.GONE)
@@ -747,12 +791,19 @@ object Widgets {
         val name = WidgetData.label(nextKey)
         rv.setTextViewText(
             R.id.w_now_label,
-            if (name == "الصلاة القادمة") name else "باقي على $name"
+            when {
+                name == "الصلاة القادمة" -> name
+                forIqama -> "باقي على إقامة $name"
+                else -> "باقي على $name"
+            }
         )
         rv.setTextColor(R.id.w_now_label, muted)
         countDown(rv, R.id.w_now_count, nextAt, WidgetData.clockLatin(mins))
         rv.setTextColor(R.id.w_now_count, text)
-        rv.setTextViewText(R.id.w_now_adhan, "الأذان $nextTime")
+        rv.setTextViewText(
+            R.id.w_now_adhan,
+            if (forIqama) "الإقامة $nextTime" else "الأذان $nextTime"
+        )
         rv.setTextColor(R.id.w_now_adhan, accent)
 
         // The day's five: name, icon and time, in the app's own order, the next one lit.

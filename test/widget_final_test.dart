@@ -317,6 +317,7 @@ Widget _faceNow({
   required String next,
   required String remain,
   required String adhan,
+  bool iqama = false,
 }) =>
     _card(
       mins: mins,
@@ -324,7 +325,8 @@ Widget _faceNow({
         children: [
           _topLine(hijri, city),
           SizedBox(height: 3 * _s),
-          _t('باقي على $next', 10.5, _muted, w: FontWeight.w500),
+          _t(iqama ? 'باقي على إقامة $next' : 'باقي على $next', 10.5, _muted,
+              w: FontWeight.w500),
           Expanded(
             child: Center(
               child: _t(remain, 40, _text, w: FontWeight.w700, ls: -1, h: 1.0),
@@ -544,6 +546,15 @@ void main() {
       'wf_2_hijri': _faceHijri('٢ رجب', '١٤٤٨ هـ', 'الخميس ١٠ ديسمبر · قطور'),
       'wf_3_ramadan': _faceRamadan(toRamadan, ramadanWhen, 177, 354),
       'wf_4_quran': _faceQuran(),
+      // The same card ten minutes after the fajr adhan: it counts to the iqama now, and says so.
+      'wf_5_iqama': _faceNow(
+          mins: 5 * 60 + 20,
+          hijri: hijri,
+          city: 'قطور ١٩°',
+          next: 'الفجر',
+          remain: '٠:٠٩:٣٠',
+          adhan: 'الإقامة ٥:٢٥ ص',
+          iqama: true),
     };
     for (final e in faces.entries) {
       await _shot(tester, e.key, e.value);
