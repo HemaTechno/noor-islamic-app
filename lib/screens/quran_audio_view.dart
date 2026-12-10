@@ -64,8 +64,9 @@ class _QuranAudioViewState extends State<QuranAudioView> {
     if (fake != null) {
       _cur = fake;
       _playing = true;
-      _dur = const Duration(seconds: 212);
-      _pos = const Duration(seconds: 47);
+      // حالة تجريبية واضحة للحساب: دقيقة من أربع دقايق = ربع الشريط بالظبط.
+      _dur = const Duration(seconds: 240);
+      _pos = const Duration(seconds: 60);
     }
     final fakeBulk = quranTestBulk;
     if (fakeBulk != null) {
@@ -767,27 +768,28 @@ class _QuranAudioViewState extends State<QuranAudioView> {
               children: [
                 // المعدّي عند بداية التعبئة (يمين في RTL) وبالذهبي، والكلي على الطرف التاني.
                 SizedBox(
-                  width: 42,
+                  width: 46,
                   child: Text(_fmt(_pos),
                       textDirection: TextDirection.ltr,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           fontFamily: 'UI',
                           color: t.gold,
-                          fontSize: 10.5,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                           fontFeatures: const [FontFeature.tabularFigures()])),
                 ),
                 Expanded(child: _seekBar(t, pct)),
                 SizedBox(
-                  width: 42,
+                  width: 46,
                   child: Text(_fmt(_dur),
                       textDirection: TextDirection.ltr,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           fontFamily: 'UI',
                           color: t.muted,
-                          fontSize: 10,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
                           fontFeatures: const [FontFeature.tabularFigures()])),
                 ),
               ],
