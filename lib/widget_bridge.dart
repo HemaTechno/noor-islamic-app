@@ -203,6 +203,9 @@ Future<void> pushWidgetData({
       ),
       'maghribAt': today.maghrib.millisecondsSinceEpoch,
       'greg': gregDay(clockNow()),
+      // The day name, for the hero widget's calligraphic line.
+      'weekday': const ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']
+          [clockNow().weekday - 1],
       'city': city ?? cityLabel(),
       'next': next.key,
       'nextTime': fmtTime(next.time),

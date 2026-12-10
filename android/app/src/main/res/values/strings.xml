@@ -11,4 +11,6 @@
     <string name="icon_ramadan">Basira — Ramadan</string>
     <string name="icon_fitr">Basira — Eid al-Fitr</string>
     <string name="icon_adha">Basira — Eid al-Adha</string>
+    <string name="widget_hero_desc">ساعة ويوم ومواقيت، حبر على ورق الحائط من غير كارت</string>
+    <string name="widget_hero_label">بصيرة · هيرو</string>
 </resources>

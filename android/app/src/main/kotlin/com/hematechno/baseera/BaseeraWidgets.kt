@@ -681,6 +681,55 @@ object Widgets {
         return rv
     }
 
+    /** ودجت الهيرو: ساعة كبيرة واسم اليوم بخط الرقعة فوقها، ثم التاريخ، ثم المواقيت الستة
+     *  والصلاة الجاية على بطاقة بنفسجية. من غير خلفية خالص: الحبر والظل بس. */
+    fun buildHero(ctx: Context): RemoteViews {
+        val d = WidgetData.read(ctx)
+        val rv = RemoteViews(ctx.packageName, R.layout.widget_hero)
+        val nextKey = WidgetData.nextNow(d)?.first ?: d?.optString("next", "") ?: ""
+        rv.setTextViewText(R.id.w_hero_day, d?.optString("weekday", "") ?: "")
+        val greg = d?.optString("greg", "") ?: ""
+        val hijri = hijriLine(d)
+        val date = when {
+            greg.isEmpty() -> hijri
+            hijri.isEmpty() -> greg
+            else -> "$greg · $hijri"
+        }
+        rv.setTextViewText(R.id.w_hero_date, date)
+
+        val keys = arrayOf("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")
+        val cells = intArrayOf(
+            R.id.w_hero_c0, R.id.w_hero_c1, R.id.w_hero_c2,
+            R.id.w_hero_c3, R.id.w_hero_c4, R.id.w_hero_c5
+        )
+        val names = intArrayOf(
+            R.id.w_hero_n0, R.id.w_hero_n1, R.id.w_hero_n2,
+            R.id.w_hero_n3, R.id.w_hero_n4, R.id.w_hero_n5
+        )
+        val times = intArrayOf(
+            R.id.w_hero_t0, R.id.w_hero_t1, R.id.w_hero_t2,
+            R.id.w_hero_t3, R.id.w_hero_t4, R.id.w_hero_t5
+        )
+        val day = d?.optJSONObject("times")
+        for (i in keys.indices) {
+            val k = keys[i]
+            rv.setTextViewText(names[i], WidgetData.label(k))
+            rv.setTextViewText(times[i], day?.optString(k, "") ?: "")
+            if (k == nextKey) {
+                // البطاقة البنفسجية على الصلاة الجاية، والحبر أبيض عليها.
+                rv.setInt(cells[i], "setBackgroundResource", R.drawable.widget_hero_pill)
+                rv.setTextColor(names[i], Color.parseColor("#E9E2FF"))
+                rv.setTextColor(times[i], Color.WHITE)
+            } else {
+                rv.setInt(cells[i], "setBackgroundColor", Color.TRANSPARENT)
+                rv.setTextColor(names[i], Color.parseColor("#B9C6C0"))
+                rv.setTextColor(times[i], Color.WHITE)
+            }
+        }
+        rv.setOnClickPendingIntent(R.id.w_root, openApp(ctx))
+        return rv
+    }
+
     /** The tiles style: the same data as [buildNow], drawn as joined tiles with a player rail. */
     fun buildNowTiles(ctx: Context): RemoteViews {
         val d = WidgetData.read(ctx)
@@ -809,6 +858,8 @@ object Widgets {
         if (q.isNotEmpty()) mgr.updateAppWidget(q, buildQuran(ctx))
         val n = mgr.getAppWidgetIds(ComponentName(ctx, NowWidgetProvider::class.java))
         if (n.isNotEmpty()) mgr.updateAppWidget(n, buildNow(ctx))
+        val hero = mgr.getAppWidgetIds(ComponentName(ctx, HeroWidgetProvider::class.java))
+        if (hero.isNotEmpty()) mgr.updateAppWidget(hero, buildHero(ctx))
         val t = mgr.getAppWidgetIds(ComponentName(ctx, NowTilesWidgetProvider::class.java))
         if (t.isNotEmpty()) mgr.updateAppWidget(t, buildNowTiles(ctx))
         // The standing notification is part of the same state: keep it in step.
@@ -837,6 +888,12 @@ class AllWidgetProvider : AppWidgetProvider() {
     }
 }
 
+
+class HeroWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
+        mgr.updateAppWidget(ids, Widgets.buildHero(context))
+    }
+}
 
 class NowWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
