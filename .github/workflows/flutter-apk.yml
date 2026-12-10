@@ -29,6 +29,9 @@ jobs:
       - name: analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      - name: widget layouts (RemoteViews only inflates @RemoteView classes)
+        run: python3 tool/check_widget_layouts.py
+
       - name: test
         run: flutter test test/app_test.dart test/backup_test.dart test/rn_migrate_test.dart test/app_icon_test.dart
 

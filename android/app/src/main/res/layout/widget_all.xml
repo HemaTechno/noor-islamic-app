@@ -117,11 +117,17 @@
             android:textColor="#D9B36A"
             android:textSize="10.5sp" />
 
-        <View
+        <!-- An ImageView, not a plain View tag: RemoteViews only inflates classes that carry
+             the @RemoteView annotation, and neither View nor Space carries it. A plain View
+             here made the launcher throw while inflating, and the widget read "Problem
+             loading widget" on the home screen instead of the card. -->
+        <ImageView
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="7dp"
-            android:background="#1AFFFFFF" />
+            android:background="#1AFFFFFF"
+            android:contentDescription="@null"
+            android:scaleType="fitXY" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -342,13 +348,15 @@
             android:textColor="#D9B36A"
             android:textSize="11sp" />
 
-        <View
+        <ImageView
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginLeft="10dp"
             android:layout_marginTop="7dp"
             android:layout_marginRight="10dp"
-            android:background="#26D9B36A" />
+            android:background="#26D9B36A"
+            android:contentDescription="@null"
+            android:scaleType="fitXY" />
 
         <TextView
             android:id="@+id/w_hijri_greg"
@@ -486,10 +494,11 @@
                 android:textColor="#D9B36A"
                 android:textSize="9sp" />
 
-            <Space
+            <ImageView
                 android:layout_width="0dp"
                 android:layout_height="1dp"
-                android:layout_weight="1" />
+                android:layout_weight="1"
+                android:contentDescription="@null" />
 
             <TextView
                 android:id="@+id/w_q_total"
