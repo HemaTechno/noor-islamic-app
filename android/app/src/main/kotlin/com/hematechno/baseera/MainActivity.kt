@@ -329,6 +329,17 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // المايك في المصحف: تعرّف على الكلام على الجهاز، أوفلاين.
+        val voice = Voice(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/voice")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "available" -> result.success(voice.available())
+                    "listen" -> voice.listen(result)
+                    "settings" -> result.success(voice.openSettings())
+                    else -> result.notImplemented()
+                }
+            }
         // Saving the shared cards and their text copies, and the ringer state so a success
         // sound never fires in silent mode.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/gallery")
