@@ -43,6 +43,16 @@ jobs:
           echo "$KEYSTORE_B64" | base64 -d > android/app/baseera.jks
           printf 'storeFile=baseera.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASS" "$KEY_ALIAS" "$KEY_PASS" > android/key.properties
 
+      - name: gradle memory
+        # The release tasks (lint, desugaring, dex) ran out of metaspace on the runner.
+        run: |
+          if grep -q '^org.gradle.jvmargs=' android/gradle.properties; then
+            sed -i 's|^org.gradle.jvmargs=.*|org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError|' android/gradle.properties
+          else
+            echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g' >> android/gradle.properties
+          fi
+          cat android/gradle.properties
+
       - name: build
         run: flutter build apk --release --target-platform android-arm64 --split-per-abi
 
