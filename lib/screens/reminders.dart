@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../alarm_doctor.dart';
 import '../notifications.dart';
+import '../prayer.dart' show fmtTime;
 import '../settings.dart';
+import '../icons.dart';
 import '../theme.dart';
 import '../util.dart';
+import '../widget_bridge.dart';
 import '../widgets.dart';
 
 /// المنبهات — every reminder the old app had, same rows and same ranges.
@@ -126,6 +131,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
       padding: EdgeInsets.fromLTRB(20, topPad(context) + 40, 20, 150),
       children: [
         AppTitle('المنبهات', icon: 'bell', t: t),
+        _AlarmStatus(t: t),
         Section('الصلاة على النبي ﷺ', icon: 'sparkles', t: t),
         Glass(
           t: t,
@@ -186,6 +192,119 @@ class _RemindersScreenState extends State<RemindersScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+
+/// حالة المنبهات على الموبايل نفسه، مش على اللي التطبيق نيته يعمله.
+///
+/// كان كل اللي في الشاشة مفاتيح ومواعيد، ومفيش حاجة بتقول إن المنبه اتسجّل فعلاً في
+/// نظام الموبايل ولا لأ — فلما الأذان ما كانش بييجي، كان مستحيل يتعرف السبب من التطبيق.
+class _AlarmStatus extends StatefulWidget {
+  final AppTheme t;
+  const _AlarmStatus({required this.t});
+
+  @override
+  State<_AlarmStatus> createState() => _AlarmStatusState();
+}
+
+class _AlarmStatusState extends State<_AlarmStatus> {
+  AlarmInfo? _info;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final i = await AlarmDoctor.state();
+      if (mounted) setState(() => _info = i);
+    } catch (_) {}
+  }
+
+  Future<void> _fix() async {
+    setState(() => _busy = true);
+    HapticFeedback.selectionClick();
+    try {
+      await Notify.replan();
+      await refreshAlarmPlan();
+      if (!await Notify.notificationsAllowed()) await Notify.askPermission();
+      if (!await Notify.exactAllowed()) await Notify.askExact();
+    } catch (_) {}
+    await _load();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    final i = _info;
+    final armed = i?.armed.length ?? 0;
+    final next = (i != null && i.armed.isNotEmpty) ? i.armed.first.at : null;
+    final bad = i != null && (armed == 0 || !i.notif || !i.exact);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Glass(
+        t: t,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                AppIcon('bell', size: 18, color: bad ? t.gold : t.muted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    i == null
+                        ? 'بنتأكد من المنبهات…'
+                        : armed == 0
+                            ? 'مفيش ولا منبه مسجّل في الموبايل'
+                            : 'مسجّل في الموبايل: ${ar('$armed')} منبه',
+                    style: TextStyle(
+                        color: bad ? t.gold : t.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              i == null
+                  ? ''
+                  : next == null
+                      ? 'اضغط «صلّح المنبهات» عشان يتسجّلوا من جديد.'
+                      : 'أقرب واحد: ${fmtTime(next)}'
+                          '${i.notif ? '' : ' · الإشعارات مقفولة للتطبيق'}'
+                          '${i.exact ? '' : ' · إذن المنبهات الدقيقة مش مفتوح'}',
+              style: TextStyle(color: t.muted, fontSize: 12, height: 1.6),
+            ),
+            const SizedBox(height: 10),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _busy ? null : _fix,
+              child: Container(
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: t.gold.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: t.gold.withValues(alpha: 0.45)),
+                ),
+                child: Text(_busy ? 'بيصلّح…' : 'صلّح المنبهات',
+                    style: TextStyle(
+                        color: t.gold, fontSize: 13.5, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

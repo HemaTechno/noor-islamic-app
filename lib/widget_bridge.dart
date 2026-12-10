@@ -343,6 +343,26 @@ Future<void> pushWidgetData({
   }
 }
 
+/// يكتب خطة الأذان والإقامة من جديد ويطلب من أندرويد يعيد تسليح المنبهات.
+///
+/// التسليح كان بيحصل مرة واحدة بس: جوّه pushWidgetData، واللي بيتنادى من شاشة الصلوات
+/// لوحدها. فلو التطبيق فتح على المصحف أو الأذكار أو الحديث — وده اللي بيحصل كل يوم —
+/// المنبهات تفضل على خطة قديمة، ولما الخطة تخلص مفيش أي حاجة بتتنبّه تاني.
+Future<void> refreshAlarmPlan() async {
+  try {
+    final p = await SharedPreferences.getInstance();
+    final m = await _readBlob();
+    m['adhan'] = adhanPlan(clockNow());
+    m['iqamaPlan'] = iqamaPlan(clockNow());
+    m['iqama'] = {
+      if (SettingsStore.current.iqamaOn)
+        for (final k in fardKeys) k: SettingsStore.current.iqamaMins[k] ?? 15,
+    };
+    await p.setString('widget-v1', jsonEncode(m));
+    await widgetChannel.invokeMethod<void>('refresh');
+  } catch (_) {}
+}
+
 /// Asks the launcher to offer one of the widgets on the home screen.
 Future<bool> pinWidget(String provider) async {
   try {

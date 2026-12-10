@@ -292,8 +292,14 @@ object AdhanAlarm {
         )
 
     fun arm(ctx: Context) {
-        val d = WidgetData.read(ctx) ?: return
-        val arr = d.optJSONArray("adhan") ?: return
+        // مفيش خطة = مفيش منبهات. لازم يتسجّل في التشخيص، مش يعدّي بالسكوت: الشاشة كانت
+        // بتفضل تقول «مسجّل» على قائمة قديمة والموبايل مفيهوش ولا منبه.
+        val d = WidgetData.read(ctx)
+        val arr = d?.optJSONArray("adhan")
+        if (arr == null) {
+            AlarmDoctor.recordArmed(ctx, org.json.JSONArray(), "noplan")
+            return
+        }
         val mgr = ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
         val now = System.currentTimeMillis()
         val exact = AlarmDoctor.exactOk(ctx)

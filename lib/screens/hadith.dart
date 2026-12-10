@@ -194,7 +194,7 @@ class _HadithViewState extends State<HadithView> {
   Widget _booksView(AppTheme t) {
     return ListView(
       primary: false,
-      padding: EdgeInsets.fromLTRB(16, topPad(context) + ds.bar + 34, 16, 150),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 130),
       children: [
         _title(t, 'الحديث', sub: 'ستة كتب، ٣٤ ألف حديث، كلها على الجهاز بدون إنترنت'),
         const SizedBox(height: 16),
@@ -231,7 +231,7 @@ class _HadithViewState extends State<HadithView> {
     final ch = _chapters();
     return ListView(
       primary: false,
-      padding: EdgeInsets.fromLTRB(16, topPad(context) + ds.bar + 30, 16, 150),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 130),
       children: [
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -290,7 +290,7 @@ class _HadithViewState extends State<HadithView> {
     final shown = _shown();
     return ListView.builder(
       primary: false,
-      padding: EdgeInsets.fromLTRB(16, topPad(context) + ds.bar + 30, 16, 150),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 130),
       itemCount: shown.length + 1,
       itemBuilder: (_, i) {
         if (i == 0) {

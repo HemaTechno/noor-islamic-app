@@ -28,6 +28,7 @@ import 'settings.dart';
 import 'splash.dart';
 import 'theme.dart';
 import 'util.dart';
+import 'widget_bridge.dart';
 import 'widgets.dart';
 
 Future<void> main() async {
@@ -200,6 +201,10 @@ class _BaseeraAppState extends State<BaseeraApp> {
         } catch (_) {}
         Bus.fire();
       }
+      // المنبهات تتسلّح كل مرة التطبيق يفتح، مش لما شاشة الصلوات تتبني بالصدفة.
+      try {
+        await refreshAlarmPlan();
+      } catch (_) {}
     } catch (_) {}
   }
 
