@@ -436,11 +436,13 @@ class Notify {
         fridaysOnly: true);
     await daily(3100, r.wird, 'ورد البصيرة اليومي', 'وقت وردك اليومي');
 
-    /// A reminder every N minutes inside the hours it is allowed to fire.
+    /// A reminder every N minutes inside the hours it is allowed to fire. Two days is enough:
+    /// the app is opened long before the plan runs out, and every extra day is another hundred
+    /// notifications the phone has to hold.
     Future<void> everyN(int base, int everyMin, int fromH, int toH, int cap, String title,
         String body) async {
       if (everyMin < 5) return;
-      for (var i = 0; i < days; i++) {
+      for (var i = 0; i < (days < 2 ? days : 2); i++) {
         final d = now.add(Duration(days: i));
         var k = 0;
         for (var m = fromH * 60; m <= toH * 60 && k < cap; m += everyMin) {
