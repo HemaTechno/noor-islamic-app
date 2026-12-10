@@ -88,6 +88,10 @@
         <!-- The Chronometer is the launcher's own ticking view: it counts down by itself, to
              the second, with the app closed and without waking anything. The bundled font
              draws Latin digits as Arabic-Indic ones, so the seconds read ٠١٢٣ like the rest. -->
+        <!-- The countdown's digits. One attribute switches the whole look:
+             @font/tick_digits        the app's UI font, Arabic-Indic (the default)
+             @font/tick_digits_amiri  Amiri's Arabic-Indic, the clearest of the two
+             @font/ui_reg             Latin 0-9 -->
         <Chronometer
             android:id="@+id/w_now_count"
             android:layout_width="match_parent"
