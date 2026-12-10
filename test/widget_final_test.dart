@@ -342,8 +342,9 @@ Widget _faceNow({
   required String remain,
   required String adhan,
   bool iqama = false,
-}) =>
-    _card(
+}) {
+  _checkCountdown(remain);
+  return _card(
       mins: mins,
       child: Column(
         children: [
@@ -364,6 +365,7 @@ Widget _faceNow({
         ],
       ),
     );
+}
 
 Widget _faceHijri(String dayMonth, String year, String greg) => _card(
       mins: 22 * 60 + 12,
@@ -508,6 +510,27 @@ Widget _faceQuran() => _card(
         ),
       ),
     );
+
+/// Every countdown the renders show has to obey one rule: the hour field only when there is
+/// an hour, every field that shows two digits, and minutes and seconds never past 59. A render
+/// that breaks it is a bug in the sample, so it fails here instead of reaching his phone.
+void _checkCountdown(String s) {
+  const ar = '٠١٢٣٤٥٦٧٨٩';
+  final parts = s.split(':');
+  if (parts.length != 2 && parts.length != 3) {
+    throw StateError('countdown «$s» has ${parts.length} fields');
+  }
+  final nums = <int>[];
+  for (final p in parts) {
+    if (p.length != 2) throw StateError('countdown «$s» has an unpadded field «$p»');
+    final digits = p.split('').map((c) => ar.indexOf(c)).toList();
+    if (digits.any((d) => d < 0)) throw StateError('countdown «$s» is not Arabic-Indic');
+    nums.add(int.parse(digits.join()));
+  }
+  final mm = parts.length == 3 ? nums[1] : nums[0];
+  final ss = parts.length == 3 ? nums[2] : nums[1];
+  if (mm > 59 || ss > 59) throw StateError('countdown «$s» cannot exist');
+}
 
 String _ar(int v) => v
     .toString()
