@@ -4,33 +4,36 @@ import 'package:flutter/material.dart';
 
 import 'icons.dart';
 import 'theme.dart';
+import 'util.dart';
 
-/// Android's selection menu, wearing the app's own clothes: a small floating card that
-/// sits above the selection, points at it with a tail, and closes the moment anything
-/// else on the screen is touched.
+/// An ayah as the page paints it: which surah and ayah it is, its own text, and where it sits
+/// on the screen. The menu works on these, so it can move from one ayah to the next by itself.
+typedef AyahHit = ({int surah, int ayah, String text, String surahName, Rect rect});
+
+/// The ayah card, wearing the app's own clothes.
+///
+/// Two things it has to do that the old one did not: it shows the ayah itself, whole, not only
+/// its number, and it can be dragged from one ayah to the next — the wash over the ayah carries
+/// a handle, and moving the finger moves the selection, the card following it.
 Future<void> showAyahMenu({
   required BuildContext context,
   required AppTheme t,
-  required Rect anchor,
-  required String label,
-  required String readLabel,
-  required String tafsirLabel,
-  required VoidCallback onRead,
-  required VoidCallback onTafsir,
-  /// «شرح»: what this ayah is and where it sits. Optional, so the menu stays two items
-  /// wherever there is nothing more to say.
+  required List<AyahHit> ayahs,
+  required int index,
+  required void Function(AyahHit a) onRead,
+  required void Function(AyahHit a) onTafsir,
+  void Function(AyahHit a)? onHelp,
   String? helpLabel,
-  VoidCallback? onHelp,
-  /// The voice «اقرأها» will use, and how to change it. Shown on the card so the choice is
-  /// visible where the reading happens, not buried in the player.
   String? reciterName,
   VoidCallback? onPickReciter,
   double gap = 14,
 }) {
+  if (ayahs.isEmpty) return Future.value();
   final overlay = Overlay.of(context, rootOverlay: true);
   final media = MediaQuery.of(context);
   final done = Completer<void>();
   OverlayEntry? open;
+  var sel = index.clamp(0, ayahs.length - 1);
 
   void close() {
     final e = open;
@@ -43,15 +46,24 @@ Future<void> showAyahMenu({
   const tail = 7.0;
   final hasReciter = reciterName != null && onPickReciter != null;
   final hasHelp = helpLabel != null && onHelp != null;
-  final menuH = hasReciter ? 82.0 : 52.0;
-  final menuW = hasHelp ? 232.0 : 188.0;
-  final place = menuPlacement(anchor, media.size, media.padding.top,
-      menuW: menuW, menuH: menuH, tail: tail, gap: gap);
-  final above = place.above;
-  final top = place.top;
-  final left = place.left;
 
-  final entry = OverlayEntry(builder: (_) {
+  // The card's height depends on how much the ayah has to say: three lines of text, then the
+  // buttons, then the reciter line. A long ayah scrolls inside its own box rather than being
+  // cut off.
+  const textH = 74.0;
+  // +2 for the card's own hairline border, which eats into the height it is given.
+  final menuH = 38 + textH + 52 + (hasReciter ? 30 : 0);
+  final menuW = (media.size.width - 32).clamp(180.0, 320.0).toDouble();
+
+  late StateSetter refresh;
+  var entry = OverlayEntry(builder: (_) {
+    final cur = ayahs[sel];
+    final anchor = cur.rect;
+    final place = menuPlacement(anchor, media.size, media.padding.top,
+        menuW: menuW, menuH: menuH, tail: tail, gap: gap);
+    final above = place.above;
+    final top = place.top;
+    final left = place.left;
     return Stack(
       children: [
         Positioned.fill(
@@ -61,18 +73,62 @@ Future<void> showAyahMenu({
             child: const SizedBox.expand(),
           ),
         ),
-        // A wash over the chosen ayah, so it is clear what the menu is talking about.
+        // The wash over the chosen ayah. It is the handle: drag it and the selection moves to
+        // the ayah the finger reaches, the card following it.
         Positioned(
           left: anchor.left - 4,
           top: anchor.top - 3,
           width: anchor.width + 8,
           height: anchor.height + 6,
-          child: IgnorePointer(
-            child: Container(
-              decoration: BoxDecoration(
-                color: t.gold.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(color: t.gold.withValues(alpha: 0.5)),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragUpdate: (d) {
+              final x = d.globalPosition.dx;
+              var best = sel;
+              var bestD = double.infinity;
+              for (var i = 0; i < ayahs.length; i++) {
+                final r = ayahs[i].rect;
+                final dd = (r.center.dx - x).abs();
+                if (dd < bestD) {
+                  bestD = dd;
+                  best = i;
+                }
+              }
+              if (best != sel) {
+                refresh(() => sel = best);
+              }
+            },
+            child: IgnorePointer(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: t.gold.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: t.gold.withValues(alpha: 0.5)),
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    width: 12,
+                    height: 26,
+                    margin: const EdgeInsets.only(left: 2),
+                    decoration: BoxDecoration(
+                      color: t.gold.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var i = 0; i < 3; i++)
+                          Container(
+                            width: 5,
+                            height: 1,
+                            margin: const EdgeInsets.symmetric(vertical: 1),
+                            color: t.bgBottom.withValues(alpha: 0.75),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -85,123 +141,187 @@ Future<void> showAyahMenu({
             child: SizedBox(
               width: menuW,
               child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!above)
-                  Padding(
-                    padding: EdgeInsets.only(
-                        left: (anchor.center.dx - left - tail).clamp(8.0, menuW - 2 * tail - 8)),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: SizedBox(
-                        width: tail * 2,
-                        height: tail,
-                        child: CustomPaint(
-                          painter: _Tail(t.gold.withValues(alpha: 0.9), up: false),
-                        ),
-                      ),
-                    ),
-                  ),
-                Container(
-                  width: menuW,
-                  height: menuH,
-                  decoration: BoxDecoration(
-                    color: t.light ? const Color(0xFFFDFBF3) : const Color(0xFF16211C),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: t.gold.withValues(alpha: 0.55)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: t.light ? 0.16 : 0.45),
-                        blurRadius: 18,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _item(t, 'volume', readLabel, () {
-                                close();
-                                onRead();
-                              }),
-                            ),
-                            Container(width: 1, height: 26, color: t.glassBorder),
-                            Expanded(
-                              child: _item(t, 'book', tafsirLabel, () {
-                                close();
-                                onTafsir();
-                              }),
-                            ),
-                            if (hasHelp) ...[
-                              Container(width: 1, height: 26, color: t.glassBorder),
-                              Expanded(
-                                child: _item(t, 'info', helpLabel!, () {
-                                  close();
-                                  onHelp!();
-                                }),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      if (hasReciter)
-                        InkWell(
-                          onTap: () {
-                            close();
-                            onPickReciter!();
-                          },
-                          child: Container(
-                            height: 30,
-                            decoration: BoxDecoration(
-                              border: Border(top: BorderSide(color: t.glassBorder)),
-                            ),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            child: Row(
-                              children: [
-                                AppIcon('mic', size: 13, color: t.gold),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    reciterName!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    textDirection: TextDirection.rtl,
-                                    style: TextStyle(color: t.muted, fontSize: 11),
-                                  ),
-                                ),
-                                AppIcon('chevL', size: 12, color: t.muted),
-                              ],
-                            ),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!above)
+                    Padding(
+                      padding: EdgeInsets.only(
+                          left: (anchor.center.dx - left - tail)
+                              .clamp(8.0, menuW - 2 * tail - 8)),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: SizedBox(
+                          width: tail * 2,
+                          height: tail,
+                          child: CustomPaint(
+                            painter: _Tail(t.gold.withValues(alpha: 0.9), up: false),
                           ),
                         ),
-                    ],
+                      ),
+                    ),
+                  Container(
+                    width: menuW,
+                    height: menuH,
+                    decoration: BoxDecoration(
+                      color: t.light ? const Color(0xFFFDFBF3) : const Color(0xFF16211C),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: t.gold.withValues(alpha: 0.55)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: t.light ? 0.16 : 0.45),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        // The ayah itself, whole, in the page's own hand.
+                        Container(
+                          height: 36 + textH,
+                          padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                          decoration: BoxDecoration(
+                            border: Border(bottom: BorderSide(color: t.glassBorder)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    '${cur.surahName} · آية ${ar('${cur.ayah}')}',
+                                    style: TextStyle(
+                                        color: t.gold,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700),
+                                  ),
+                                  const Spacer(),
+                                  // How many ayahs of this line can be picked from here.
+                                  if (ayahs.length > 1)
+                                    Text(
+                                      'اسحب لتحديد آية تانية',
+                                      style: TextStyle(color: t.muted, fontSize: 9.5),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  physics: const ClampingScrollPhysics(),
+                                  child: Text(
+                                    cur.text,
+                                    textDirection: TextDirection.rtl,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontFamily: 'AmiriQuran',
+                                      fontSize: 16,
+                                      height: 1.6,
+                                      color: t.text,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          height: 52,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: _item(t, 'volume', 'اقرأها', () {
+                                  final a = ayahs[sel];
+                                  close();
+                                  onRead(a);
+                                }),
+                              ),
+                              Container(width: 1, height: 26, color: t.glassBorder),
+                              Expanded(
+                                child: _item(t, 'book', 'تفسير', () {
+                                  final a = ayahs[sel];
+                                  close();
+                                  onTafsir(a);
+                                }),
+                              ),
+                              if (hasHelp) ...[
+                                Container(width: 1, height: 26, color: t.glassBorder),
+                                Expanded(
+                                  child: _item(t, 'info', helpLabel!, () {
+                                    final a = ayahs[sel];
+                                    close();
+                                    onHelp!(a);
+                                  }),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (hasReciter)
+                          InkWell(
+                            onTap: () {
+                              close();
+                              onPickReciter!();
+                            },
+                            child: Container(
+                              height: 30,
+                              decoration: BoxDecoration(
+                                border: Border(top: BorderSide(color: t.glassBorder)),
+                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              child: Row(
+                                children: [
+                                  AppIcon('mic', size: 13, color: t.gold),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      reciterName!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textDirection: TextDirection.rtl,
+                                      style: TextStyle(color: t.muted, fontSize: 11),
+                                    ),
+                                  ),
+                                  AppIcon('chevL', size: 12, color: t.muted),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                if (above)
-                  Padding(
-                    padding: EdgeInsets.only(
-                        left: (anchor.center.dx - left - tail).clamp(8.0, menuW - 2 * tail - 8)),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: SizedBox(
-                        width: tail * 2,
-                        height: tail,
-                        child: CustomPaint(
-                          painter: _Tail(t.gold.withValues(alpha: 0.9), up: true),
+                  if (above)
+                    Padding(
+                      padding: EdgeInsets.only(
+                          left: (anchor.center.dx - left - tail)
+                              .clamp(8.0, menuW - 2 * tail - 8)),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: SizedBox(
+                          width: tail * 2,
+                          height: tail,
+                          child: CustomPaint(
+                            painter: _Tail(t.gold.withValues(alpha: 0.9), up: true),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
               ),
             ),
           ),
         ),
       ],
     );
+  });
+
+  // The wash and the card both rebuild when the selection moves, so the drag needs a setter
+  // from the same entry that paints them.
+  final entry0 = entry;
+  entry = OverlayEntry(builder: (_) {
+    return StatefulBuilder(builder: (ctx, setState) {
+      refresh = setState;
+      return entry0.builder(ctx);
+    });
   });
 
   open = entry;

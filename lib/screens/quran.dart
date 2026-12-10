@@ -672,8 +672,12 @@ class _MushafPageState extends State<_MushafPage> {
     // it — and then the whole sheet is scaled. Sizing the type directly re-broke every line at
     // a width the press never used, so the words ran past the paper and the harakat of one
     // line sat on the next.
-    final fs = fit;
     final zoom = (base / 26).clamp(0.7, 1.9);
+    final fs = fit * zoom;
+    // فوق المقاس الطبيعي السطور بتتكسّر وتنزل لتحت بدل ما تتقص من الجناب: الحدود ثابتة
+    // والصفحة بتطول، زي ما طلب بالحرف. تحت المقاس الطبيعي الخط بيصغر والصفحة بتفضل
+    // على حالها.
+    final wrap = zoom > 1.02;
     _keys.clear();
     _ranges.clear();
     final children = <Widget>[];
@@ -694,7 +698,7 @@ class _MushafPageState extends State<_MushafPage> {
           ),
         ));
       } else {
-        children.add(_line(l, bi, fs, ink, t));
+        children.add(_line(l, bi, fs, ink, t, wrap: wrap));
       }
     }
     // The printed page has fifteen lines and the page is exactly as tall as they are: every
@@ -705,28 +709,29 @@ class _MushafPageState extends State<_MushafPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final c in children)
-          SizedBox(height: rowH, child: Center(widthFactor: 1, child: c)),
+          wrap
+              ? c
+              : SizedBox(height: rowH, child: Center(widthFactor: 1, child: c)),
       ],
     );
     if ((zoom - 1).abs() < 0.02) return sheet;
-    final scaled = FittedBox(
-      fit: BoxFit.fill,
-      alignment: Alignment.topCenter,
-      child: SizedBox(width: width, height: box.maxHeight, child: sheet),
-    );
-    if (zoom < 1) {
-      return Center(
-        child: SizedBox(width: width * zoom, height: box.maxHeight * zoom, child: scaled),
+    // Bigger than the paper: the lines wrap and the page grows downwards inside the same
+    // frame. Nothing is cut off at the sides, and the reader only scrolls one way.
+    if (wrap) {
+      return SingleChildScrollView(
+        physics: const ClampingScrollPhysics(),
+        child: sheet,
       );
     }
-    // Bigger than the paper: the page keeps its shape and the reader pans it, the way a
-    // magnified page moves under the hand.
-    return SingleChildScrollView(
-      physics: const ClampingScrollPhysics(),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const ClampingScrollPhysics(),
-        child: SizedBox(width: width * zoom, height: box.maxHeight * zoom, child: scaled),
+    return Center(
+      child: SizedBox(
+        width: width * zoom,
+        height: box.maxHeight * zoom,
+        child: FittedBox(
+          fit: BoxFit.fill,
+          alignment: Alignment.topCenter,
+          child: SizedBox(width: width, height: box.maxHeight, child: sheet),
+        ),
       ),
     );
   }
@@ -754,11 +759,13 @@ class _MushafPageState extends State<_MushafPage> {
   Widget _band(String title, AppTheme t) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 12),
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 14),
           decoration: BoxDecoration(
-            color: _copperColor.withValues(alpha: 0.09),
-            borderRadius: BorderRadius.circular(7),
-            border: Border.all(color: _copperColor.withValues(alpha: 0.55)),
+            // The same green band the top of the page wears: a surah that starts in the
+            // middle of a page is announced exactly like one that starts the page.
+            color: _bandColor,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: _copperColor.withValues(alpha: 0.75)),
           ),
           child: Text(title,
               textAlign: TextAlign.center,
@@ -766,7 +773,7 @@ class _MushafPageState extends State<_MushafPage> {
               style: TextStyle(
                   fontFamily: 'Amiri',
                   fontWeight: FontWeight.w700,
-                  color: _copperColor,
+                  color: _onBandColor,
                   fontSize: 16)),
         ),
       );
@@ -797,7 +804,8 @@ class _MushafPageState extends State<_MushafPage> {
                 color: widget.t.light ? _bandColor : const Color(0xFFF8F0DC))),
       );
 
-  Widget _line(MushafLine l, int bi, double fs, Color ink, AppTheme t) {
+  Widget _line(MushafLine l, int bi, double fs, Color ink, AppTheme t,
+      {bool wrap = false}) {
     final spans = <InlineSpan>[];
     final rs = <_AyahRange>[];
     var off = 0;
@@ -821,8 +829,8 @@ class _MushafPageState extends State<_MushafPage> {
       off += body.length + 1;
     }
     _ranges[bi] = rs;
-    return SizedBox(
-      height: fs * _lineBox,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: fs * _lineBox),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: (d) => _prefetch(_ranges, bi, d.globalPosition),
@@ -833,8 +841,19 @@ class _MushafPageState extends State<_MushafPage> {
           key: _keys[bi],
           textAlign: TextAlign.center,
           textDirection: TextDirection.rtl,
-          maxLines: 1,
-          style: TextStyle(fontFamily: 'AmiriQuran', color: ink, fontSize: fs, height: _lineHeight),
+          maxLines: wrap ? null : 1,
+          softWrap: wrap,
+          strutStyle: wrap
+              ? StrutStyle(fontSize: fs, height: _lineBox, forceStrutHeight: true)
+              : null,
+          // لما السطر بيتكسّر، كل سطر مرئي بياخد نفس المسافة اللي المطبعة بتدّيها للسطر
+          // (1.55) عشان الحركات متقعش على السطر اللي تحته. السطر الواحد بيفضل على 1.3
+          // زي ما هو.
+          style: TextStyle(
+              fontFamily: 'AmiriQuran',
+              color: ink,
+              fontSize: fs,
+              height: wrap ? _lineBox : _lineHeight),
         ),
       ),
     );
@@ -875,38 +894,62 @@ class _MushafPageState extends State<_MushafPage> {
     final found = _hitAyah(ro, list, ro.globalToLocal(global));
     if (found == null) return;
     final hit = found.r;
-    final rect = found.rect;
     final lineH = found.lineH;
-    final origin = ro.localToGlobal(rect.topLeft);
-    final anchor = Rect.fromLTWH(origin.dx, origin.dy, rect.width, rect.height);
+
+    // كل آيات السطر، بمكانها على الشاشة: الكارت بيتنقّل بينها بالسحب، وبيعرض الآية نفسها
+    // كاملة مش رقمها بس.
+    final hits = <AyahHit>[];
+    var startIndex = 0;
+    for (final r in list) {
+      final boxes = ro
+          .getBoxesForSelection(
+            TextSelection(baseOffset: r.start, extentOffset: r.end),
+            boxHeightStyle: BoxHeightStyle.max,
+          )
+          .map((b) => Rect.fromLTRB(b.left, b.top, b.right, b.bottom))
+          .toList();
+      if (boxes.isEmpty) continue;
+      var box = boxes.first;
+      for (final b in boxes.skip(1)) {
+        box = box.expandToInclude(b);
+      }
+      final origin = ro.localToGlobal(box.topLeft);
+      if (r.ayah == hit.ayah && r.surah == hit.surah) startIndex = hits.length;
+      hits.add((
+        surah: r.surah,
+        ayah: r.ayah + 1,
+        text: r.text,
+        surahName: r.surahName,
+        rect: Rect.fromLTWH(origin.dx, origin.dy, box.width, box.height),
+      ));
+    }
+    if (hits.isEmpty) return;
 
     await showAyahMenu(
       context: context,
       t: widget.t,
-      anchor: anchor,
-      label: 'آية ${ar('${hit.ayah + 1}')}',
-      readLabel: 'اقرأها',
-      tafsirLabel: 'تفسير',
+      ayahs: hits,
+      index: startIndex,
       reciterName: reciters.firstWhere((r) => r.id == _reciter, orElse: () => reciters.first).name,
       onPickReciter: _pickVoice,
       gap: lineH - 7,
-      onRead: () => _read(hit.surah, hit.ayah + 1),
-      onTafsir: () => showAyahTafsir(
+      onRead: (a) => _read(a.surah, a.ayah),
+      onTafsir: (a) => showAyahTafsir(
         context: context,
         t: widget.t,
-        surah: hit.surah,
-        ayah: hit.ayah + 1,
-        surahName: hit.surahName,
-        ayahText: hit.text,
+        surah: a.surah,
+        ayah: a.ayah,
+        surahName: a.surahName,
+        ayahText: a.text,
       ),
       helpLabel: 'شرح',
-      onHelp: () => showAyahHelp(
+      onHelp: (a) => showAyahHelp(
         context: context,
         t: widget.t,
-        surah: hit.surah,
-        ayah: hit.ayah + 1,
-        surahName: hit.surahName,
-        ayahText: hit.text,
+        surah: a.surah,
+        ayah: a.ayah,
+        surahName: a.surahName,
+        ayahText: a.text,
       ),
     );
   }

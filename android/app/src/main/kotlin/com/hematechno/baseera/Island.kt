@@ -45,6 +45,10 @@ object Island {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
+            // The pill shows itself over whatever is on screen and then goes away by itself;
+            // it is not something to find in the shade an hour later.
+            .setTimeoutAfter(25_000L)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build()
         // One id for every pill: the new one replaces the old instead of stacking a hundred
         // stale pills in the shade.

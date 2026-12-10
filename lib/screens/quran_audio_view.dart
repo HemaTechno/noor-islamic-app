@@ -427,6 +427,7 @@ class _QuranAudioViewState extends State<QuranAudioView> {
     pushQuranNow(
       title: Quran.surahs[n - 1].name,
       reciter: _recName,
+      reciterId: _reciter,
       playing: _playing,
       progress: pct,
       posMs: _pos.inMilliseconds,
@@ -449,10 +450,50 @@ class _QuranAudioViewState extends State<QuranAudioView> {
             Glass(
               t: t,
               strong: true,
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+              padding: EdgeInsets.zero,
+              // صورة الشيخ جوه الكارت نفسه: زجاج شفاف تحت الكلام، مش صورة جنبه. باهتة وعلى
+              // الجناب عشان اسم السورة والقارئ يفضلوا مقروئين فوقها.
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: Stack(
+                  children: [
+                    if (reciterPhoto(_reciter) != null)
+                      Positioned(
+                        left: -20,
+                        top: -26,
+                        child: Opacity(
+                          opacity: 0.34,
+                          child: Image.asset(
+                            reciterPhoto(_reciter)!,
+                            width: 138,
+                            height: 138,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                    if (reciterPhoto(_reciter) != null)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                                colors: [
+                                  t.bgBottom.withValues(alpha: 0.08),
+                                  t.bgBottom.withValues(alpha: 0.88),
+                                ],
+                                stops: const [0.0, 0.66],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                   Text(cur == null ? 'تلاوة القرآن' : (_playing ? 'يُشغَّل الآن' : 'متوقف مؤقتًا'),
                       style: TextStyle(color: t.muted, fontSize: 12)),
                   const SizedBox(height: 4),
@@ -541,7 +582,11 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                         ),
                     ],
                   ),
-                ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 8),

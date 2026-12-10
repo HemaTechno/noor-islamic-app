@@ -445,6 +445,15 @@
         android:padding="13dp"
         android:visibility="gone">
 
+        <!-- The player's banner: the surah's name on the app's green, with the reciter's
+             photo in it, drawn as one bitmap so a RemoteViews card can carry it. -->
+        <ImageView
+            android:id="@+id/w_q_banner"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:contentDescription="@null"
+            android:scaleType="fitXY" />
+
         <TextView
             android:id="@+id/w_q_surah"
             android:layout_width="wrap_content"

@@ -205,6 +205,11 @@ class _BaseeraAppState extends State<BaseeraApp> {
       try {
         await refreshAlarmPlan();
       } catch (_) {}
+      // والأذكار فوق الشاشة: نفس المشكلة بالظبط — منبه كان بيتسلّح من الإعدادات بس، وأي
+      // تحديث للتطبيق بيمسحه ويفضل مفيش حاجة بتظهر.
+      try {
+        await Island.rearm();
+      } catch (_) {}
     } catch (_) {}
   }
 

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:baseera/asset_io.dart';
+import 'package:baseera/ayah_menu.dart';
 import 'package:baseera/audio.dart';
 import 'package:baseera/mushaf_lines.dart';
 import 'package:baseera/quran_full.dart';
@@ -102,7 +103,10 @@ void main() {
       home: AppBackground(t: dark, child: QuranAudioView(t: dark)),
     ));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
+    // صورة الشيخ بتتحوّل في زمن حقيقي، فبنستنى بره الزمن الوهمي قبل التصوير.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 700)));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
     await expectLater(
         find.byType(MaterialApp), matchesGoldenFile('goldens/quran_bar_glass.png'));
   });
@@ -191,5 +195,68 @@ void main() {
       await expectLater(find.byType(Scaffold),
           matchesGoldenFile('goldens/mq_zoom_${entry[1]}.png'));
     }
+  });
+
+  testWidgets('كارت الآية بيعرض الآية كاملة وبيتسحب للتحديد', (tester) async {
+    await _fonts();
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.padding = FakeViewPadding.zero;
+    addTearDown(tester.view.reset);
+    final dark = themeById('nest');
+    final ayahs = <AyahHit>[
+      (
+        surah: 17,
+        ayah: 105,
+        text: 'وَبِالْحَقِّ أَنزَلْنَاهُ وَبِالْحَقِّ نَزَلَ ۚ وَمَا أَرْسَلْنَاكَ إِلَّا مُبَشِّرًا وَنَذِيرًا',
+        surahName: 'الإسراء',
+        rect: const Rect.fromLTWH(24, 150, 150, 26),
+      ),
+      (
+        surah: 17,
+        ayah: 106,
+        text: 'وَقُرْآنًا فَرَقْنَاهُ لِتَقْرَأَهُ عَلَى النَّاسِ عَلَىٰ مُكْثٍ وَنَزَّلْنَاهُ تَنزِيلًا',
+        surahName: 'الإسراء',
+        rect: const Rect.fromLTWH(196, 150, 160, 26),
+      ),
+    ];
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(fontFamily: 'UI', useMaterial3: true, brightness: Brightness.dark),
+      home: Scaffold(
+        backgroundColor: dark.bgBottom,
+        body: Builder(
+          builder: (ctx) => Center(
+            child: TextButton(
+              onPressed: () => showAyahMenu(
+                context: ctx,
+                t: dark,
+                ayahs: ayahs,
+                index: 0,
+                reciterName: 'مشاري العفاسي',
+                onPickReciter: () {},
+                onRead: (_) {},
+                onTafsir: (_) {},
+                helpLabel: 'شرح',
+                onHelp: (_) {},
+              ),
+              child: const Text('افتح'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('افتح'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('اقرأها'), findsOneWidget);
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/ayah_card.png'));
+
+    // السحب على التحديد بيودّي للآية اللي جنبه
+    await tester.dragFrom(const Offset(90, 163), const Offset(160, 0));
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/ayah_card_dragged.png'));
   });
 }

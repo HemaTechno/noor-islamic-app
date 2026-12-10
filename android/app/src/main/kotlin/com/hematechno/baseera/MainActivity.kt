@@ -196,6 +196,12 @@ class MainActivity : AudioServiceActivity() {
                         Island.disarm(this)
                         result.success(true)
                     }
+                    // كل مرة التطبيق يفتح: لو الأذكار شغالة والمنبه ضاع (تحديث للتطبيق أو
+                    // ريستارت)، بيتسلّح تاني. قبل كده كان بيتسلّح جوّه الشاشة بس.
+                    "rearm" -> {
+                        Island.rearmIfOn(this)
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }

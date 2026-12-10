@@ -24,6 +24,13 @@ class Island {
     } catch (_) {}
   }
 
+  /// يعيد تسليح المنبه لو الأذكار شغالة. التطبيق بيناديها كل مرة يفتح.
+  static Future<void> rearm() async {
+    try {
+      await _ch.invokeMethod('rearm');
+    } catch (_) {}
+  }
+
   static Future<void> stop() async {
     try {
       await _ch.invokeMethod('stop');

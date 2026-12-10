@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'location.dart';
 import 'package:hijri/hijri_calendar.dart';
 
+import 'reciter_photos.dart';
 import 'prayer.dart';
 import 'util.dart';
 import 'settings.dart' hide fardKeys;
@@ -352,8 +353,48 @@ Future<void> refreshAlarmPlan() async {
   try {
     final p = await SharedPreferences.getInstance();
     final m = await _readBlob();
-    m['adhan'] = adhanPlan(clockNow());
-    m['iqamaPlan'] = iqamaPlan(clockNow());
+    final now = clockNow();
+    final s = SettingsStore.current;
+    // اليوم نفسه بيتكتب من جديد كمان: قبل كده كان بيتكتب من شاشة الصلوات بس، فلو التطبيق
+    // اتفتح على تاب تاني بعد نص الليل، جداول اليوم تبقى بتاعة أمس، وودجت الصلاة مالوش
+    // «الصلاة القادمة» فيقع على الإقامة.
+    try {
+      final today = computeDay(Loc.lat, Loc.lon, now, s);
+      final tomorrow = computeDay(Loc.lat, Loc.lon, now.add(const Duration(days: 1)), s);
+      final next = nextPrayer(today, now, null, tomorrow);
+      m['timesMs'] = {
+        for (final k in fardKeys) k: {
+          'ms': today[k].millisecondsSinceEpoch,
+          'label': fmtTime(today[k]),
+        },
+      };
+      m['timesTomorrow'] = {
+        for (final k in fardKeys) k: {
+          'ms': tomorrow[k].millisecondsSinceEpoch,
+          'label': fmtTime(tomorrow[k]),
+        },
+      };
+      m['times'] = {for (final k in fardKeys) k: fmtTime(today[k])};
+      m['next'] = next.key;
+      m['nextTime'] = fmtTime(next.time);
+      m['nextAt'] = next.time.millisecondsSinceEpoch;
+      m['prevAt'] = next.previous.millisecondsSinceEpoch;
+      m['nextIn'] = next.time.difference(now).inMinutes.clamp(0, 100000);
+      m['greg'] = gregDay(now);
+      m['weekday'] = const [
+        'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'
+      ][now.weekday - 1];
+      m['hijri'] = hijriText(now, withYear: true);
+      m['hijriDays'] = hijriDaysTable(now);
+      m['hijriFlipMinute'] = today.maghrib.hour * 60 + today.maghrib.minute;
+      m['maghribAt'] = today.maghrib.millisecondsSinceEpoch;
+      m['sunriseAt'] = today.sunrise.millisecondsSinceEpoch;
+      m['ramadanIn'] = daysToRamadan(now);
+      m['ramadanDate'] = ramadanDateLabel(now);
+      m['at'] = now.millisecondsSinceEpoch;
+    } catch (_) {}
+    m['adhan'] = adhanPlan(now);
+    m['iqamaPlan'] = iqamaPlan(now);
     m['iqama'] = {
       if (SettingsStore.current.iqamaOn)
         for (final k in fardKeys) k: SettingsStore.current.iqamaMins[k] ?? 15,
@@ -377,6 +418,7 @@ Future<bool> pinWidget(String provider) async {
 Future<void> pushQuranNow({
   required String title,
   required String reciter,
+  String? reciterId,
   required bool playing,
   required double progress,
   int posMs = 0,
@@ -388,6 +430,8 @@ Future<void> pushQuranNow({
     m['quran'] = {
       'title': title,
       'reciter': reciter,
+      // مسار صورة الشيخ في الأصول، عشان الودجت يرسمها بنفسه والتطبيق مقفول.
+      if (reciterId != null) 'photo': reciterPhoto(reciterId),
       'playing': playing,
       'progress': (progress * 100).clamp(0, 100).round(),
       // The two ends of the bar as clock text, and the raw numbers for the bar itself.

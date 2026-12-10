@@ -71,21 +71,15 @@ object PrayerNotif {
         var at = n?.second ?: 0L
         var label = n?.third ?: ""
         var iqama = false
-        // The app's own iqama plan, sorted by time: the first one still ahead is the next.
-        val plan = d?.optJSONArray("iqamaPlan")
-        if (plan != null) {
-            for (i in 0 until plan.length()) {
-                val o = plan.optJSONObject(i) ?: continue
-                val ia = o.optLong("at", 0L)
-                if (ia <= now) continue
-                if (at == 0L || ia < at) {
-                    key = o.optString("key", "")
-                    at = ia
-                    label = ""
-                    iqama = true
-                }
-                break
-            }
+        // The app's own iqama plan, but only an iqama whose adhan has already gone. Counting to
+        // fajr's iqama at midnight, with the adhan still five hours away, is the state he caught
+        // («اقامة اي هو اذن لسه»).
+        val iq = WidgetData.iqamaNext(d, now)
+        if (iq != null && (at == 0L || iq.second < at)) {
+            key = iq.first
+            at = iq.second
+            label = ""
+            iqama = true
         }
         if (at <= 0L) return null
         return Event(key, at, label, iqama)
@@ -117,10 +111,17 @@ object PrayerNotif {
             rv.setTextViewText(R.id.ns_label, label)
             rv.setTextViewText(R.id.ns_name, name)
 
-            // The card's own countdown: the system ticks it, seconds and all, without us.
-            val base = SystemClock.elapsedRealtime() + (ev.at - System.currentTimeMillis())
-            rv.setChronometer(R.id.ns_timer, base, null, true)
-            if (Build.VERSION.SDK_INT >= 24) rv.setChronometerCountDown(R.id.ns_timer, true)
+            // The countdown is our own text, in the app's Arabic-Indic digits. The system's
+            // Chronometer ticks itself but prints 0-9 whatever the language, which is how the
+            // English numerals came back; a minute alarm re-posts the card instead.
+            rv.setTextViewText(
+                R.id.ns_timer,
+                WidgetData.clockHm((ev.at - System.currentTimeMillis()).coerceAtLeast(0L))
+            )
+            try {
+                WidgetTick.armMinute(ctx)
+            } catch (_: Throwable) {
+            }
 
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, STATUS_CHANNEL)
             else Notification.Builder(ctx)
@@ -132,9 +133,9 @@ object PrayerNotif {
                 .setContentIntent(open(ctx))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
-                .setShowWhen(true)
+                .setShowWhen(false)
                 .setWhen(ev.at)
-                .setUsesChronometer(true)
+                .setUsesChronometer(false)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setCategory(Notification.CATEGORY_STATUS)
             if (ev.iqama) {
@@ -153,7 +154,6 @@ object PrayerNotif {
                     ).build()
                 )
             }
-            if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true)
             mgr(ctx).notify(STATUS_ID, b.build())
         } catch (_: Throwable) {
         }
