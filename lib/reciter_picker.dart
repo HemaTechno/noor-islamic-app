@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'icons.dart';
 import 'quran_audio.dart';
+import 'reciter_photos.dart';
 import 'theme.dart';
 
 /// One reciter sheet for the whole app: the surah player and the ayah menu both pick from here,
@@ -39,15 +40,23 @@ Future<String?> showReciterPicker(BuildContext context, AppTheme t, String curre
                         Navigator.of(c).pop(r.id);
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
                         color: r.id == current ? t.gold.withValues(alpha: 0.09) : Colors.transparent,
                         child: Row(
                           children: [
+                            // صورة الشيخ جنب اسمه: الوش بيفرّق بينهم أسرع من الاسم، واللي
+                            // مفيش له صورة حرّة بياخد أيقونة شخص بدل صورة غلط.
+                            _face(t, r.id, r.id == current),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(r.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: r.id == current ? t.gold : t.text,
+                                      fontSize: 15.5)),
+                            ),
                             if (r.id == current) AppIcon('check', size: 18, color: t.gold),
-                            const Spacer(),
-                            Text(r.name,
-                                style: TextStyle(
-                                    color: r.id == current ? t.gold : t.text, fontSize: 15.5)),
                           ],
                         ),
                       ),
@@ -59,5 +68,26 @@ Future<String?> showReciterPicker(BuildContext context, AppTheme t, String curre
         ),
       ),
     ),
+  );
+}
+
+/// دايرة صورة الشيخ، أو أيقونة شخص لو مفيش له صورة بترخيص يسمح.
+Widget _face(AppTheme t, String id, bool on) {
+  final photo = reciterPhoto(id);
+  return Container(
+    width: 38,
+    height: 38,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: t.glass,
+      border: Border.all(
+          color: on ? t.gold : t.glassBorder, width: on ? 1.6 : 1),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: photo == null
+        ? Center(child: AppIcon('user', size: 18, color: on ? t.gold : t.muted))
+        : Image.asset(photo,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Center(child: AppIcon('user', size: 18, color: t.muted))),
   );
 }

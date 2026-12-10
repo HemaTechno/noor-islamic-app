@@ -976,7 +976,7 @@ class _QuranAudioViewState extends State<QuranAudioView> {
 
   /// بديل صورة الشيخ: علامة واضحة، مش دايرة فاضية.
   Widget _avatarFallback(AppTheme t) =>
-      Center(child: Icon(Icons.person_rounded, size: 19, color: t.gold));
+      Center(child: AppIcon('user', size: 17, color: t.gold));
 
   Widget _barTap(String icon, double size, Color color, VoidCallback onTap) => GestureDetector(
         behavior: HitTestBehavior.opaque,
