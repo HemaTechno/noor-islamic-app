@@ -18,12 +18,12 @@
     <!-- The app's own mark, quiet in the corner, on every face. -->
     <ImageView
         android:id="@+id/w_logo"
-        android:layout_width="15dp"
-        android:layout_height="15dp"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="10dp"
-        android:layout_marginBottom="9dp"
-        android:alpha="0.55"
+        android:layout_width="17dp"
+        android:layout_height="17dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="10dp"
+        android:layout_marginTop="9dp"
+        android:alpha="0.8"
         android:contentDescription="@null"
         android:scaleType="fitCenter"
         android:src="@drawable/logo" />
@@ -309,34 +309,53 @@
         android:visibility="gone">
 
         <TextView
-            android:id="@+id/w_hijri_big"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center"
             android:maxLines="1"
-            android:textColor="#D9B36A"
-            android:textSize="25sp"
+            android:text="التاريخ الهجري"
+            android:textColor="#9AA3A0"
+            android:textSize="9sp" />
+
+        <TextView
+            android:id="@+id/w_hijri_big"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="#F6F4EC"
+            android:textSize="24sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/w_hijri_year"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="#D9B36A"
+            android:textSize="11sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginLeft="10dp"
+            android:layout_marginTop="7dp"
+            android:layout_marginRight="10dp"
+            android:background="#26D9B36A" />
 
         <TextView
             android:id="@+id/w_hijri_greg"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
+            android:layout_marginTop="7dp"
             android:gravity="center"
             android:maxLines="1"
-            android:textColor="#9FAFA8"
-            android:textSize="11sp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:maxLines="1"
-            android:text="اضغط للمزيد"
-            android:textColor="#5F6D68"
-            android:textSize="8.5sp" />
+            android:textColor="#F6F4EC"
+            android:textSize="12sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <!-- ③ The countdown to Ramadan. -->
@@ -378,6 +397,29 @@
             android:maxLines="1"
             android:textColor="#D9B36A"
             android:textSize="10.5sp" />
+
+        <ProgressBar
+            android:id="@+id/w_ram_bar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:layout_marginLeft="16dp"
+            android:layout_marginTop="9dp"
+            android:layout_marginRight="16dp"
+            android:max="354"
+            android:progress="0"
+            android:progressBackgroundTint="#33FFFFFF"
+            android:progressTint="#D9B36A" />
+
+        <TextView
+            android:id="@+id/w_ram_elapsed"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="#9AA3A0"
+            android:textSize="8.5sp" />
     </LinearLayout>
 
     <!-- ④ The Qur'an player: the same media buttons the home card uses, so they work with the
@@ -410,6 +452,48 @@
             android:maxLines="1"
             android:textColor="#9FAFA8"
             android:textSize="10sp" />
+
+        <ProgressBar
+            android:id="@+id/w_q_bar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:layout_marginLeft="4dp"
+            android:layout_marginTop="9dp"
+            android:layout_marginRight="4dp"
+            android:max="100"
+            android:progress="0"
+            android:progressBackgroundTint="#40FFFFFF"
+            android:progressTint="#D9B36A" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="4dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginRight="4dp"
+            android:layoutDirection="rtl"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/w_q_pos"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#D9B36A"
+                android:textSize="9sp" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/w_q_total"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#9FAFA8"
+                android:textSize="9sp" />
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"

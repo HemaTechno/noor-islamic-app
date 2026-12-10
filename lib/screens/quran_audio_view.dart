@@ -221,10 +221,28 @@ class _QuranAudioViewState extends State<QuranAudioView> {
     _play(n);
   }
 
+  /// النسبة اللي الصباع واقف عليها وهو بيسحب، أو null لو مش بيسحب. الشريط بيتحرك معاه على
+  /// طول، والصوت بينط للسكة الجديدة لما يسيب، عشان السحب ما يبقاش تقطيع في التلاوة.
+  double? _dragPct;
+
   void _seekFraction(double f) {
     final d = _dur.inMilliseconds;
     if (d <= 0) return;
-    _player?.seek(Duration(milliseconds: (d * f.clamp(0.0, 1.0)).round()));
+    final ms = (d * f.clamp(0.0, 1.0)).round();
+    setState(() => _pos = Duration(milliseconds: ms));
+    _player?.seek(Duration(milliseconds: ms));
+    _pushWidget(force: true);
+  }
+
+  /// زرار «±١٠»: خطوة ثابتة من مكان الوقوف الحالي، وبتتقص عند أول السورة وآخرها.
+  void _step(int seconds) {
+    final d = _dur.inMilliseconds;
+    if (d <= 0) return;
+    HapticFeedback.selectionClick();
+    final ms = (_pos.inMilliseconds + seconds * 1000).clamp(0, d);
+    setState(() => _pos = Duration(milliseconds: ms));
+    _player?.seekBy(Duration(seconds: seconds));
+    _pushWidget(force: true);
   }
 
   void _setSleep(int minutes) {
@@ -673,7 +691,11 @@ class _QuranAudioViewState extends State<QuranAudioView> {
   // والوقت المعدّي والكلي مكتوبين موجبين.
   Widget _playerBar(AppTheme t, Surah s) {
     final dur = _dur.inMilliseconds;
-    final pct = dur > 0 ? (_pos.inMilliseconds / dur).clamp(0.0, 1.0) : 0.0;
+    final live = dur > 0 ? (_pos.inMilliseconds / dur).clamp(0.0, 1.0) : 0.0;
+    final pct = _dragPct ?? live;
+    final shownPos = _dragPct != null && dur > 0
+        ? Duration(milliseconds: (dur * _dragPct!).round())
+        : _pos;
     final photo = reciterPhoto(_reciter);
     return Positioned(
       left: 0,
@@ -763,25 +785,30 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                 _barTap('chevL', 17, t.text, _next),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 5),
             Row(
               children: [
                 // المعدّي عند بداية التعبئة (يمين في RTL) وبالذهبي، والكلي على الطرف التاني.
+                // وفي النص: زرار «−١٠» ورا الشريط، و«+١٠» قبله، وشريط بيتسحب بالإيد.
                 SizedBox(
-                  width: 46,
-                  child: Text(_fmt(_pos),
+                  width: 40,
+                  child: Text(_fmt(shownPos),
                       textDirection: TextDirection.ltr,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           fontFamily: 'UI',
                           color: t.gold,
                           fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           fontFeatures: const [FontFeature.tabularFigures()])),
                 ),
+                _stepPill(t, '−١٠', () => _step(-10)),
+                const SizedBox(width: 5),
                 Expanded(child: _seekBar(t, pct)),
+                const SizedBox(width: 5),
+                _stepPill(t, '+١٠', () => _step(10)),
                 SizedBox(
-                  width: 46,
+                  width: 40,
                   child: Text(_fmt(_dur),
                       textDirection: TextDirection.ltr,
                       textAlign: TextAlign.center,
@@ -805,28 +832,35 @@ class _QuranAudioViewState extends State<QuranAudioView> {
   Widget _seekBar(AppTheme t, double pct) {
     return LayoutBuilder(
       builder: (ctx, box) {
-        void seek(Offset local) {
-          if (box.maxWidth <= 0) return;
-          final f = 1 - (local.dx / box.maxWidth).clamp(0.0, 1.0);
-          _seekFraction(f);
-        }
+        double frac(Offset local) =>
+            box.maxWidth <= 0 ? 0 : 1 - (local.dx / box.maxWidth).clamp(0.0, 1.0);
 
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapDown: (d) => seek(d.localPosition),
-          onHorizontalDragUpdate: (d) => seek(d.localPosition),
+          onTapDown: (d) {
+            HapticFeedback.selectionClick();
+            _seekFraction(frac(d.localPosition));
+          },
+          onHorizontalDragStart: (d) => setState(() => _dragPct = frac(d.localPosition)),
+          onHorizontalDragUpdate: (d) => setState(() => _dragPct = frac(d.localPosition)),
+          onHorizontalDragEnd: (_) {
+            final f = _dragPct;
+            setState(() => _dragPct = null);
+            if (f != null) _seekFraction(f);
+          },
+          onHorizontalDragCancel: () => setState(() => _dragPct = null),
           child: SizedBox(
-            height: 20,
+            height: 30,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 Positioned.fill(
                   child: Center(
                     child: Container(
-                      height: 4,
+                      height: 5,
                       decoration: BoxDecoration(
-                        color: t.text.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(2),
+                        color: t.text.withValues(alpha: 0.20),
+                        borderRadius: BorderRadius.circular(3),
                       ),
                     ),
                   ),
@@ -836,10 +870,10 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                   child: FractionallySizedBox(
                     widthFactor: pct.clamp(0.0, 1.0),
                     child: Container(
-                      height: 4,
+                      height: 5,
                       decoration: BoxDecoration(
                         color: t.gold,
-                        borderRadius: BorderRadius.circular(2),
+                        borderRadius: BorderRadius.circular(3),
                       ),
                     ),
                   ),
@@ -847,12 +881,18 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                 Align(
                   alignment: Alignment(1 - 2 * pct.clamp(0.0, 1.0), 0),
                   child: Container(
-                    width: 11,
-                    height: 11,
+                    width: 15,
+                    height: 15,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: t.gold,
-                      border: Border.all(color: t.tabBg, width: 1.5),
+                      border: Border.all(color: t.tabBg, width: 2),
+                      boxShadow: [
+                        BoxShadow(
+                            color: t.gold.withValues(alpha: 0.35),
+                            blurRadius: 6,
+                            spreadRadius: 1),
+                      ],
                     ),
                   ),
                 ),
@@ -863,6 +903,29 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       },
     );
   }
+
+  /// زرار خطوة صغيرة: «−١٠» و«+١٠» ثانية جنب الشريط.
+  Widget _stepPill(AppTheme t, String label, VoidCallback onTap) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          height: 24,
+          padding: const EdgeInsets.symmetric(horizontal: 7),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: t.glass,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: t.gold.withValues(alpha: 0.35)),
+          ),
+          child: Text(label,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                  fontFamily: 'UI',
+                  color: t.gold,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700)),
+        ),
+      );
 
   /// بديل صورة الشيخ: علامة واضحة، مش دايرة فاضية.
   Widget _avatarFallback(AppTheme t) =>

@@ -284,17 +284,19 @@ private fun skyBitmap(ctx: Context, l: Look, radiusDp: Int, w: Int = 600, h: Int
 
     val cal = Calendar.getInstance()
     val mins = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-    // The four stops of the day, blended by the minute so the colour never jumps.
+    // The in-app banner's own greens, drifting with the hour instead of jumping: warm at dawn,
+    // the banner's deep green at noon, amber at sunset, blue-green at night. Same family all
+    // day, so the card never stops looking like the banner.
     val stops = listOf(
-        Triple(0, 0xFF0A1220.toInt(), 0xFF16202C.toInt()),
-        Triple(4 * 60, 0xFF111A2C.toInt(), 0xFF3B3346.toInt()),
-        Triple(6 * 60, 0xFF23303C.toInt(), 0xFF7C5548.toInt()),
-        Triple(8 * 60, 0xFF17322C.toInt(), 0xFF0F211E.toInt()),
-        Triple(13 * 60, 0xFF1A3A32.toInt(), 0xFF0D1A18.toInt()),
-        Triple(17 * 60, 0xFF2A202C.toInt(), 0xFF3E2A20.toInt()),
-        Triple(19 * 60, 0xFF141A26.toInt(), 0xFF2A2320.toInt()),
-        Triple(21 * 60, 0xFF0B1320.toInt(), 0xFF151F28.toInt()),
-        Triple(24 * 60, 0xFF0A1220.toInt(), 0xFF16202C.toInt())
+        Triple(0, 0xFF0E2430.toInt(), 0xFF081216.toInt()),
+        Triple(270, 0xFF142430.toInt(), 0xFF0C1717.toInt()),
+        Triple(300, 0xFF35281F.toInt(), 0xFF1A261C.toInt()),
+        Triple(420, 0xFF2C4030.toInt(), 0xFF10251A.toInt()),
+        Triple(780, 0xFF1B5A49.toInt(), 0xFF0C241C.toInt()),
+        Triple(1020, 0xFF3E2A1E.toInt(), 0xFF201E16.toInt()),
+        Triple(1140, 0xFF1A2620.toInt(), 0xFF0E1C16.toInt()),
+        Triple(1260, 0xFF102A28.toInt(), 0xFF0A1815.toInt()),
+        Triple(1440, 0xFF0E2430.toInt(), 0xFF081216.toInt())
     )
     var top = stops.first().second
     var bottom = stops.first().third
@@ -310,32 +312,66 @@ private fun skyBitmap(ctx: Context, l: Look, radiusDp: Int, w: Int = 600, h: Int
     }
     val alpha = l.alpha.coerceIn(0, 255)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    paint.shader = LinearGradient(0f, 0f, w * 0.35f, h.toFloat(), withAlpha(top, alpha), withAlpha(bottom, alpha), Shader.TileMode.CLAMP)
+    // Top-right to bottom-left, the way the banner's card is lit.
+    paint.shader = LinearGradient(
+        w * 0.92f, 0f, w * 0.08f, h.toFloat(),
+        withAlpha(top, alpha), withAlpha(bottom, alpha), Shader.TileMode.CLAMP
+    )
     c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
-
-    // The sun rides from sunrise to sunset; after dark the moon takes its place, higher up.
-    val daylight = mins in 300..1140
-    val f = if (daylight) (mins - 300) / 840f
-    else (((mins + 1440 - 1200) % 1440) / 600f).coerceIn(0f, 1f)
-    val cx = if (daylight) w * (0.10f + 0.80f * f) else w * (0.12f + 0.14f * f)
-    val cy = if (daylight) h * (0.66f - 0.42f * sin(Math.PI * f).toFloat())
-    else h * (0.18f - 0.05f * sin(Math.PI * f).toFloat())
-    val disc = if (daylight) 0xFFF7DFA6.toInt() else 0xFFDCE6F2.toInt()
-    val glow = Paint(Paint.ANTI_ALIAS_FLAG)
-    glow.shader = RadialGradient(
-        cx, cy, h * 0.30f,
-        intArrayOf(withAlpha(disc, (alpha * 0.16f).toInt()), withAlpha(disc, 0)),
+    // A corner light in the hour's own colour, so the card has depth instead of a flat wash.
+    val light = Paint(Paint.ANTI_ALIAS_FLAG)
+    light.shader = RadialGradient(
+        w * 0.92f, -h * 0.10f, h * 1.05f,
+        intArrayOf(withAlpha(top, (alpha * 0.55f).toInt()), withAlpha(top, 0)),
         floatArrayOf(0f, 1f),
         Shader.TileMode.CLAMP
     )
-    c.drawCircle(cx, cy, h * 0.34f, glow)
-    val core = Paint(Paint.ANTI_ALIAS_FLAG)
-    core.color = withAlpha(disc, (alpha * 0.85f).toInt())
-    if (daylight) c.drawCircle(cx, cy, h * 0.045f, core)
+    c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), light)
 
-    // The card keeps a dark floor under the text whatever the hour.
+    // The faint concentric rings in two corners, the banner's quiet texture.
+    val ring = Paint(Paint.ANTI_ALIAS_FLAG)
+    ring.style = PaintingStyle.STROKE
+    ring.strokeWidth = h * 0.006f
+    ring.color = withAlpha(0xFFD9B36A.toInt(), (alpha * 0.085f).toInt())
+    for (i in 1..3) {
+        c.drawCircle(w + h * 0.05f, -h * 0.05f, h * 0.12f * i, ring)
+        c.drawCircle(-h * 0.05f, h + h * 0.05f, h * 0.10f * i, ring)
+    }
+
+    // The sun rides its arc from sunrise to sunset; after dark a crescent takes its place,
+    // lit on the side the moon is on, in the banner's gold.
+    val daylight = mins in 300..1140
+    val f = if (daylight) (mins - 300) / 840f
+    else (((mins + 1440 - 1200) % 1440) / 600f).coerceIn(0f, 1f)
+    val cx = if (daylight) w * (0.78f + 0.10f * f) else w * (0.84f + 0.04f * f)
+    val cy = if (daylight) h * (0.46f - 0.16f * sin(Math.PI * f).toFloat())
+    else h * (0.30f + 0.03f * sin(Math.PI * f).toFloat())
+    val disc = if (daylight) 0xFFF7DFA6.toInt() else 0xFFE8C97A.toInt()
+    val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+    glow.shader = RadialGradient(
+        cx, cy, h * 0.28f,
+        intArrayOf(withAlpha(disc, (alpha * 0.18f).toInt()), withAlpha(disc, 0)),
+        floatArrayOf(0f, 1f),
+        Shader.TileMode.CLAMP
+    )
+    c.drawCircle(cx, cy, h * 0.32f, glow)
+    val core = Paint(Paint.ANTI_ALIAS_FLAG)
+    core.color = withAlpha(disc, (alpha * 0.80f).toInt())
+    if (daylight) {
+        c.drawCircle(cx, cy, h * 0.042f, core)
+    } else {
+        // A crescent: the lit disk with a second disk bitten out of it, like the banner's moon.
+        val r = h * 0.062f
+        val outer = Path().apply { addCircle(cx, cy, r, Path.Direction.CW) }
+        val bite = Path().apply { addCircle(cx + r * 0.62f, cy - r * 0.16f, r * 0.94f, Path.Direction.CW) }
+        val cres = Path()
+        cres.op(outer, bite, Path.Op.DIFFERENCE)
+        c.drawPath(cres, core)
+    }
+
+    // A light floor under the text, so the numbers stay readable over the brightest hour.
     val floor = Paint(Paint.ANTI_ALIAS_FLAG)
-    floor.color = Color.argb((70 * alpha / 255), 0, 0, 0)
+    floor.color = Color.argb((44 * alpha / 255), 0, 0, 0)
     c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), floor)
     return bmp
 }
@@ -778,8 +814,18 @@ object Widgets {
             }
         }
 
-        // ② the Hijri date, big
-        rv.setTextViewText(R.id.w_hijri_big, d?.optString("hijri") ?: "")
+        // ② the Hijri date, laid out like the banner card: label, day and month big, the year in
+        // gold, a hairline, then the Gregorian line.
+        val hijriLine = hijriLine(d).orEmpty()
+        val words = hijriLine.split(" ").filter { it.isNotEmpty() }
+        val hYear = if (words.size >= 3) words.takeLast(2).joinToString(" ") else ""
+        val hDayMonth = when {
+            words.size >= 3 -> words.dropLast(2).joinToString(" ")
+            words.isNotEmpty() -> hijriLine
+            else -> ""
+        }
+        rv.setTextViewText(R.id.w_hijri_big, hDayMonth)
+        rv.setTextViewText(R.id.w_hijri_year, hYear)
         rv.setTextViewText(
             R.id.w_hijri_greg,
             listOfNotNull(
@@ -787,8 +833,9 @@ object Widgets {
                 d?.optString("city")?.takeIf { it.isNotEmpty() }
             ).joinToString(" · ")
         )
-        rv.setTextColor(R.id.w_hijri_big, accent)
-        rv.setTextColor(R.id.w_hijri_greg, muted)
+        rv.setTextColor(R.id.w_hijri_big, text)
+        rv.setTextColor(R.id.w_hijri_year, accent)
+        rv.setTextColor(R.id.w_hijri_greg, text)
 
         // ③ the countdown to Ramadan
         val ramIn = d?.optInt("ramadanIn", -1) ?: -1
@@ -807,6 +854,15 @@ object Widgets {
         rv.setTextColor(R.id.w_ram_label, muted)
         rv.setTextColor(R.id.w_ram_days, text)
         rv.setTextColor(R.id.w_ram_date, accent)
+        // How much of the Hijri year has gone, worked out here from the year's own start, so it
+        // keeps counting with the app shut.
+        val yearStart = d?.optLong("hijriYearStartAt", 0L) ?: 0L
+        val yearLen = (d?.optInt("hijriYearLen", 354) ?: 354).coerceAtLeast(1)
+        val gone = if (yearStart > 0L)
+            ((System.currentTimeMillis() - yearStart) / 86400000L).toInt().coerceIn(0, yearLen) else 0
+        rv.setProgressBar(R.id.w_ram_bar, yearLen, gone, false)
+        rv.setTextViewText(R.id.w_ram_elapsed, "مضى ${WidgetData.ar("$gone")} يوم")
+        rv.setTextColor(R.id.w_ram_elapsed, muted)
 
         // ④ the Qur'an player
         val q = d?.optJSONObject("quran")
@@ -815,6 +871,13 @@ object Widgets {
         rv.setTextViewText(R.id.w_q_reciter, q?.optString("reciter", "") ?: "")
         rv.setTextColor(R.id.w_q_surah, text)
         rv.setTextColor(R.id.w_q_reciter, muted)
+        // The bar and its two times: the card says where the recitation is, not only what plays.
+        val qProg = (q?.optInt("progress", 0) ?: 0).coerceIn(0, 100)
+        rv.setProgressBar(R.id.w_q_bar, 100, qProg, false)
+        rv.setTextViewText(R.id.w_q_pos, q?.optString("elapsed", "٠:٠٠") ?: "٠:٠٠")
+        rv.setTextViewText(R.id.w_q_total, q?.optString("total", "٠:٠٠") ?: "٠:٠٠")
+        rv.setTextColor(R.id.w_q_pos, accent)
+        rv.setTextColor(R.id.w_q_total, muted)
         rv.setImageViewResource(R.id.w_q_toggle, if (playing) R.drawable.ic_w_pause else R.drawable.ic_w_play)
         rv.setOnClickPendingIntent(R.id.w_q_toggle, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 21))
         rv.setOnClickPendingIntent(R.id.w_q_next, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_NEXT, 22))

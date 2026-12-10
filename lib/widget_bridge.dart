@@ -304,6 +304,10 @@ Future<void> pushWidgetData({
       },
       // Ramadan, for the card's third face: how many days to the first of the month, and the
       // Gregorian day it lands on, so the widget shows it with the app closed.
+      // The Hijri year's own start and length, so the widget's Ramadan face can count the days
+      // gone by itself instead of freezing on the day the app was last opened.
+      'hijriYearStartAt': hijriYearStart(clockNow()).millisecondsSinceEpoch,
+      'hijriYearLen': hijriYearLength(clockNow()),
       'ramadanIn': daysToRamadan(clockNow()),
       'ramadanDate': ramadanDateLabel(clockNow()),
       // The adhan alarms on the Android side, so the app plays the adhan itself at the level
@@ -397,3 +401,38 @@ String quranClock(int ms) {
   String two(int v) => v < 10 ? '0$v' : '$v';
   return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
 }
+
+/// The instant 1 Muharram of the Hijri year that [day] falls in began, and how many days that
+/// year has: the widget draws the year's own progress from these two without the app running.
+DateTime hijriYearStart(DateTime day) {
+  var d = DateTime(day.year, day.month, day.day);
+  for (var i = 0; i < 400; i++) {
+    final h = HijriCalendar.fromDate(d);
+    if (h.hMonth == 1 && h.hDay == 1) break;
+    d = d.subtract(const Duration(days: 1));
+  }
+  return d;
+}
+
+int hijriYearLength(DateTime day) {
+  var d = DateTime(day.year, day.month, day.day);
+  for (var i = 0; i < 400; i++) {
+    final h = HijriCalendar.fromDate(d);
+    if (i > 0 && h.hMonth == 1 && h.hDay == 1) return i + _hijriDayOfYear(day);
+    d = d.add(const Duration(days: 1));
+  }
+  return 354;
+}
+
+int _hijriDayOfYear(DateTime day) {
+  var d = DateTime(day.year, day.month, day.day);
+  var n = 0;
+  for (var i = 0; i < 400; i++) {
+    final h = HijriCalendar.fromDate(d);
+    if (h.hMonth == 1 && h.hDay == 1) return n;
+    d = d.subtract(const Duration(days: 1));
+    n++;
+  }
+  return 0;
+}
+

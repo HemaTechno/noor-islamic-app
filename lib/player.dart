@@ -1,13 +1,15 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
-
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'quran_audio.dart';
 import 'quran_full.dart';
+import 'reciter_photos.dart';
 import 'widget_bridge.dart';
 
 /// The one recitation player for the whole app: it runs inside a foreground service, so the
@@ -61,6 +63,8 @@ class QuranPlayer extends BaseAudioHandler {
   /// plays: the player's own events only fire when the state changes, not as time passes.
   Timer? _tick;
   String _reciter = reciters.first.id;
+  /// صورة القارئ مكتوبة كملف مرة واحدة، لأن الإشعار بيقراها من مسار مش من الأصول.
+  final Map<String, Uri> _art = {};
 
   QuranPlayer() {
     _p.playbackEventStream.listen(
@@ -75,6 +79,14 @@ class QuranPlayer extends BaseAudioHandler {
       _tick = null;
       if (!on) return;
       _tick = Timer.periodic(const Duration(seconds: 2), (_) => _pushWidget());
+    });
+    // The phone's media card draws its own progress bar, and it can only do that when the
+    // session reports how long the surah is. The item is built before the file is opened, so
+    // the duration is filled in here the moment just_audio knows it.
+    _p.durationStream.listen((d) {
+      final it = mediaItem.value;
+      if (d == null || d <= Duration.zero || it == null || it.duration == d) return;
+      mediaItem.add(it.copyWith(duration: d));
     });
     _p.currentIndexStream.listen((i) {
       final q = queue.value;
@@ -137,6 +149,7 @@ class QuranPlayer extends BaseAudioHandler {
   }) async {
     _reciter = reciter;
     final name = reciters.firstWhere((r) => r.id == reciter, orElse: () => reciters.first).name;
+    final art = await _artFor(reciter);
     final items = <MediaItem>[];
     final sources = <AudioSource>[];
     for (final s in Quran.surahs) {
@@ -150,6 +163,7 @@ class QuranPlayer extends BaseAudioHandler {
         title: s.name,
         artist: name,
         duration: null,
+        artUri: art,
         extras: {'n': s.n, 'reciter': reciter},
       ));
     }
@@ -157,6 +171,27 @@ class QuranPlayer extends BaseAudioHandler {
     mediaItem.add(items[startIndex]);
     await _p.setAudioSources(sources, initialIndex: startIndex, initialPosition: Duration.zero);
     unawaited(_p.play());
+  }
+
+  /// صورة القارئ كمسار ملف: الإشعار وصفحة القفل بيقروا منها الصورة اللي بتظهر جنب اسم السورة.
+  /// اللي مفيش له صورة مرخّصة بيفضل من غير صورة، ومش بنحط صورة من عندنا.
+  Future<Uri?> _artFor(String reciterId) async {
+    if (_art.containsKey(reciterId)) return _art[reciterId];
+    final asset = reciterPhoto(reciterId);
+    if (asset == null) return null;
+    try {
+      final dir = await getTemporaryDirectory();
+      final f = File('${dir.path}/reciter-${reciterId.replaceAll('.', '-')}.jpg');
+      if (!await f.exists()) {
+        final data = await rootBundle.load(asset);
+        await f.writeAsBytes(data.buffer.asUint8List(), flush: true);
+      }
+      final uri = Uri.file(f.path);
+      _art[reciterId] = uri;
+      return uri;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Stops when [d] has passed, even if the app is in the background. Null cancels it.
