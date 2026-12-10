@@ -98,6 +98,7 @@
         <receiver android:name=".IslandReceiver" android:exported="false" />
 
         <!-- The widget's own wake-up: one alarm at the next prayer, plus a re-arm on boot. -->
+        <receiver android:name=".PageReceiver" android:exported="false" />
         <receiver android:name=".WidgetTickReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

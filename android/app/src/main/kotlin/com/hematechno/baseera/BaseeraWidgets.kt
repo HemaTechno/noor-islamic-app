@@ -10,15 +10,20 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.RectF
 import android.os.Build
 import android.view.KeyEvent
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
+import java.util.Calendar
 import java.io.File
 import kotlin.math.cos
 import kotlin.math.max
@@ -73,7 +78,7 @@ object WidgetData {
         return if (h > 0) "باقي $h س $m د" else "باقي $m دقيقة"
     }
 
-    private fun ar(s: String): String {
+    fun ar(s: String): String {
         val d = "٠١٢٣٤٥٦٧٨٩"
         return s.map { c -> if (c.isDigit()) d[c - '0'] else c }.joinToString("")
     }
@@ -263,6 +268,88 @@ private fun layoutFor(font: String, prayer: Boolean): Int = when (font) {
     "ruqaa" -> if (prayer) R.layout.widget_prayer_ruqaa else R.layout.widget_all_ruqaa
     "amiri" -> if (prayer) R.layout.widget_prayer_amiri else R.layout.widget_all_amiri
     else -> if (prayer) R.layout.widget_prayer else R.layout.widget_all
+}
+
+/** The card's own sky. The gradient and the disc follow the clock: rose at dawn, the app's
+ *  green at noon, amber at sunset, deep navy at night, with the sun riding an arc and the moon
+ *  out after dark. Redrawn on every refresh, so it moves through the day on its own. */
+private fun skyBitmap(ctx: Context, l: Look, radiusDp: Int, w: Int = 600, h: Int = 320): Bitmap {
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val density = ctx.resources.displayMetrics.density
+    val radius = radiusDp.toFloat() * density / 2f
+    val path = Path()
+    path.addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), radius, radius, Path.Direction.CW)
+    c.clipPath(path)
+
+    val cal = Calendar.getInstance()
+    val mins = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+    // The four stops of the day, blended by the minute so the colour never jumps.
+    val stops = listOf(
+        Triple(0, 0xFF0A1220.toInt(), 0xFF16202C.toInt()),
+        Triple(4 * 60, 0xFF111A2C.toInt(), 0xFF3B3346.toInt()),
+        Triple(6 * 60, 0xFF23303C.toInt(), 0xFF7C5548.toInt()),
+        Triple(8 * 60, 0xFF17322C.toInt(), 0xFF0F211E.toInt()),
+        Triple(13 * 60, 0xFF1A3A32.toInt(), 0xFF0D1A18.toInt()),
+        Triple(17 * 60, 0xFF2A202C.toInt(), 0xFF3E2A20.toInt()),
+        Triple(19 * 60, 0xFF141A26.toInt(), 0xFF2A2320.toInt()),
+        Triple(21 * 60, 0xFF0B1320.toInt(), 0xFF151F28.toInt()),
+        Triple(24 * 60, 0xFF0A1220.toInt(), 0xFF16202C.toInt())
+    )
+    var top = stops.first().second
+    var bottom = stops.first().third
+    for (i in 0 until stops.size - 1) {
+        val a = stops[i]
+        val b = stops[i + 1]
+        if (mins >= a.first && mins <= b.first) {
+            val f = if (b.first == a.first) 0f else (mins - a.first).toFloat() / (b.first - a.first)
+            top = blend(a.second, b.second, f)
+            bottom = blend(a.third, b.third, f)
+            break
+        }
+    }
+    val alpha = l.alpha.coerceIn(0, 255)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    paint.shader = LinearGradient(0f, 0f, w * 0.35f, h.toFloat(), withAlpha(top, alpha), withAlpha(bottom, alpha), Shader.TileMode.CLAMP)
+    c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+
+    // The sun rides from sunrise to sunset; after dark the moon takes its place, higher up.
+    val daylight = mins in 300..1140
+    val f = if (daylight) (mins - 300) / 840f
+    else (((mins + 1440 - 1200) % 1440) / 600f).coerceIn(0f, 1f)
+    val cx = if (daylight) w * (0.10f + 0.80f * f) else w * (0.12f + 0.14f * f)
+    val cy = if (daylight) h * (0.66f - 0.42f * sin(Math.PI * f).toFloat())
+    else h * (0.18f - 0.05f * sin(Math.PI * f).toFloat())
+    val disc = if (daylight) 0xFFF7DFA6.toInt() else 0xFFDCE6F2.toInt()
+    val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+    glow.shader = RadialGradient(
+        cx, cy, h * 0.30f,
+        intArrayOf(withAlpha(disc, (alpha * 0.16f).toInt()), withAlpha(disc, 0)),
+        floatArrayOf(0f, 1f),
+        Shader.TileMode.CLAMP
+    )
+    c.drawCircle(cx, cy, h * 0.34f, glow)
+    val core = Paint(Paint.ANTI_ALIAS_FLAG)
+    core.color = withAlpha(disc, (alpha * 0.85f).toInt())
+    if (daylight) c.drawCircle(cx, cy, h * 0.045f, core)
+
+    // The card keeps a dark floor under the text whatever the hour.
+    val floor = Paint(Paint.ANTI_ALIAS_FLAG)
+    floor.color = Color.argb((70 * alpha / 255), 0, 0, 0)
+    c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), floor)
+    return bmp
+}
+
+private fun withAlpha(color: Int, alpha: Int): Int =
+    Color.argb(alpha.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
+
+private fun blend(a: Int, b: Int, f: Float): Int {
+    val t = f.coerceIn(0f, 1f)
+    return Color.rgb(
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(),
+        (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt(),
+        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt()
+    )
 }
 
 /**
@@ -577,23 +664,65 @@ object Widgets {
         return rv
     }
 
+    /** Which face the card is showing: 0 the countdown, 1 the Hijri date, 2 Ramadan, 3 the
+     *  Qur'an player. Kept in the widget's own preferences so a tap turns it even when the app
+     *  has not been opened. */
+    fun page(ctx: Context): Int =
+        ctx.getSharedPreferences("widget-page", Context.MODE_PRIVATE).getInt("page", 0) and 3
+
+    fun nextPage(ctx: Context) {
+        val p = (page(ctx) + 1) and 3
+        ctx.getSharedPreferences("widget-page", Context.MODE_PRIVATE).edit().putInt("page", p).apply()
+    }
+
     fun buildAll(ctx: Context): RemoteViews {
         val d = WidgetData.read(ctx)
         val l = Look(d)
-        val rv = RemoteViews(ctx.packageName, layoutFor(l.font, false))
-        val (bmp, photoDrawn) = cardBitmap(ctx, l, l.prayBgHex, l.prayRadius)
+        val rv = RemoteViews(ctx.packageName, R.layout.widget_all)
+        val photo = l.photo
+        val hasPhoto = photo != null && File(photo).exists()
+        val (bmp, photoDrawn) = if (hasPhoto) cardBitmap(ctx, l, l.prayBgHex, l.prayRadius)
+        else Pair(skyBitmap(ctx, l, l.prayRadius), false)
         rv.setImageViewBitmap(R.id.w_bg, bmp)
         val text = textColor(l, photoDrawn)
         val accent = parseColor(l.accentHex, Color.parseColor("#D9B36A"))
-        val times = d?.optJSONObject("times")
-        val nextKey = d?.optString("next", "") ?: ""
-        val mins = d?.optInt("nextIn", 0) ?: 0
+        val muted = 0xFF9FAFA8.toInt()
 
         dates(d, l, rv)
         weather(ctx, d, l, rv)
-        rv.setTextViewText(R.id.w_next_label, WidgetData.label(nextKey))
-        rv.setTextViewText(R.id.w_next_time, d?.optString("nextTime") ?: "--:--")
 
+        // The next prayer is worked out here, from the instants the app left behind, not read
+        // from the payload's own «next»: after the last prayer of the day that field is hours
+        // old, and the card used to sit on a frozen countdown until the app was opened.
+        val fresh = WidgetData.nextNow(d)
+        val nextKey = fresh?.first ?: d?.optString("next", "") ?: ""
+        val nextAt = fresh?.second ?: (d?.optLong("nextAt", 0L) ?: 0L)
+        val nextTime = fresh?.third?.takeIf { it.isNotEmpty() }
+            ?: d?.optString("nextTime") ?: "--:--"
+        val mins = if (nextAt > 0L) ((nextAt - System.currentTimeMillis()) / 60000L).toInt() else 0
+
+        val shown = page(ctx)
+        rv.setViewVisibility(R.id.w_page_now, if (shown == 0) View.VISIBLE else View.GONE)
+        rv.setViewVisibility(R.id.w_page_hijri, if (shown == 1) View.VISIBLE else View.GONE)
+        rv.setViewVisibility(R.id.w_page_ramadan, if (shown == 2) View.VISIBLE else View.GONE)
+        rv.setViewVisibility(R.id.w_page_quran, if (shown == 3) View.VISIBLE else View.GONE)
+
+        // ① the countdown
+        val name = WidgetData.label(nextKey)
+        rv.setTextViewText(
+            R.id.w_now_label,
+            if (name == "الصلاة القادمة") name else "باقي على $name"
+        )
+        rv.setTextColor(R.id.w_now_label, muted)
+        countDown(rv, R.id.w_now_count, nextAt, WidgetData.clockLatin(mins))
+        rv.setTextColor(R.id.w_now_count, text)
+        rv.setTextViewText(R.id.w_now_adhan, "الأذان $nextTime")
+        rv.setTextColor(R.id.w_now_adhan, accent)
+
+        // The day's five: name, icon and time, in the app's own order, the next one lit.
+        val times = d?.optJSONObject("times")
+        val todayMs = d?.optJSONObject("timesMs")
+        val tomorrowMs = d?.optJSONObject("timesTomorrow")
         val cols = listOf(
             Triple("fajr", R.id.w_col_fajr, R.id.w_fajr),
             Triple("dhuhr", R.id.w_col_dhuhr, R.id.w_dhuhr),
@@ -608,6 +737,13 @@ object Widgets {
             "maghrib" to R.id.w_icon_maghrib,
             "isha" to R.id.w_icon_isha
         )
+        val names = mapOf(
+            "fajr" to R.id.w_name_fajr,
+            "dhuhr" to R.id.w_name_dhuhr,
+            "asr" to R.id.w_name_asr,
+            "maghrib" to R.id.w_name_maghrib,
+            "isha" to R.id.w_name_isha
+        )
         val kinds = mapOf(
             "fajr" to "sunrise",
             "dhuhr" to "sun",
@@ -621,25 +757,83 @@ object Widgets {
                 continue
             }
             val isNext = key == nextKey
-            val value = if (isNext && l.countdown) WidgetData.shortCountdown(mins) else times?.optString(key) ?: "--:--"
+            val todayAt = todayMs?.optJSONObject(key)?.optLong("ms", 0L) ?: 0L
+            // After isha the next fajr is tomorrow's: show tomorrow's time, not a stale one.
+            val value = if (isNext && todayAt in 1L until System.currentTimeMillis())
+                tomorrowMs?.optJSONObject(key)?.optString("label", "")
+                    ?.takeIf { it.isNotEmpty() } ?: times?.optString(key, "--:--")
+            else times?.optString(key, "--:--") ?: "--:--"
             rv.setTextViewText(valueId, value)
-            rv.setTextColor(valueId, if (isNext && l.highlight) accent else text)
+            rv.setTextColor(valueId, if (isNext) accent else text)
+            names[key]?.let { rv.setTextColor(it, if (isNext) accent else muted) }
             val iconId = icons[key]
             if (iconId != null && l.iconsOn()) {
-                rv.setImageViewBitmap(iconId, iconBitmap(ctx, kinds[key] ?: "sun", l.iconColor(), 13))
+                rv.setViewVisibility(iconId, View.VISIBLE)
+                rv.setImageViewBitmap(
+                    iconId,
+                    iconBitmap(ctx, kinds[key] ?: "sun", if (isNext) accent else muted, 11)
+                )
             } else if (iconId != null) {
                 rv.setViewVisibility(iconId, View.GONE)
             }
         }
 
-        rv.setTextViewText(R.id.w_wird, d?.optString("wird") ?: "")
-        rv.setTextColor(R.id.w_next_label, text)
-        rv.setTextColor(R.id.w_next_time, text)
-        rv.setTextColor(R.id.w_hijri, parseColor(l.textHex, TEXT_FALLBACK))
-        rv.setTextColor(R.id.w_city, parseColor(l.textHex, TEXT_FALLBACK))
-        rv.setTextColor(R.id.w_wird, accent)
-        rv.setOnClickPendingIntent(R.id.w_root, openApp(ctx))
+        // ② the Hijri date, big
+        rv.setTextViewText(R.id.w_hijri_big, d?.optString("hijri") ?: "")
+        rv.setTextViewText(
+            R.id.w_hijri_greg,
+            listOfNotNull(
+                d?.optString("greg")?.takeIf { it.isNotEmpty() },
+                d?.optString("city")?.takeIf { it.isNotEmpty() }
+            ).joinToString(" · ")
+        )
+        rv.setTextColor(R.id.w_hijri_big, accent)
+        rv.setTextColor(R.id.w_hijri_greg, muted)
+
+        // ③ the countdown to Ramadan
+        val ramIn = d?.optInt("ramadanIn", -1) ?: -1
+        if (ramIn >= 0) {
+            rv.setTextViewText(R.id.w_ram_label, if (ramIn == 0) "رمضان كريم" else "باقي على رمضان")
+            rv.setTextViewText(
+                R.id.w_ram_days,
+                if (ramIn == 0) "الشهر الكريم" else if (ramIn == 1) "يوم واحد" else "${WidgetData.ar("$ramIn")} يوم"
+            )
+            rv.setTextViewText(R.id.w_ram_date, d?.optString("ramadanDate") ?: "")
+        } else {
+            rv.setTextViewText(R.id.w_ram_label, "باقي على رمضان")
+            rv.setTextViewText(R.id.w_ram_days, "--")
+            rv.setTextViewText(R.id.w_ram_date, "")
+        }
+        rv.setTextColor(R.id.w_ram_label, muted)
+        rv.setTextColor(R.id.w_ram_days, text)
+        rv.setTextColor(R.id.w_ram_date, accent)
+
+        // ④ the Qur'an player
+        val q = d?.optJSONObject("quran")
+        val playing = q?.optBoolean("playing", false) ?: false
+        rv.setTextViewText(R.id.w_q_surah, q?.optString("title", "سورة الكهف") ?: "سورة الكهف")
+        rv.setTextViewText(R.id.w_q_reciter, q?.optString("reciter", "") ?: "")
+        rv.setTextColor(R.id.w_q_surah, text)
+        rv.setTextColor(R.id.w_q_reciter, muted)
+        rv.setImageViewResource(R.id.w_q_toggle, if (playing) R.drawable.ic_w_pause else R.drawable.ic_w_play)
+        rv.setOnClickPendingIntent(R.id.w_q_toggle, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 21))
+        rv.setOnClickPendingIntent(R.id.w_q_next, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_NEXT, 22))
+        rv.setOnClickPendingIntent(R.id.w_q_prev, mediaButton(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS, 23))
+
+        // A tap on the card turns to the next face.
+        rv.setOnClickPendingIntent(R.id.w_root, nextPageIntent(ctx))
+
+        if (nextAt > 0L) WidgetTick.arm(ctx, nextAt)
+        WidgetTick.armQuarter(ctx)
         return rv
+    }
+
+    /** A tap anywhere on the card that is not a button: turn to the next face and redraw. */
+    fun nextPageIntent(ctx: Context): PendingIntent {
+        val i = Intent(ctx, PageReceiver::class.java)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+        return PendingIntent.getBroadcast(ctx, 71, i, flags)
     }
 
     /** A widget button is a media button: the audio service already listens for those, so the
@@ -923,6 +1117,17 @@ object Widgets {
         // The standing notification is part of the same state: keep it in step.
         try {
             PrayerNotif.updateStatus(ctx)
+        } catch (_: Throwable) {
+        }
+    }
+}
+
+/** Turns the card to its next face. A plain receiver, so it runs with the app closed. */
+class PageReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent?) {
+        try {
+            Widgets.nextPage(ctx)
+            Widgets.refreshAll(ctx)
         } catch (_: Throwable) {
         }
     }

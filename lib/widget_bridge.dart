@@ -7,7 +7,10 @@ import 'net.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'location.dart';
+import 'package:hijri/hijri_calendar.dart';
+
 import 'prayer.dart';
+import 'util.dart';
 import 'settings.dart' hide fardKeys;
 import './clock.dart';
 
@@ -124,6 +127,40 @@ const _cityEn = {
   'شرم الشيخ': 'Sharm El Sheikh',
   'موقعك الحالي': 'Your location',
 };
+
+
+/// How many days to the first of Ramadan, counted from today: 0 on the first day itself, and
+/// -1 if the calendar could not answer. The widget's third face counts this down.
+int daysToRamadan(DateTime now) {
+  try {
+    var d = DateTime(now.year, now.month, now.day);
+    for (var i = 0; i < 400; i++) {
+      final h = HijriCalendar.fromDate(d);
+      if (h.hMonth == 9 && h.hDay == 1) return i;
+      d = d.add(const Duration(days: 1));
+    }
+  } catch (_) {}
+  return -1;
+}
+
+/// «١ رمضان ١٤٤٨ هـ · ١٨ فبراير» — the first of Ramadan as the app writes dates.
+String ramadanDateLabel(DateTime now) {
+  const months = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  ];
+  try {
+    var d = DateTime(now.year, now.month, now.day);
+    for (var i = 0; i < 400; i++) {
+      final h = HijriCalendar.fromDate(d);
+      if (h.hMonth == 9 && h.hDay == 1) {
+        return '١ رمضان ${ar('${h.hYear}')} هـ · ${ar('${d.day}')} ${months[d.month - 1]}';
+      }
+      d = d.add(const Duration(days: 1));
+    }
+  } catch (_) {}
+  return '';
+}
 
 /// The next seven days of adhan instants, which prayer and which recording, so the Android side
 /// can wake at each one and play it through the app's own player. A week is the same reach the
@@ -265,6 +302,10 @@ Future<void> pushWidgetData({
       'times': {
         for (final k in fardKeys) k: fmtTime(today[k]),
       },
+      // Ramadan, for the card's third face: how many days to the first of the month, and the
+      // Gregorian day it lands on, so the widget shows it with the app closed.
+      'ramadanIn': daysToRamadan(clockNow()),
+      'ramadanDate': ramadanDateLabel(clockNow()),
       // The adhan alarms on the Android side, so the app plays the adhan itself at the level
       // chosen in the settings even with the app shut.
       'adhan': adhanPlan(clockNow()),
