@@ -17,6 +17,8 @@ import '../reciter_photos.dart';
 import '../quran_full.dart';
 import '../theme.dart';
 import '../util.dart';
+import '../voice_nav.dart';
+import '../voice_sheet.dart';
 import '../widgets.dart';
 import '../clock.dart';
 import '../quran_data.dart' as qd;
@@ -163,6 +165,22 @@ class _QuranAudioViewState extends State<QuranAudioView> {
     });
     final p = await SharedPreferences.getInstance();
     await p.setStringList('quran-favs', _favs.map((e) => '$e').toList());
+  }
+
+  /// «شغّل سورة الكهف» أو «سورة يس للحصري»: المايك بيسمع على الجهاز وبيشغّل السورة،
+  /// وبيغيّر القارئ لو اسمه اتقال.
+  Future<void> _voice() async {
+    HapticFeedback.selectionClick();
+    final p = await askVoice<PlayTarget>(
+      context,
+      t: widget.t,
+      parse: parsePlayCommand,
+      hint: 'شغّل سورة الكهف · سورة يس للحصري',
+    );
+    if (p == null || !mounted) return;
+    if (p.reciterId != null && p.reciterId != _reciter) _setReciter(p.reciterId!);
+    _toast(p.label);
+    await _play(p.surah);
   }
 
   Future<void> _play(int n) async {
@@ -443,7 +461,40 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: t.text, fontSize: 20, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
-                  Text(_recName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.gold, fontSize: 13.5)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(_recName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: t.gold, fontSize: 13.5)),
+                      ),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _voice,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: t.gold.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: t.gold.withValues(alpha: 0.45)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              AppIcon('mic', size: 14, color: t.gold),
+                              const SizedBox(width: 5),
+                              Text('قول',
+                                  style: TextStyle(
+                                      color: t.gold,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,

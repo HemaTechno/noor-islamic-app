@@ -1,3 +1,4 @@
+import 'quran_audio.dart';
 import 'quran_full.dart';
 
 /// ما يفهمه المايك في المصحف: «سورة كذا»، «سورة كذا آية كذا»، «صفحة كذا»، «الجزء كذا».
@@ -374,4 +375,58 @@ VoiceTarget? parseVoiceCommand(String said, {Map<int, int>? juzPages}) {
     return VoiceTarget(n, 'صفحة ${arDigits(n)}');
   }
   return null;
+}
+
+
+/// اللي المايك بيطلبه في التلاوة: سورة (وربما قارئ معيّن).
+class PlayTarget {
+  final int surah;
+  final String? reciterId;
+  final String label;
+  const PlayTarget(this.surah, this.reciterId, this.label);
+}
+
+String _stripAl(String w) => w.startsWith('ال') && w.length > 3 ? w.substring(2) : w;
+
+/// أسماء مش بتفرّق قارئ عن قارئ.
+const _reciterNoise = {'محمد', 'احمد', 'علي', 'عبد', 'رحمن', 'بن', 'ابن', 'صمد'};
+
+/// القارئ اللي اتسمّى: بنقارن كلمات اسمه (من غير «محمد» و«عبد» و«ال») بكلامه.
+Reciter? matchReciter(String said) {
+  final w = _words(said)
+      .map(_stripAl)
+      .map((x) => x.startsWith('لل') && x.length > 4 ? x.substring(2) : x)
+      .map((x) => x.startsWith('ل') && x.length > 4 ? x.substring(1) : x)
+      .toList();
+  Reciter? best;
+  var bestLen = 0;
+  for (final r in reciters) {
+    final rw = _words(r.name).map(_stripAl).where((x) => x.length >= 4).toList();
+    for (final cand in rw) {
+      if (_reciterNoise.contains(cand)) continue;
+      for (final u in w) {
+        final hit = u == cand ||
+            (cand.length >= 5 && u.length >= 5 && (u.contains(cand) || cand.contains(u))) ||
+            (cand.length >= 5 && (u.length - cand.length).abs() <= 1 && _lev(u, cand) <= 1);
+        if (hit && cand.length > bestLen) {
+          best = r;
+          bestLen = cand.length;
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/// «شغّل سورة الكهف» و«الكهف للعجمي» في التلاوة.
+PlayTarget? parsePlayCommand(String said) {
+  final s = normAr(said);
+  if (s.isEmpty) return null;
+  final surah = matchSurah(said);
+  if (surah == null) return null;
+  final r = matchReciter(said);
+  final label = r == null
+      ? 'سورة ${_plain(surah.shortName)}'
+      : 'سورة ${_plain(surah.shortName)} — ${r.name}';
+  return PlayTarget(surah.n, r?.id, label);
 }

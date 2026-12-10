@@ -75,6 +75,24 @@ void main() {
     }
   });
 
+  test('«شغّل سورة الكهف» في التلاوة', () {
+    final t = parsePlayCommand('شغّل سورة الكهف');
+    expect(t, isNotNull);
+    expect(t!.surah, 18);
+    expect(t.reciterId, null);
+  });
+
+  test('القارئ بيتعرف من كلامه', () {
+    expect(matchReciter('سورة الكهف للعجمي')?.id, 'ar.ahmedalajmi');
+    expect(matchReciter('سورة يس للحصري')?.id, 'mq.husary');
+    expect(matchReciter('سورة الملك للسديس')?.id, 'mq.sudais');
+    expect(matchReciter('سورة الرحمن')?.id, null);
+    final t = parsePlayCommand('شغّل سورة يس للشريم');
+    expect(t!.surah, 36);
+    expect(t.reciterId, 'mq.shuraim');
+    expect(t.label, contains('الشريم'));
+  });
+
   test('الكلام اللي مفيهوش حاجة مفهومة بيرجع null', () {
     expect(parseVoiceCommand('افتح اليوتيوب'), null);
     expect(parseVoiceCommand(''), null);

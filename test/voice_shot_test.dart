@@ -10,6 +10,8 @@ import 'package:baseera/audio.dart';
 import 'package:baseera/mushaf_lines.dart';
 import 'package:baseera/quran_full.dart';
 import 'package:baseera/screens/quran.dart';
+import 'package:baseera/screens/quran_audio_view.dart';
+import 'package:baseera/widgets.dart';
 import 'package:baseera/theme.dart';
 import 'package:baseera/voice.dart';
 
@@ -135,6 +137,40 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await expectLater(
         find.byType(MaterialApp), matchesGoldenFile('goldens/voice_sheet_phone.png'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('المايك في التلاوة', (tester) async {
+    SharedPreferences.setMockInitialValues({'quran-reciter': 'mq.husary'});
+    final t = themeById('nest');
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.padding = FakeViewPadding.zero;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+          fontFamily: 'UI',
+          useMaterial3: true,
+          brightness: Brightness.dark,
+          splashFactory: NoSplash.splashFactory),
+      builder: (ctx, c) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: MediaQuery(
+            data: MediaQuery.of(ctx).copyWith(textScaler: const TextScaler.linear(1)),
+            child: c!),
+      ),
+      home: AppBackground(t: t, child: QuranAudioView(t: t)),
+    ));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    voiceTestError = 'no_pack';
+    await tester.tap(find.text('قول'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('شغّل سورة الكهف'), findsOneWidget);
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/voice_sheet_tilawa.png'));
     await tester.pumpAndSettle();
   });
 

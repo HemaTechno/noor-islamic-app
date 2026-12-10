@@ -1,7 +1,8 @@
 # صور القراء — المصدر والترخيص
 
-كل صورة هنا من ويكيميديا كومنز وبترخيص يسمح بالاستخدام (CC أو ملكية عامة).
-الصور اتقصّت مربّعة ٣٢٠×٣٢٠ واتحوّلت JPEG للتطبيق، ورابط الأصل تحت.
+تلاتاشر صورة من ويكيميديا كومنز بترخيص يسمح بالاستخدام (CC أو ملكية عامة)،
+وستة صور من صفحة كل قارئ على موقع ar.assabile.com — دي مش بترخيص حر، وحطّها
+صاحب التطبيق بطلبه. كل الصور اتقصّت مربّعة واتحوّلت JPEG للتطبيق، ورابط الأصل تحت.
 
 | القارئ | الملف | الترخيص | المؤلف | الأصل |
 |---|---|---|---|---|
@@ -12,9 +13,18 @@
 | محمد جبريل | `assets/reciters/mq.jibreel.jpg` | CC BY 3.0 | Alhidaya Croydon | https://commons.wikimedia.org/wiki/File%3AQari_Muhammad_Jebril%2C_Ramadan_2019.png |
 | علي الحذيفي | `assets/reciters/mq.hudhaify.jpg` | CC BY 3.0 | آيات | https://commons.wikimedia.org/wiki/File%3AAli_al-Hudhayfi.jpg |
 
-## قراء لسه مفيش لهم صورة حرّة
+## صور مش بترخيص حر (بطلب صاحب التطبيق)
 
-دول اتفحصوا على ويكيميديا كومنز (عربي وإنجليزي) ومفيش لهم صورة بترخيص يسمح:
-عبد الله بصفر، هاني الرفاعي، أبو بكر الشاطري، محمد أيوب، إدريس أبكر، محمد اللحيدان.
-التطبيق بيعرض لهم أيقونة شخص بدل صورة. مينفعش نحط صورة من غير حق استخدامها،
-وصورة غلط لشيخ تاني أسوأ من مفيش صورة.
+دول مالهمش صورة على ويكيميديا كومنز بترخيص يسمح، فالصورة جاية من صفحة القارئ على
+ar.assabile.com. المصدر مكتوب لكل واحد، ومفيش أي ترخيص حر عليهم:
+
+| القارئ | الملف | المصدر |
+|---|---|---|
+| عبد الله بصفر | `assets/reciters/ar.abdullahbasfar.jpg` | https://ar.assabile.com/abdullah-ibn-ali-basfar |
+| هاني الرفاعي | `assets/reciters/mq.rifai.jpg` | https://ar.assabile.com/hani-ar-rifai |
+| أبو بكر الشاطري | `assets/reciters/mq.shatri.jpg` | https://ar.assabile.com/abu-bakr-al-shatri |
+| محمد أيوب | `assets/reciters/mq.ayyub.jpg` | https://ar.assabile.com/muhammad-ayyub |
+| إدريس أبكر | `assets/reciters/mq.abkar.jpg` | https://ar.assabile.com/idris-abkar |
+| محمد اللحيدان | `assets/reciters/mq.luhaidan.jpg` | https://ar.assabile.com/muhammad-al-luhaidan |
+
+لو أي صورة من دول اترفعت على متجر أو اتوزّعت للعامة، لازم ترخيصها يتظبط الأول.
