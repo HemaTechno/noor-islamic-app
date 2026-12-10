@@ -160,10 +160,22 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (adhanShowing && event.action == KeyEvent.ACTION_DOWN &&
-            (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+        val vol = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+            event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+        if (vol && event.action == KeyEvent.ACTION_DOWN &&
+            (adhanShowing || AdhanService.sounding)
         ) {
+            // زرار الصوت بيكتم الأذان أو الإقامة. لو الشاشة مفتوحة بتقفل نفسها، ولو مقفولة
+            // الصوت بيتوقف على طول — قبل كده كان بيتوقف بس لو الشاشة مفتوحة.
             adhanChannel?.invokeMethod("stopped", null)
+            if (!adhanShowing) {
+                try {
+                    startService(
+                        Intent(this, AdhanService::class.java).setAction(AdhanService.ACTION_STOP)
+                    )
+                } catch (_: Throwable) {
+                }
+            }
             return true
         }
         return super.dispatchKeyEvent(event)

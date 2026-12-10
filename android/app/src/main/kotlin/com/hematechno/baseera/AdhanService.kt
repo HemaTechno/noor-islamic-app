@@ -29,6 +29,12 @@ class AdhanService : Service() {
         const val NOTIF_ID = 704
         const val ACTION_STOP = "com.hematechno.baseera.adhan.STOP"
         const val ACTION_VOLUME = "com.hematechno.baseera.adhan.VOLUME"
+
+        /// هل الأذان أو الإقامة شغالين دلوقتي؟ بيتسأل في مفتاح الصوت، عشان الزرار يكتم
+        /// حتى لو شاشة الأذان اتقفلت والتطبيق لسه شغال.
+        @Volatile
+        var sounding: Boolean = false
+            private set
         private const val FADE_MS = 2200L
         private const val PREVIEW_MS = 20000L
 
@@ -192,6 +198,7 @@ class AdhanService : Service() {
         }
         try {
             p.start()
+            sounding = true
         } catch (_: Throwable) {
             silence()
             stopSelf()
@@ -214,6 +221,7 @@ class AdhanService : Service() {
     }
 
     private fun silence() {
+        sounding = false
         handler.removeCallbacksAndMessages(null)
         mp?.let {
             try {
