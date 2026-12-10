@@ -610,6 +610,10 @@ typedef _AyahRange = ({int surah, int ayah, int start, int end, String text, Str
 /// Leading of one printed line, as a multiple of the type size: the ratio the page is laid
 /// out with, used for the line box and for working out how large the type can be.
 const double _lineHeight = 1.3;
+
+/// لما السطر بيتكسّر، السطر الواحد بياخد مسافة أكبر من مسافة المطبعة: خط أميري قرأن
+/// بيسيب الحركات فوق وتحت الحرف، ولو المسافة 1.55 الحركات بتقع على السطر اللي جنبه.
+const double _wrapLineBox = 2.05;
 const double _lineBox = 1.55;
 
 class _MushafPageState extends State<_MushafPage> {
@@ -844,7 +848,7 @@ class _MushafPageState extends State<_MushafPage> {
           maxLines: wrap ? null : 1,
           softWrap: wrap,
           strutStyle: wrap
-              ? StrutStyle(fontSize: fs, height: _lineBox, forceStrutHeight: true)
+              ? StrutStyle(fontSize: fs, height: _wrapLineBox, forceStrutHeight: true)
               : null,
           // لما السطر بيتكسّر، كل سطر مرئي بياخد نفس المسافة اللي المطبعة بتدّيها للسطر
           // (1.55) عشان الحركات متقعش على السطر اللي تحته. السطر الواحد بيفضل على 1.3
@@ -853,7 +857,7 @@ class _MushafPageState extends State<_MushafPage> {
               fontFamily: 'AmiriQuran',
               color: ink,
               fontSize: fs,
-              height: wrap ? _lineBox : _lineHeight),
+              height: wrap ? _wrapLineBox : _lineHeight),
         ),
       ),
     );
