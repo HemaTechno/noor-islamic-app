@@ -25,6 +25,7 @@ object PrayerNotif {
     const val STATUS_ID = 800
     const val IQAMA_ID = 801
     const val ADHAN_ID = 802
+    const val IQAMA_NOW_ID = 803
 
     private fun mgr(ctx: Context) =
         ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -218,6 +219,56 @@ object PrayerNotif {
                 .setAutoCancel(true)
             if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(10 * 60_000L)
             m.notify(ADHAN_ID, b.build())
+        } catch (_: Throwable) {
+        }
+    }
+
+    /// The iqama itself, at its minute: a high-importance card that takes the lock screen and
+    /// carries a way to stop the sound. The countdown card alone only counted, so the iqama
+    /// never announced itself.
+    fun iqamaNow(ctx: Context, prayer: String, loud: Boolean) {
+        try {
+            val m = mgr(ctx)
+            channels(ctx)
+            val full = PendingIntent.getActivity(
+                ctx,
+                831,
+                Intent(ctx, MainActivity::class.java).putExtra("iqamaOpen", 1),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val stop = PendingIntent.getService(
+                ctx,
+                832,
+                Intent(ctx, AdhanService::class.java).setAction(AdhanService.ACTION_STOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val title = if (prayer.isEmpty()) "الإقامة" else "الإقامة · صلاة $prayer"
+            val b = if (Build.VERSION.SDK_INT >= 26) {
+                Notification.Builder(ctx, IQAMA_CHANNEL)
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(ctx)
+            }
+            b.setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(title)
+                .setContentText("حان وقت الإقامة")
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setFullScreenIntent(full, true)
+                .setContentIntent(full)
+                .setAutoCancel(true)
+                .addAction(
+                    Notification.Action.Builder(
+                        android.graphics.drawable.Icon.createWithResource(
+                            ctx,
+                            R.drawable.ic_notification
+                        ),
+                        "إيقاف",
+                        stop
+                    ).build()
+                )
+            if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(5 * 60_000L)
+            m.notify(IQAMA_NOW_ID, b.build())
         } catch (_: Throwable) {
         }
     }

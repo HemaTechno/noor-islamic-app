@@ -267,6 +267,12 @@ class MainActivity : AudioServiceActivity() {
                 when (call.method) {
                     "refresh" -> {
                         Widgets.refreshAll(this)
+                        // The fresh payload carries the iqama plan, so the alarms are re-armed
+                        // here: every app open, every settings change, every launch.
+                        try {
+                            IqamaAlarm.arm(this)
+                        } catch (_: Throwable) {
+                        }
                         result.success(true)
                     }
                     "pin" -> result.success(pin(call.argument<String>("provider")))

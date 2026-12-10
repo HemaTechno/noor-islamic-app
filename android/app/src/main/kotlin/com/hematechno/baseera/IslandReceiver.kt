@@ -26,7 +26,27 @@ fun Island.arm(ctx: Context) {
     val every = ctx.getSharedPreferences("baseera_island", Context.MODE_PRIVATE)
         .getLong("every_ms", 0L)
     if (every <= 0L) return
-    mgr.setInexactRepeating(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + every, every, pi)
+    val at = SystemClock.elapsedRealtime() + every
+    // One exact wake-up at a time, re-armed by the receiver after each pill. An inexact repeat
+    // is deferred by Doze and dropped outright by the aggressive ROMs, which is exactly how the
+    // pill went missing on his phone.
+    try {
+        mgr.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
+    } catch (_: SecurityException) {
+        try {
+            mgr.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
+        } catch (_: Throwable) {
+        }
+    } catch (_: Throwable) {
+    }
+}
+
+/// After a reboot the alarms are gone. The pill was never re-armed, so it stayed silent until
+/// the app was opened again.
+fun Island.rearmIfOn(ctx: Context) {
+    val every = ctx.getSharedPreferences("baseera_island", Context.MODE_PRIVATE)
+        .getLong("every_ms", 0L)
+    if (every > 0L) Island.arm(ctx)
 }
 
 fun Island.disarm(ctx: Context) {

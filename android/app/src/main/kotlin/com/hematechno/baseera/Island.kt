@@ -46,11 +46,20 @@ object Island {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .build()
-        mgr.notify(ID + (index % 100), n)
+        // One id for every pill: the new one replaces the old instead of stacking a hundred
+        // stale pills in the shade.
+        mgr.notify(ID, n)
     }
 
     fun hide(ctx: Context) {
         val mgr = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        mgr.cancelAll()
+        // Only our own pills. This used to be cancelAll(), which also wiped the adhan, the
+        // iqama and the standing prayer card.
+        for (i in 0 until 100) {
+            try {
+                mgr.cancel(ID + i)
+            } catch (_: Throwable) {
+            }
+        }
     }
 }

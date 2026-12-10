@@ -409,6 +409,14 @@ class BootReceiver : android.content.BroadcastReceiver() {
         } catch (_: Throwable) {
         }
         try {
+            IqamaAlarm.arm(ctx)
+        } catch (_: Throwable) {
+        }
+        try {
+            Island.rearmIfOn(ctx)
+        } catch (_: Throwable) {
+        }
+        try {
             Widgets.refreshAll(ctx)
         } catch (_: Throwable) {
         }

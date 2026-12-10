@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'location.dart';
 import 'prayer.dart';
 import 'theme.dart';
 import 'settings.dart';
@@ -120,6 +122,17 @@ class Notify {
 
   static AndroidFlutterLocalNotificationsPlugin? get _android =>
       _p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+
+  /// How many notifications the phone is actually holding for us. A screen can say it
+  /// scheduled a week of reminders; this is what the system kept.
+  static Future<int> pendingCount() async {
+    try {
+      final list = await _p.pendingNotificationRequests();
+      return list.length;
+    } catch (_) {
+      return 0;
+    }
+  }
 
   static Future<void> askPermission() async {
     try {
@@ -370,6 +383,117 @@ class Notify {
     }
   }
 
+  static Timer? _planTimer;
+
+  /// Settings screens call this after any change. It waits a moment and re-plans once, so a
+  /// slider drag or a run of toggles costs one pass instead of one per tap.
+  static void replanSoon() {
+    _planTimer?.cancel();
+    _planTimer = Timer(const Duration(milliseconds: 700), () {
+      replan();
+    });
+  }
+
+  /// Rebuilds the whole plan from the settings as they are right now. The plan used to be
+  /// built only at launch, so a reminder switched on in the evening never fired until the app
+  /// was opened again.
+  static Future<void> replan() async {
+    try {
+      await Loc.refresh();
+      await reschedule(SettingsStore.current, Loc.lat, Loc.lon, done: await loadDoneMap());
+    } catch (e) {
+      _note('replan', e);
+    }
+  }
+
+  /// The adhkar and dhikr reminders from المنبهات. They were saved, shown and never turned
+  /// into a notification: the whole section did nothing on the phone.
+  static Future<void> _scheduleReminders(Settings s, DateTime now, int days) async {
+    final r = s.reminders;
+
+    Future<void> daily(int base, ClockReminder c, String title, String body,
+        {bool fridaysOnly = false}) async {
+      if (!c.on) return;
+      for (var i = 0; i < days; i++) {
+        final d = now.add(Duration(days: i));
+        if (fridaysOnly && d.weekday != DateTime.friday) continue;
+        final at0 = DateTime(d.year, d.month, d.day, c.hour, c.minute);
+        if (!at0.isAfter(now)) continue;
+        try {
+          await _sched(
+              id: base + i, title: title, body: body, at: at0, details: _reminderDetails);
+        } catch (e) {
+          _note('reminder $base', e);
+        }
+      }
+    }
+
+    await daily(3000, r.morning, 'أذكار الصباح', 'وقت أذكار الصباح · حصن المسلم');
+    await daily(3020, r.evening, 'أذكار المساء', 'وقت أذكار المساء · حصن المسلم');
+    await daily(3040, r.sleep, 'أذكار النوم', 'اقفل يومك بأذكار النوم');
+    await daily(3060, r.khatma, 'وردك من القرآن', 'لسه ما قريتش وردك النهاردة');
+    await daily(3080, r.kahf, 'سورة الكهف', 'النهاردة جمعة · وقت سورة الكهف',
+        fridaysOnly: true);
+    await daily(3100, r.wird, 'ورد البصيرة اليومي', 'وقت وردك اليومي');
+
+    /// A reminder every N minutes inside the hours it is allowed to fire.
+    Future<void> everyN(int base, int everyMin, int fromH, int toH, int cap, String title,
+        String body) async {
+      if (everyMin < 5) return;
+      for (var i = 0; i < days; i++) {
+        final d = now.add(Duration(days: i));
+        var k = 0;
+        for (var m = fromH * 60; m <= toH * 60 && k < cap; m += everyMin) {
+          final at0 = DateTime(d.year, d.month, d.day).add(Duration(minutes: m));
+          if (!at0.isAfter(now)) continue;
+          try {
+            await _sched(
+                id: base + i * 60 + k,
+                title: title,
+                body: body,
+                at: at0,
+                details: _reminderDetails);
+            k++;
+          } catch (e) {
+            _note('reminder $base', e);
+            break;
+          }
+        }
+      }
+    }
+
+    if (r.salawat.on) {
+      await everyN(4000, r.salawat.everyMin, r.salawat.from, r.salawat.to, 50,
+          'صلي على النبي ﷺ', 'الصلاة على النبي ﷺ · ذكر خفيف');
+    }
+    if (r.istighfar.on) {
+      await everyN(4500, r.istighfar.everyMin, 6, 23, 50, 'استغفر الله', 'ذكر قصير في وقتك');
+    }
+
+    // صيام الاثنين والخميس: the reminder lands the evening before, when the intention matters.
+    if (r.sunnahFast) {
+      for (var i = 0; i < days; i++) {
+        final tomorrow = now.add(Duration(days: i + 1));
+        if (tomorrow.weekday != DateTime.monday && tomorrow.weekday != DateTime.thursday) {
+          continue;
+        }
+        final at0 = DateTime(now.add(Duration(days: i)).year,
+            now.add(Duration(days: i)).month, now.add(Duration(days: i)).day, 21, 0);
+        if (!at0.isAfter(now)) continue;
+        try {
+          await _sched(
+              id: 5000 + i,
+              title: 'صيام بكرة',
+              body: 'بكرة يوم صيام سنة، لو حابب',
+              at: at0,
+              details: _reminderDetails);
+        } catch (e) {
+          _note('reminder fast', e);
+        }
+      }
+    }
+  }
+
   static Future<void> reschedule(Settings s, double lat, double lon,
       {int days = 7, Map<String, bool> done = const {}}) async {
     if (!ready) return;
@@ -438,6 +562,11 @@ class Notify {
           _note('schedule $k', e);
         }
       }
+    }
+    try {
+      await _scheduleReminders(s, now, days);
+    } catch (e) {
+      _note('reminders', e);
     }
     // cancelAll took the standing notification with it; it goes back on the same screen.
     await restoreStatus();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../alarm_doctor.dart';
+import '../notifications.dart';
 import '../icons.dart';
 import '../util.dart';
 import '../theme.dart';
@@ -22,6 +23,7 @@ class AlarmDoctorScreen extends StatefulWidget {
 
 class _AlarmDoctorScreenState extends State<AlarmDoctorScreen> {
   AlarmInfo? _info;
+  int? _pending;
   bool _busy = false;
   String _said = '';
 
@@ -33,8 +35,12 @@ class _AlarmDoctorScreenState extends State<AlarmDoctorScreen> {
 
   Future<void> _load() async {
     final i = await AlarmDoctor.state();
+    final n = await Notify.pendingCount();
     if (!mounted) return;
-    setState(() => _info = i);
+    setState(() {
+      _info = i;
+      _pending = n;
+    });
   }
 
   Future<void> _do(Future<void> Function() f, String said) async {
@@ -50,6 +56,26 @@ class _AlarmDoctorScreenState extends State<AlarmDoctorScreen> {
   }
 
   static String _two(int n) => n.toString().padLeft(2, '0');
+
+  Widget _line(AppTheme t, String label, String value, {required bool ok}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: ok ? t.primary : t.muted,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(value, style: TextStyle(color: ok ? t.text : t.muted, fontSize: 12.5)),
+            const Spacer(),
+            Text(label, style: TextStyle(color: t.muted, fontSize: 12)),
+          ],
+        ),
+      );
 
   String _clock(DateTime d) => ar('${_two(d.hour)}:${_two(d.minute)}');
 
@@ -289,6 +315,41 @@ class _AlarmDoctorScreenState extends State<AlarmDoctorScreen> {
                         ),
                       ),
                   ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Section('الإقامة والأذكار', icon: 'heart', t: t),
+          Glass(
+            t: t,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _line(
+                    t,
+                    'الإقامة الجاية',
+                    i?.iqamaNext == null
+                        ? 'مش مجدولة'
+                        : '${_day(i!.iqamaNext!)} ${_clock(i.iqamaNext!)}',
+                    ok: i?.iqamaNext != null,
+                  ),
+                  _line(
+                    t,
+                    'الأذكار الخفيفة (الأيس لاند)',
+                    (i?.islandEveryMin ?? 0) == 0
+                        ? 'مقفولة من الإعدادات'
+                        : 'كل ${ar('${i!.islandEveryMin}')} دقيقة',
+                    ok: (i?.islandEveryMin ?? 0) > 0,
+                  ),
+                  _line(
+                    t,
+                    'منبهات محجوزة في الموبايل',
+                    _pending == null ? '—' : '${ar('$_pending')} منبه',
+                    ok: (_pending ?? 0) > 0,
+                  ),
                 ],
               ),
             ),

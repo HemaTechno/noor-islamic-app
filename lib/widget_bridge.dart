@@ -159,6 +159,36 @@ List<Map<String, Object?>> adhanPlan(DateTime now) {
   return out;
 }
 
+/// The iqama instants the phone should fire, prayer by prayer, for the next week. The countdown
+/// card only counts: without an alarm of its own the iqama never played.
+List<Map<String, Object?>> iqamaPlan(DateTime now) {
+  final s = SettingsStore.current;
+  final out = <Map<String, Object?>>[];
+  if (!s.iqamaOn) return out;
+  final sound = !s.iqamaSound ? 'none' : (s.iqamaTone ? 'iqama_tone' : 'iqama_1');
+  for (var i = 0; i < 7; i++) {
+    final d = now.add(Duration(days: i));
+    PrayerDay pd;
+    try {
+      pd = computeDay(Loc.lat, Loc.lon, d, s);
+    } catch (_) {
+      continue;
+    }
+    for (final k in fardKeys) {
+      final mins = s.iqamaMins[k] ?? 0;
+      if (mins <= 0) continue;
+      out.add({
+        'at': pd[k].add(Duration(minutes: mins)).millisecondsSinceEpoch,
+        'sound': sound,
+        'key': k,
+        'mins': mins,
+      });
+    }
+  }
+  out.sort((a, b) => (a['at'] as int).compareTo(b['at'] as int));
+  return out;
+}
+
 /// The city name in the language chosen on the widget tab.
 String cityLabel() => SettingsStore.current.cityLang == 'en' ? (_cityEn[Loc.label] ?? Loc.label) : Loc.label;
 
@@ -238,6 +268,7 @@ Future<void> pushWidgetData({
       // The adhan alarms on the Android side, so the app plays the adhan itself at the level
       // chosen in the settings even with the app shut.
       'adhan': adhanPlan(clockNow()),
+      'iqamaPlan': iqamaPlan(clockNow()),
       // The iqama minutes per prayer, so the native side can count down to the iqama itself
       // when the adhan alarm fires with the app shut.
       'iqama': {

@@ -157,6 +157,7 @@ class _SettingsViewState extends State<SettingsView> {
     HapticFeedback.selectionClick();
     setState(() => f(SettingsStore.current));
     SettingsStore.save();
+    Notify.replanSoon();
   }
 
   @override

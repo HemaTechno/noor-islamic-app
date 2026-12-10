@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../notifications.dart';
 import '../settings.dart';
 import '../theme.dart';
 import '../util.dart';
@@ -18,6 +19,9 @@ class _RemindersScreenState extends State<RemindersScreen> {
   void commit(void Function(Settings s) f) {
     setState(() => f(SettingsStore.current));
     SettingsStore.save();
+    // The rows used to save the setting and nothing else, so a reminder switched on here
+    // never became a notification.
+    Notify.replanSoon();
   }
 
   @override

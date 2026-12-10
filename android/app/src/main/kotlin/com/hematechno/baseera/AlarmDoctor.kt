@@ -73,6 +73,18 @@ object AlarmDoctor {
         "sdk" to Build.VERSION.SDK_INT,
         "brand" to Build.MANUFACTURER,
         "nextSystemAlarm" to nextSystemAlarm(ctx),
+        // The iqama and the dhikr pill have their own alarms; the screen says whether they
+        // are armed, so "it did not work" can point at one of them instead of everything.
+        "iqamaNext" to try {
+            IqamaAlarm.nextAt(ctx)
+        } catch (_: Throwable) {
+            0L
+        },
+        "islandEvery" to try {
+            ctx.getSharedPreferences("baseera_island", Context.MODE_PRIVATE).getLong("every_ms", 0L)
+        } catch (_: Throwable) {
+            0L
+        },
         "armed" to armedJson(ctx),
         "last" to lastJson(ctx),
     )

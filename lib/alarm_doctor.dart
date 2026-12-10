@@ -20,6 +20,10 @@ class AlarmInfo {
   final String brand;
   final DateTime? nextSystemAlarm;
 
+  /// The next iqama the phone holds, and how often the dhikr pill is set to come back.
+  final DateTime? iqamaNext;
+  final int islandEveryMin;
+
   /// The alarms the app put in the system, newest arm first.
   final List<AlarmEntry> armed;
 
@@ -35,6 +39,8 @@ class AlarmInfo {
     required this.brand,
     required this.armed,
     required this.nextSystemAlarm,
+    required this.iqamaNext,
+    required this.islandEveryMin,
     required this.last,
   });
 
@@ -102,6 +108,8 @@ class AlarmDoctor {
       }
     } catch (_) {}
     final next = m['nextSystemAlarm'];
+    final iq = m['iqamaNext'];
+    final island = m['islandEvery'];
     return AlarmInfo(
       exact: m['exact'] == true,
       battery: m['battery'] == true,
@@ -113,6 +121,8 @@ class AlarmDoctor {
       nextSystemAlarm: (next is int && next > 0)
           ? DateTime.fromMillisecondsSinceEpoch(next)
           : null,
+      iqamaNext: (iq is int && iq > 0) ? DateTime.fromMillisecondsSinceEpoch(iq) : null,
+      islandEveryMin: (island is int && island > 0) ? island ~/ 60000 : 0,
       last: last,
     );
   }
