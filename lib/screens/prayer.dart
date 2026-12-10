@@ -360,7 +360,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
           // thing people open the app to look at.
           FadeSlideIn(
               index: 0,
-              child: HijriCarousel(t: t, now: _now, maghrib: _today?.maghrib)),
+              child: HijriCarousel(t: t, now: _now, maghrib: _today?.maghrib, onInbox: d.onInbox)),
           body,
           FadeSlideIn(index: 1, child: DailyHadithCard(t: t)),
           FadeSlideIn(index: 2, child: PrayerStreakCard(t: t, stats: streakStats(_done, _now))),
@@ -415,18 +415,7 @@ class _Header extends StatelessWidget {
         children: [
           // The dates live in the card above, so this row carries only the way into the inbox.
           const Spacer(),
-          GestureDetector(
-            onTap: d.onInbox,
-            child: Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: t.surface.withValues(alpha: 0.55),
-                border: Border.all(color: t.glassBorder),
-              ),
-              child: AppIcon('bell', size: 19, color: t.text),
-            ),
-          ),
+          InboxBell(t: t, onTap: d.onInbox),
         ],
       ),
     );
@@ -776,8 +765,8 @@ class HomeRing extends StatelessWidget {
     final left = d.nextTime.difference(d.now);
     return Column(
       children: [
-        _Header(d: d, t: t),
-        const SizedBox(height: 4),
+        // The bell lives on the card's pager row above, so the ring starts right under the card.
+        const SizedBox(height: 2),
         SizedBox(
           width: 204,
           height: 204,

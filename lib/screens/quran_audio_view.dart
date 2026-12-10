@@ -384,7 +384,7 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       children: [
         ListView(
           primary: false,
-          padding: EdgeInsets.fromLTRB(16, topPad(context) + ds.bar + 30, 16, _cur > 0 ? 260 : 170),
+          padding: EdgeInsets.fromLTRB(16, topPad(context) + ds.bar + 30, 16, _cur > 0 ? ds.bar + 108 : ds.bar + 24),
           children: [
             Glass(
               t: t,
@@ -756,62 +756,51 @@ class _QuranAudioViewState extends State<QuranAudioView> {
     );
   }
 
+  // الشريط القديم: صف واحد رفيع ملزوق فوق الدوك، مش كارت عايم فوق اللستة.
   Widget _playerBar(AppTheme t, Surah s) {
     final dur = _dur.inMilliseconds;
     final pct = dur > 0 ? (_pos.inMilliseconds / dur).clamp(0.0, 1.0) : 0.0;
+    final left = _dur - _pos;
     return Positioned(
-      left: 16,
-      right: 16,
-      bottom: 96,
-      child: Glass(
-        t: t,
-        strong: true,
-        color: t.surface,
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      left: 0,
+      right: 0,
+      bottom: ds.bar,
+      child: Container(
+        decoration: BoxDecoration(
+          // مصمت: اللستة بتعدي وراه، فمينفعش كلامها يبان من خلال الشريط.
+          color: t.tabBg.withValues(alpha: 1),
+          border: Border(top: BorderSide(color: t.glassBorder)),
+        ),
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 9),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('${plainName(s.name)} · ${_recName}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: TextStyle(
-                              fontFamily: 'UI',
-                              color: t.text,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 2),
-                      Text(_downloaded.contains(s.n) ? 'محفوظة على الجهاز · تشتغل بدون نت' : 'بتشتغل أون لاين',
-                          textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 11.5)),
-                    ],
-                  ),
+                  child: Text('${plainName(s.name)} · ${_recName}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                          fontFamily: 'UI',
+                          color: t.text,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600)),
                 ),
-                GestureDetector(
-                  onTap: () => _videoSheet(s),
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 12),
-                    child: AppIcon('download', size: 16, color: t.gold),
-                  ),
-                ),
-                GestureDetector(
-                  onTap: _stop,
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: AppIcon('close', size: 15, color: t.muted),
-                  ),
-                ),
+                const SizedBox(width: 10),
+                _barTap('download', 16, t.gold, () => _videoSheet(s)),
+                const SizedBox(width: 14),
+                _barTap('chevR', 18, t.text, _prev),
+                const SizedBox(width: 12),
+                _barTap(_playing ? 'pause' : 'play', 19, t.gold, _toggle),
+                const SizedBox(width: 12),
+                _barTap('chevL', 18, t.text, _next),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Row(
               children: [
-                Text(_fmt(_pos), style: TextStyle(color: t.muted, fontSize: 11, fontFeatures: const [FontFeature.tabularFigures()])),
-                const SizedBox(width: 8),
                 Expanded(
                   child: LayoutBuilder(
                     builder: (ctx, box) => GestureDetector(
@@ -821,72 +810,26 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                         _seekFraction(d.localPosition.dx / box.maxWidth);
                       },
                       child: SizedBox(
-                        height: 22,
+                        height: 14,
                         width: double.infinity,
                         child: Center(
                           child: SizedBox(
                             width: double.infinity,
-                            child: TideBar(progress: pct, height: 5, color: t.gold, trackColor: t.glassBorder),
+                            child: TideBar(
+                                progress: pct, height: 3, color: t.gold, trackColor: t.glassBorder),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text(_fmt(_dur), style: TextStyle(color: t.muted, fontSize: 11, fontFeatures: const [FontFeature.tabularFigures()])),
-              ],
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _prev,
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Center(child: AppIcon('chevR', size: 20, color: t.text)),
-                  ),
-                ),
-                const SizedBox(width: 24),
-                GestureDetector(
-                  onTap: _toggle,
-                  child: Container(
-                    width: 54,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: t.primary.withValues(alpha: 0.3),
-                      border: Border.all(color: t.primary.withValues(alpha: 0.55)),
-                    ),
-                    child: Center(
-                      child: _playing
-                          ? Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Container(width: 4, height: 16, color: t.text),
-                                const SizedBox(width: 4),
-                                Container(width: 4, height: 16, color: t.text),
-                              ],
-                            )
-                          : Padding(
-                              padding: const EdgeInsets.only(left: 3),
-                              child: Icon(Icons.play_arrow_rounded, size: 30, color: t.text),
-                            ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 24),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _next,
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Center(child: AppIcon('chevL', size: 20, color: t.text)),
-                  ),
-                ),
+                const SizedBox(width: 10),
+                Text('-${_fmt(left)}',
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                        color: t.muted,
+                        fontSize: 11,
+                        fontFeatures: const [FontFeature.tabularFigures()])),
               ],
             ),
           ],
@@ -894,6 +837,13 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       ),
     );
   }
+
+  Widget _barTap(String icon, double size, Color color, VoidCallback onTap) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+            width: 30, height: 30, child: Center(child: AppIcon(icon, size: size, color: color))),
+      );
 
   Future<void> _pickReciter(AppTheme t) async {
     final id = await showReciterPicker(context, t, _reciter);

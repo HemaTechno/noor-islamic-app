@@ -4,6 +4,7 @@ import 'motion.dart';
 import 'package:hijri/hijri_calendar.dart';
 
 import 'hijri_card.dart';
+import 'icons.dart';
 import 'prayer.dart';
 import 'theme.dart';
 import 'util.dart';
@@ -55,7 +56,10 @@ class HijriCarousel extends StatefulWidget {
   /// The maghrib the app computed for that day: the Hijri day turns over at it, not at midnight.
   final DateTime? maghrib;
   final int initialPage;
-  const HijriCarousel({super.key, required this.t, this.now, this.maghrib, this.initialPage = 0});
+  /// The inbox bell rides on the pager row, so it is aligned with something real
+  /// instead of floating alone on a line of its own.
+  final VoidCallback? onInbox;
+  const HijriCarousel({super.key, required this.t, this.now, this.maghrib, this.initialPage = 0, this.onInbox});
 
   @override
   State<HijriCarousel> createState() => _HijriCarouselState();
@@ -90,22 +94,34 @@ class _HijriCarouselState extends State<HijriCarousel> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < 2; i++)
-              AnimatedContainer(
-                duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 200),
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                width: _page == i ? 18 : 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: _page == i ? t.gold : t.glassBorder,
-                  borderRadius: BorderRadius.circular(3),
-                ),
+        SizedBox(
+          height: 38,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < 2; i++)
+                    AnimatedContainer(
+                      duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: _page == i ? 18 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: _page == i ? t.gold : t.glassBorder,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                ],
               ),
-          ],
+              if (widget.onInbox != null)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: InboxBell(t: t, onTap: widget.onInbox!),
+                ),
+            ],
+          ),
         ),
       ],
     );
@@ -309,6 +325,31 @@ class _RamadanCardState extends State<RamadanCard> {
             text: 'باقي على رمضان · من تطبيق بصيرة',
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// الجرس: مدخل الوارد. دايرة صغيرة على نفس سطر نقط التقليب.
+class InboxBell extends StatelessWidget {
+  final AppTheme t;
+  final VoidCallback onTap;
+  const InboxBell({super.key, required this.t, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: t.surface.withValues(alpha: 0.55),
+          border: Border.all(color: t.glassBorder),
+        ),
+        child: Center(child: AppIcon('bell', size: 17, color: t.text)),
       ),
     );
   }
