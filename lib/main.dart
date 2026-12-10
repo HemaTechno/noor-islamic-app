@@ -9,6 +9,7 @@ import 'location.dart';
 import 'rn_migrate.dart';
 import 'player.dart';
 import 'notifications.dart';
+import 'adhan_sound.dart';
 import 'island.dart';
 import 'tafsir.dart';
 import 'power.dart';
@@ -119,6 +120,14 @@ class _BaseeraAppState extends State<BaseeraApp> {
     super.initState();
     SettingsStore.addListener((_) => _applyTheme());
     Bus.add(_onBus);
+    // The adhan card's tap and the volume-key stop share one handler on the adhan channel.
+    AdhanSound.install();
+    AdhanSound.onOpen = () {
+      if (!mounted) return;
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => AdhanScreen(t: _t, id: 0),
+      ));
+    };
     WidgetsBinding.instance.addPostFrameCallback((_) => _boot());
   }
 

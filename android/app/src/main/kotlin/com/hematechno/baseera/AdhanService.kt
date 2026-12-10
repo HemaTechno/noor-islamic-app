@@ -49,15 +49,19 @@ class AdhanService : Service() {
         }
 
         /** Starts the adhan now: from an alarm, or from the settings' preview button. */
-        fun play(ctx: Context, sound: String?, preview: Boolean) {
+        fun play(ctx: Context, sound: String?, preview: Boolean): Boolean {
             val i = Intent(ctx, AdhanService::class.java)
             i.putExtra("sound", sound ?: "adhan_9")
             i.putExtra("preview", preview)
-            try {
+            return try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i)
                 else ctx.startService(i)
+                true
             } catch (_: Throwable) {
+                // The phone refused a background service: the sound goes on the notification
+                // instead, so the adhan is late or quiet but never missing.
                 soundedNotification(ctx, sound ?: "adhan_9")
+                false
             }
         }
 
@@ -266,26 +270,42 @@ class AdhanService : Service() {
 /** The alarm that wakes the app at a prayer so it can play the adhan itself. */
 object AdhanAlarm {
     private const val BASE = 4300
+    private const val TEST_ID = 4398
+
+    private fun show(ctx: Context): PendingIntent = PendingIntent.getActivity(
+        ctx,
+        4397,
+        Intent(ctx, MainActivity::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    private fun pending(ctx: Context, slot: Int, key: String, sound: String, at: Long): PendingIntent =
+        PendingIntent.getBroadcast(
+            ctx,
+            BASE + slot,
+            Intent(ctx, AdhanReceiver::class.java)
+                .setAction("com.hematechno.baseera.ADHAN_$slot")
+                .putExtra("sound", sound)
+                .putExtra("prayer", key)
+                .putExtra("at", at),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
     fun arm(ctx: Context) {
         val d = WidgetData.read(ctx) ?: return
         val arr = d.optJSONArray("adhan") ?: return
         val mgr = ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
         val now = System.currentTimeMillis()
+        val exact = AlarmDoctor.exactOk(ctx)
         val count = minOf(arr.length(), 40)
+        val kept = org.json.JSONArray()
+        var first = true
         for (i in 0 until count) {
             val e = arr.optJSONObject(i) ?: continue
             val at = e.optLong("at", 0L)
             val sound = e.optString("sound", "adhan_9")
-            val pi = PendingIntent.getBroadcast(
-                ctx,
-                BASE + i,
-                Intent(ctx, AdhanReceiver::class.java)
-                    .setAction("com.hematechno.baseera.ADHAN_$i")
-                    .putExtra("sound", sound)
-                    .putExtra("prayer", e.optString("key", "")),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+            val key = e.optString("key", "")
+            val pi = pending(ctx, i, key, sound, at)
             if (at <= now + 2_000L) {
                 try {
                     mgr.cancel(pi)
@@ -293,10 +313,48 @@ object AdhanAlarm {
                 }
                 continue
             }
+            var mode = "exact"
             try {
-                mgr.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi)
+                if (first && Build.VERSION.SDK_INT >= 21) {
+                    // The next prayer goes in as a real alarm clock: Doze may not defer it, and
+                    // the ROMs that drop ordinary alarms keep alarm clocks.
+                    mgr.setAlarmClock(android.app.AlarmManager.AlarmClockInfo(at, show(ctx)), pi)
+                    mode = "clock"
+                } else if (exact) {
+                    mgr.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi)
+                } else {
+                    mgr.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi)
+                    mode = "inexact"
+                }
             } catch (_: SecurityException) {
+                try {
+                    mgr.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi)
+                } catch (_: Throwable) {
+                }
+                mode = "inexact"
+            } catch (_: Throwable) {
+                continue
+            }
+            first = false
+            try {
+                kept.put(org.json.JSONObject().put("at", at).put("key", key).put("mode", mode))
+            } catch (_: Throwable) {
+            }
+        }
+        AlarmDoctor.recordArmed(ctx, kept, if (exact) "exact" else "inexact")
+    }
+
+    /** «جرّب أذان بعد دقيقتين»: the same alarm, the same receiver, the same service. */
+    fun armTest(ctx: Context, minutes: Int) {
+        val mgr = ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val at = System.currentTimeMillis() + minutes.coerceIn(1, 60) * 60_000L
+        val pi = pending(ctx, 90, "test", "adhan_9", at)
+        try {
+            mgr.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi)
+        } catch (_: Throwable) {
+            try {
                 mgr.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi)
+            } catch (_: Throwable) {
             }
         }
     }
@@ -304,19 +362,39 @@ object AdhanAlarm {
 
 class AdhanReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent?) {
+        val prayer = intent?.getStringExtra("prayer").orEmpty()
+        val sound = intent?.getStringExtra("sound") ?: "adhan_9"
+        val at = intent?.getLongExtra("at", 0L) ?: 0L
+        // The record first: whatever happens next, the screen can say this alarm arrived and
+        // whether the app was on screen, in the background, or killed.
         try {
-            AdhanService.play(ctx, intent?.getStringExtra("sound"), false)
+            AlarmDoctor.recordFire(ctx, prayer, at)
+        } catch (_: Throwable) {
+        }
+        val started = try {
+            AdhanService.play(ctx, sound, false)
+        } catch (_: Throwable) {
+            false
+        }
+        // The adhan has to be seen as well as heard: a high-importance card with a full-screen
+        // intent, which is what makes it take the lock screen the way a prayer app should.
+        try {
+            PrayerNotif.adhan(ctx, prayer, !started)
         } catch (_: Throwable) {
         }
         // The adhan has just gone: the iqama card starts counting down, and the standing card
         // moves on to the next prayer. This is the same job the old build did from one alarm.
         try {
-            val prayer = intent?.getStringExtra("prayer").orEmpty()
             val mins = PrayerNotif.iqamaMins(ctx, prayer)
             if (prayer.isNotEmpty() && mins > 0) {
                 PrayerNotif.iqama(ctx, WidgetData.label(prayer), System.currentTimeMillis() + mins * 60_000L)
             }
             PrayerNotif.updateStatus(ctx)
+        } catch (_: Throwable) {
+        }
+        // The next prayer goes in now, while this process is still awake.
+        try {
+            AdhanAlarm.arm(ctx)
         } catch (_: Throwable) {
         }
     }

@@ -14,6 +14,26 @@ class AdhanSound {
     } catch (_) {}
   }
 
+  /// The adhan card opened the app: the screen is what he came to see.
+  static void Function()? onOpen;
+
+  /// A volume key while the adhan screen is up stops the sound.
+  static Future<void> Function()? onStopped;
+
+  static bool _installed = false;
+
+  /// One handler for the whole app: the screen used to set its own and would have swallowed
+  /// this one, which is why the card's tap did nothing.
+  static void install() {
+    if (_installed) return;
+    _installed = true;
+    _ch.setMethodCallHandler((call) async {
+      if (call.method == 'open') onOpen?.call();
+      if (call.method == 'stopped') await onStopped?.call();
+      return null;
+    });
+  }
+
   static Future<void> stop() async {
     try {
       await _ch.invokeMethod('stop');

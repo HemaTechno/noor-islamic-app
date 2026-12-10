@@ -28,6 +28,7 @@ import '../backup.dart';
 import '../rn_migrate.dart';
 import '../util.dart';
 import '../widgets.dart';
+import 'alarm_doctor.dart';
 import '../clock.dart';
 
 const _tabs = <({String id, String label, String icon})>[
@@ -337,6 +338,46 @@ class _SettingsViewState extends State<SettingsView> {
     final st = SettingsStore.current;
     return [
       Section('الأذونات', icon: 'lock', t: t),
+      Glass(
+        t: t,
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => AlarmDoctorScreen(t: t),
+        )),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: t.gold.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: AppIcon('clock', size: 14, color: t.gold),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('تشخيص الأذان',
+                        textAlign: TextAlign.right,
+                        style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 3),
+                    Text('المنبهات المسجّلة في النظام ووقتها، وحالة كل إذن، وتجربة أذان بعد دقيقتين',
+                        textAlign: TextAlign.right,
+                        style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.6)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              AppIcon('chevL', size: 15, color: t.muted),
+            ],
+          ),
+        ),
+      ),
       Glass(
         t: t,
         child: Column(

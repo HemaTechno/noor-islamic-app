@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart' as ja;
 
 import '../clock.dart';
-
 import '../icons.dart';
 import '../adhan_sound.dart';
 import '../notifications.dart';
@@ -46,10 +45,9 @@ class _AdhanScreenState extends State<AdhanScreen> {
     super.initState();
     // While this screen is up, the volume keys stop the adhan (native side).
     _ch.invokeMethod('showing', {'value': true}).catchError((Object _) => null);
-    _ch.setMethodCallHandler((call) async {
-      if (call.method == 'stopped') await _stop();
-      return null;
-    });
+    // The channel's one handler lives in AdhanSound; this screen only says what to do when a
+    // volume key arrives while it is up.
+    AdhanSound.onStopped = _stop;
     _measure();
     _tick = Timer.periodic(const Duration(milliseconds: 500), (_) {
       if (mounted) setState(() {});
@@ -96,7 +94,7 @@ class _AdhanScreenState extends State<AdhanScreen> {
   void dispose() {
     _tick?.cancel();
     _ch.invokeMethod('showing', {'value': false}).catchError((Object _) => null);
-    _ch.setMethodCallHandler(null);
+    if (identical(AdhanSound.onStopped, _stop)) AdhanSound.onStopped = null;
     super.dispose();
   }
 

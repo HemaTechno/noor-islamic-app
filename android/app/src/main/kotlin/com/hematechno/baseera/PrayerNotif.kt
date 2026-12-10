@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.widget.RemoteViews
@@ -18,8 +20,11 @@ import org.json.JSONObject
 object PrayerNotif {
     const val STATUS_CHANNEL = "status_next"
     const val IQAMA_CHANNEL = "iqama_live"
+    const val ADHAN_FULL_CHANNEL = "adhan_full"
+    const val ADHAN_SOUND_CHANNEL = "adhan_full_sound"
     const val STATUS_ID = 800
     const val IQAMA_ID = 801
+    const val ADHAN_ID = 802
 
     private fun mgr(ctx: Context) =
         ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -133,6 +138,8 @@ object PrayerNotif {
                 .setAutoCancel(true)
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
+                // Over the lock screen, like the adhan: the iqama is a moment he has to see.
+                .setFullScreenIntent(open(ctx), true)
                 .setShowWhen(true)
                 .setWhen(iqamaAt)
                 .setUsesChronometer(true)
@@ -146,6 +153,71 @@ object PrayerNotif {
             if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true)
             if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(left + 60_000L)
             mgr(ctx).notify(IQAMA_ID, b.build())
+        } catch (_: Throwable) {
+        }
+    }
+
+    /// The adhan card: high importance, over the lock screen, and loud on its own if the
+    /// phone refused to start the app's player. Silent when the player did start, so the two
+    /// never talk over each other.
+    fun adhan(ctx: Context, prayer: String, loud: Boolean) {
+        try {
+            val m = mgr(ctx)
+            if (Build.VERSION.SDK_INT >= 26) {
+                if (m.getNotificationChannel(ADHAN_FULL_CHANNEL) == null) {
+                    val ch = NotificationChannel(
+                        ADHAN_FULL_CHANNEL,
+                        "الأذان على الشاشة",
+                        NotificationManager.IMPORTANCE_HIGH
+                    )
+                    ch.setSound(null, null)
+                    ch.enableVibration(false)
+                    ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    m.createNotificationChannel(ch)
+                }
+                if (m.getNotificationChannel(ADHAN_SOUND_CHANNEL) == null) {
+                    val ch = NotificationChannel(
+                        ADHAN_SOUND_CHANNEL,
+                        "الأذان (صوت من الإشعار)",
+                        NotificationManager.IMPORTANCE_HIGH
+                    )
+                    val res = ctx.resources.getIdentifier("adhan_9", "raw", ctx.packageName)
+                    if (res != 0) {
+                        ch.setSound(
+                            Uri.parse("android.resource://${ctx.packageName}/$res"),
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                .build()
+                        )
+                    }
+                    ch.enableVibration(true)
+                    ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    m.createNotificationChannel(ch)
+                }
+            }
+            val full = PendingIntent.getActivity(
+                ctx,
+                830,
+                Intent(ctx, MainActivity::class.java).putExtra("adhanOpen", 1),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val title = if (prayer.isEmpty() || prayer == "test") "الأذان" else "حان الآن وقت صلاة ${WidgetData.label(prayer)}"
+            val b = if (Build.VERSION.SDK_INT >= 26) {
+                Notification.Builder(ctx, if (loud) ADHAN_SOUND_CHANNEL else ADHAN_FULL_CHANNEL)
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(ctx)
+            }
+            b.setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(title)
+                .setContentText("اضغط لإيقاف الأذان")
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setFullScreenIntent(full, true)
+                .setContentIntent(full)
+                .setAutoCancel(true)
+            if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(10 * 60_000L)
+            m.notify(ADHAN_ID, b.build())
         } catch (_: Throwable) {
         }
     }

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,6 +32,8 @@ import 'package:baseera/power.dart';
 import 'package:baseera/splash.dart';
 import 'package:baseera/tafsir.dart';
 import 'package:baseera/theme.dart';
+import 'package:baseera/alarm_doctor.dart';
+import 'package:baseera/screens/alarm_doctor.dart';
 import 'package:baseera/util.dart';
 import 'package:baseera/widgets.dart';
 
@@ -983,4 +986,81 @@ void shapes() {
     }
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/qa_ayah_tafsir.png'));
   });
+  // The screen that answers "will the adhan fire with the app closed?". Rendered with a fake
+  // phone state so the layout can be looked at before anything is built.
+  testWidgets('تشخيص الأذان', (tester) async {
+    await _fonts();
+    final base = DateTime.now();
+    int at(int h, int m, int day) =>
+        DateTime(base.year, base.month, base.day + day, h, m).millisecondsSinceEpoch;
+    alarmTestState = <String, Object?>{
+      'exact': false,
+      'battery': true,
+      'notif': true,
+      'fullScreen': true,
+      'sdk': 31,
+      'brand': 'HUAWEI',
+      'nextSystemAlarm': at(17, 42, 0),
+      'armed': jsonEncode({
+        'at': base.millisecondsSinceEpoch,
+        'mode': 'exact',
+        'alarms': [
+          {'at': at(17, 42, 0), 'key': 'maghrib', 'mode': 'clock'},
+          {'at': at(19, 11, 0), 'key': 'isha', 'mode': 'exact'},
+          {'at': at(5, 12, 1), 'key': 'fajr', 'mode': 'exact'},
+        ],
+      }),
+      'last': jsonEncode({
+        'at': at(15, 33, 0),
+        'prayer': 'asr',
+        'state': 'killed',
+        'when': base.millisecondsSinceEpoch,
+      }),
+    };
+    addTearDown(() => alarmTestState = null);
+    SharedPreferences.setMockInitialValues({'guide-seen': true});
+    await SettingsStore.load();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    final th = themeById(SettingsStore.current.theme);
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        fontFamily: 'UI',
+        useMaterial3: true,
+        brightness: th.light ? Brightness.light : Brightness.dark,
+        scaffoldBackgroundColor: th.bgTop,
+        splashFactory: NoSplash.splashFactory,
+      ),
+      locale: const Locale('ar'),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('ar')],
+      // The same wrapper the app uses, so the screen is measured in its real font.
+      builder: (context, child) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Material(
+          type: MaterialType.transparency,
+          child: DefaultTextStyle(
+            style: TextStyle(
+              fontFamily: 'UI',
+              fontFamilyFallback: const ['Amiri'],
+              color: th.text,
+              fontSize: 14,
+            ),
+            child: MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(1)),
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
+      home: AlarmDoctorScreen(t: th),
+    ));
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('goldens/9_alarm_doctor.png'));
+  });
+
 }

@@ -77,12 +77,47 @@ class MainActivity : AudioServiceActivity() {
         try { PrayerNotif.updateStatus(this) } catch (_: Throwable) {}
         super.onCreate(savedInstanceState)
         readSeek(intent)
+        openAdhanFrom(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         readSeek(intent)
+        openAdhanFrom(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // An alarm that lands while this is true fired with the app on screen; a fresh process
+        // starts as "killed", which is the case that keeps failing on his phone.
+        AppAlive.state = "foreground"
+    }
+
+    override fun onPause() {
+        AppAlive.state = "background"
+        super.onPause()
+    }
+
+    /// Set when the adhan card opened the app before Dart was listening: the engine is
+    /// configured after onCreate, so a cold start would otherwise drop it.
+    private var pendingAdhanOpen = false
+
+    /// The adhan card's full-screen intent lands here: the screen is what he came to see.
+    private fun openAdhanFrom(intent: Intent?) {
+        if (intent == null) return
+        val id = intent.getIntExtra("adhanOpen", 0)
+        if (id == 0) return
+        intent.removeExtra("adhanOpen")
+        val ch = adhanChannel
+        if (ch == null) {
+            pendingAdhanOpen = true
+            return
+        }
+        try {
+            ch.invokeMethod("open", 0)
+        } catch (_: Throwable) {
+        }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -157,6 +192,64 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
+        if (pendingAdhanOpen) {
+            pendingAdhanOpen = false
+            try {
+                adhanChannel?.invokeMethod("open", 0)
+            } catch (_: Throwable) {
+            }
+        }
+        // Everything the adhan needs to be allowed to fire, read back from the phone itself.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/alarms")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "state" -> result.success(AlarmDoctor.state(this))
+                    "requestExact" -> {
+                        val ok = AlarmDoctor.openSystem(
+                            this,
+                            if (Build.VERSION.SDK_INT >= 31)
+                                android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM
+                            else android.provider.Settings.ACTION_SETTINGS,
+                            true
+                        )
+                        result.success(ok)
+                    }
+                    "requestBattery" -> result.success(askUnrestricted())
+                    "requestFullScreen" -> {
+                        val ok = if (Build.VERSION.SDK_INT >= 34) AlarmDoctor.openSystem(
+                            this,
+                            android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                            true
+                        ) else false
+                        result.success(ok)
+                    }
+                    "requestNotifications" -> {
+                        try {
+                            if (Build.VERSION.SDK_INT >= 33) {
+                                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 91)
+                            }
+                        } catch (_: Throwable) {
+                        }
+                        result.success(true)
+                    }
+                    "test" -> {
+                        AdhanAlarm.armTest(this, call.argument<Int>("minutes") ?: 2)
+                        result.success(true)
+                    }
+                    "rearm" -> {
+                        AdhanAlarm.arm(this)
+                        result.success(true)
+                    }
+                    "appSettings" -> result.success(
+                        AlarmDoctor.openSystem(
+                            this,
+                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            true
+                        )
+                    )
+                    else -> result.notImplemented()
+                }
+            }
         // The player widget's seek buttons land here.
         quranChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/quran")
         quranChannel?.setMethodCallHandler { call, result ->
