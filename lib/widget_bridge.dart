@@ -269,6 +269,9 @@ Future<void> pushWidgetData({
         withYear: true,
       ),
       'maghribAt': today.maghrib.millisecondsSinceEpoch,
+      // Sunrise, so the card's sky and its sun run from the real sunrise to the real sunset
+      // instead of a fixed summer window.
+      'sunriseAt': today.sunrise.millisecondsSinceEpoch,
       'greg': gregDay(clockNow()),
       // The day name, for the hero widget's calligraphic line.
       'weekday': const ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']

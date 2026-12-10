@@ -273,7 +273,7 @@ private fun layoutFor(font: String, prayer: Boolean): Int = when (font) {
 /** The card's own sky. The gradient and the disc follow the clock: rose at dawn, the app's
  *  green at noon, amber at sunset, deep navy at night, with the sun riding an arc and the moon
  *  out after dark. Redrawn on every refresh, so it moves through the day on its own. */
-private fun skyBitmap(ctx: Context, l: Look, radiusDp: Int, w: Int = 600, h: Int = 320): Bitmap {
+private fun skyBitmap(ctx: Context, l: Look, radiusDp: Int, w: Int = 600, h: Int = 320, d: JSONObject? = null): Bitmap {
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val density = ctx.resources.displayMetrics.density
@@ -338,10 +338,17 @@ private fun skyBitmap(ctx: Context, l: Look, radiusDp: Int, w: Int = 600, h: Int
         c.drawCircle(-h * 0.05f, h + h * 0.05f, h * 0.10f * i, ring)
     }
 
-    // The sun rides its arc from sunrise to sunset; after dark a crescent takes its place,
-    // lit on the side the moon is on, in the banner's gold.
-    val daylight = mins in 300..1140
-    val f = if (daylight) (mins - 300) / 840f
+    // The sun rides from the real sunrise to the real sunset; before sunrise and after sunset a
+    // crescent takes its place, in the banner's gold. The app leaves both instants behind, so the
+    // card is right in December when sunrise is late and in June when it is early.
+    val sunrise = d?.optLong("sunriseAt", 0L) ?: 0L
+    val sunset = d?.optLong("maghribAt", 0L) ?: 0L
+    val nowMs = System.currentTimeMillis()
+    val daylight = if (sunrise > 0L && sunset > sunrise) nowMs in sunrise until sunset
+    else mins in 300..1140
+    val f = if (sunrise > 0L && sunset > sunrise)
+        ((nowMs - sunrise).toFloat() / (sunset - sunrise).toFloat()).coerceIn(0f, 1f)
+    else if (daylight) (mins - 300) / 840f
     else (((mins + 1440 - 1200) % 1440) / 600f).coerceIn(0f, 1f)
     val cx = if (daylight) w * (0.78f + 0.10f * f) else w * (0.84f + 0.04f * f)
     val cy = if (daylight) h * (0.46f - 0.16f * sin(Math.PI * f).toFloat())
@@ -358,7 +365,24 @@ private fun skyBitmap(ctx: Context, l: Look, radiusDp: Int, w: Int = 600, h: Int
     val core = Paint(Paint.ANTI_ALIAS_FLAG)
     core.color = withAlpha(disc, (alpha * 0.80f).toInt())
     if (daylight) {
-        c.drawCircle(cx, cy, h * 0.042f, core)
+        // A lit disc with a soft edge and a halo ring, so it reads as a sun and not a dot.
+        val r = h * 0.050f
+        val sunPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        sunPaint.shader = RadialGradient(
+            cx, cy, r,
+            intArrayOf(
+                withAlpha(0xFFFFF8E4.toInt(), alpha),
+                withAlpha(0xFFF7DFA6.toInt(), (alpha * 0.55f).toInt())
+            ),
+            floatArrayOf(0.30f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawCircle(cx, cy, r, sunPaint)
+        val halo = Paint(Paint.ANTI_ALIAS_FLAG)
+        halo.style = Paint.Style.STROKE
+        halo.strokeWidth = h * 0.007f
+        halo.color = withAlpha(0xFFF7DFA6.toInt(), (alpha * 0.20f).toInt())
+        c.drawCircle(cx, cy, r * 1.62f, halo)
     } else {
         // A crescent: the lit disk with a second disk bitten out of it, like the banner's moon.
         val r = h * 0.062f
@@ -472,11 +496,17 @@ private fun cardBitmap(
 /** Small vector icons, drawn here so no icon font or drawable has to be bundled. */
 /// The countdown is a Chronometer: the launcher redraws it every second on its own, in Latin
 /// digits, so the widget neither wakes the app nor refreshes itself to keep time.
-private fun countDown(rv: RemoteViews, id: Int, atMs: Long, fallback: String) {
+private fun countDown(ctx: Context, rv: RemoteViews, id: Int, atMs: Long, fallback: String) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && atMs > 0L) {
         val left = (atMs - System.currentTimeMillis()).coerceAtLeast(0L)
         rv.setChronometerCountDown(id, true)
-        rv.setChronometer(id, android.os.SystemClock.elapsedRealtime() + left, null, true)
+        // One format in every state: the hour field only when there is an hour, and every field
+        // that shows is two digits. The Chronometer drops the hour itself under an hour, but it
+        // prints «9:30:00» for single-digit hours, so the leading zero is added by the format.
+        val fmt = if (left >= 3_600_000L && left < 36_000_000L) "0%s" else "%s"
+        rv.setChronometer(id, android.os.SystemClock.elapsedRealtime() + left, fmt, true)
+        // The format has to change at the hour boundary, so the card is redrawn there too.
+        if (left > 3_600_000L) WidgetTick.armHour(ctx, atMs - 3_600_000L)
     } else {
         rv.setTextViewText(id, fallback)
     }
@@ -730,7 +760,7 @@ object Widgets {
         val photo = l.photo
         val hasPhoto = photo != null && File(photo).exists()
         val (bmp, photoDrawn) = if (hasPhoto) cardBitmap(ctx, l, l.prayBgHex, l.prayRadius)
-        else Pair(skyBitmap(ctx, l, l.prayRadius), false)
+        else Pair(skyBitmap(ctx, l, l.prayRadius, d = d), false)
         rv.setImageViewBitmap(R.id.w_bg, bmp)
         val text = textColor(l, photoDrawn)
         val accent = parseColor(l.accentHex, Color.parseColor("#D9B36A"))
@@ -798,7 +828,7 @@ object Widgets {
             }
         )
         rv.setTextColor(R.id.w_now_label, muted)
-        countDown(rv, R.id.w_now_count, nextAt, WidgetData.clockLatin(mins))
+        countDown(ctx, rv, R.id.w_now_count, nextAt, WidgetData.clockLatin(mins))
         rv.setTextColor(R.id.w_now_count, text)
         rv.setTextViewText(
             R.id.w_now_adhan,
@@ -973,6 +1003,7 @@ object Widgets {
         rv.setTextViewText(R.id.w_now_label, "الصلاة القادمة")
         rv.setTextViewText(R.id.w_now_name, WidgetData.label(nextKey))
         countDown(
+            ctx,
             rv,
             R.id.w_now_count,
             freshNow?.second ?: (d?.optLong("nextAt", 0L) ?: 0L),
@@ -1109,6 +1140,7 @@ object Widgets {
         rv.setTextViewText(R.id.w_t_label, WidgetData.label(nextKey))
         rv.setTextColor(R.id.w_t_label, accent)
         countDown(
+            ctx,
             rv,
             R.id.w_t_count,
             WidgetData.nextNow(d)?.second ?: (d?.optLong("nextAt", 0L) ?: 0L),
@@ -1290,6 +1322,7 @@ class NowTilesWidgetProvider : AppWidgetProvider() {
 object WidgetTick {
     private const val REQ = 7101
     private const val REQ_QUARTER = 7102
+    private const val REQ_HOUR = 7103
 
     /** The arc only moves when the widget is redrawn, so a cheap quarter-hour refresh keeps it
      *  honest between prayers. Inexact and not a wakeup: it costs nothing on battery. */
@@ -1309,6 +1342,25 @@ object WidgetTick {
                 pi
             )
         } catch (_: Throwable) {
+        }
+    }
+
+    /// A second one-shot on its own request code, so arming it never replaces the tick at the
+    /// next prayer. Used for the hour boundary, where the countdown's format has to change.
+    fun armHour(ctx: Context, at: Long) {
+        val whenAt = at + 1_500
+        if (whenAt <= System.currentTimeMillis()) return
+        val mgr = ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val pi = PendingIntent.getBroadcast(
+            ctx,
+            REQ_HOUR,
+            Intent(ctx, WidgetTickReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        try {
+            mgr.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, whenAt, pi)
+        } catch (_: SecurityException) {
+            mgr.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, whenAt, pi)
         }
     }
 

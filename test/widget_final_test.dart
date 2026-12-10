@@ -40,11 +40,12 @@ Widget _t(String s, double dp, Color c,
         {FontWeight w = FontWeight.w600,
         double? h,
         double ls = 0,
-        TextAlign a = TextAlign.center}) =>
+        TextAlign a = TextAlign.center,
+        bool ltr = false}) =>
     Text(s,
         textAlign: a,
         maxLines: 1,
-        textDirection: TextDirection.rtl,
+        textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
         style: TextStyle(
             fontFamily: 'UI',
             fontSize: dp * _s,
@@ -83,9 +84,12 @@ Widget _sky(int mins) {
       break;
     }
   }
-  final day = mins >= 300 && mins <= 1140;
+  // Qutur in December: sunrise ٦:٣٧, sunset ٤:٥٥ — the same window the phone uses.
+  const sunrise = 6 * 60 + 37;
+  const sunset = 16 * 60 + 55;
+  final day = mins >= sunrise && mins < sunset;
   final f = day
-      ? (mins - 300) / 840
+      ? (mins - sunrise) / (sunset - sunrise)
       : (((mins + 1440 - 1200) % 1440) / 600).clamp(0.0, 1.0).toDouble();
   final cx = day ? _w * (0.78 + 0.10 * f) : _w * (0.84 + 0.04 * f);
   final cy = day
@@ -138,19 +142,39 @@ Widget _sky(int mins) {
             ),
           ),
         ),
-        if (day)
+        if (day) ...[
           Positioned(
-            left: cx - _h * 0.042,
-            top: cy - _h * 0.042,
+            left: cx - _h * 0.081,
+            top: cy - _h * 0.081,
             child: Container(
-              width: _h * 0.084,
-              height: _h * 0.084,
+              width: _h * 0.162,
+              height: _h * 0.162,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: disc.withValues(alpha: 0.80),
+                border: Border.all(
+                    color: disc.withValues(alpha: 0.20), width: _h * 0.007),
               ),
             ),
-          )
+          ),
+          Positioned(
+            left: cx - _h * 0.05,
+            top: cy - _h * 0.05,
+            child: Container(
+              width: _h * 0.10,
+              height: _h * 0.10,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFFFFF8E4),
+                    disc.withValues(alpha: 0.55),
+                  ],
+                  stops: const [0.30, 1.0],
+                ),
+              ),
+            ),
+          ),
+        ]
         else
           Positioned(
             left: cx - _h * 0.07,
@@ -329,7 +353,7 @@ Widget _faceNow({
               w: FontWeight.w500),
           Expanded(
             child: Center(
-              child: _t(remain, 40, _text, w: FontWeight.w700, ls: -1, h: 1.0),
+              child: _t(remain, 40, _text, w: FontWeight.w700, ls: -1, h: 1.0, ltr: true),
             ),
           ),
           _t(adhan, 10.5, _gold, w: FontWeight.w600),
@@ -541,7 +565,7 @@ void main() {
           hijri: hijri,
           city: 'قطور ١٩°',
           next: 'الفجر',
-          remain: '٦:٥٨:٠٠',
+          remain: '٠٦:٥٨:٠٠',
           adhan: 'الأذان ٥:١٠ ص'),
       'wf_2_hijri': _faceHijri('٢ رجب', '١٤٤٨ هـ', 'الخميس ١٠ ديسمبر · قطور'),
       'wf_3_ramadan': _faceRamadan(toRamadan, ramadanWhen, 177, 354),
@@ -552,7 +576,7 @@ void main() {
           hijri: hijri,
           city: 'قطور ١٩°',
           next: 'الفجر',
-          remain: '٠:٠٩:٣٠',
+          remain: '٠٩:٣٠',
           adhan: 'الإقامة ٥:٢٥ ص',
           iqama: true),
     };
@@ -567,28 +591,28 @@ void main() {
           hijri: hijri,
           city: 'قطور ١٩°',
           next: 'الفجر',
-          remain: '٠:٢٥:٠٠',
+          remain: '٢٥:٠٠',
           adhan: 'الأذان ٥:١٠ ص'),
       'wt_2_noon': _faceNow(
           mins: 12 * 60 + 30,
           hijri: hijri,
           city: 'قطور ٢٦°',
           next: 'العصر',
-          remain: '٢:٠٦:٠٠',
+          remain: '٠٢:٠٦:٠٠',
           adhan: 'الأذان ٢:٣٦ م'),
       'wt_3_maghrib': _faceNow(
           mins: 16 * 60 + 40,
           hijri: hijri,
           city: 'قطور ٢٢°',
           next: 'المغرب',
-          remain: '٠:١٥:٠٠',
+          remain: '١٥:٠٠',
           adhan: 'الأذان ٤:٥٥ م'),
       'wt_4_night': _faceNow(
           mins: 21 * 60,
           hijri: hijri,
           city: 'قطور ١٩°',
           next: 'الفجر',
-          remain: '٨:١٠:٠٠',
+          remain: '٠٨:١٠:٠٠',
           adhan: 'الأذان ٥:١٠ ص'),
     };
     for (final e in hours.entries) {
