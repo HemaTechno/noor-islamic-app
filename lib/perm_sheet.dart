@@ -38,12 +38,24 @@ Future<void> showPermissionSheet(BuildContext context, AppTheme t) async {
     final ok = await _ask(
       context,
       t,
-      'خطوة أخيرة: الشغل في الخلفية',
+      'خطوة كمان: الشغل في الخلفية',
       'عشان الأذان والتلاوة ما يتقطعوش لما الشاشة تقفل. على هواوي كمان خلّي «بصيرة» مسموح في '
           'الإعدادات › البطارية › تشغيل التطبيقات في الخلفية.',
       'اسمح لبصيرة',
     );
     if (ok) await requestPowerExemption();
+  }
+  if (!await overlayAllowed()) {
+    if (!context.mounted) return;
+    final ok = await _ask(
+      context,
+      t,
+      'الظهور فوق التطبيقات',
+      'عشان شاشة الأذان تطلع فوق أي تطبيق تاني وقت الصلاة، حتى لو كنت بتعمل حاجة. '
+          'هتفتحلك شاشة الإعدادات، فعّل «الظهور فوق التطبيقات» لبصيرة.',
+      'افتح الإعدادات',
+    );
+    if (ok) await requestOverlay();
   }
 }
 

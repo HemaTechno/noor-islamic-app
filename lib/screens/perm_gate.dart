@@ -44,10 +44,18 @@ const _steps = <_Step>[
         'على هواوي كمان خلّي «بصيرة» مسموح في البطارية › تشغيل التطبيقات في الخلفية.',
     'اسمح لبصيرة',
   ),
+  // الرابعة مش شرط للدخول: التطبيق شغال من غيرها، بس شاشة الأذان ممكن ما تطلعش فوق
+  // تطبيق تاني من غيرها. عشان كده ليها «بعدين» والتلاتة اللي قبلها هما الشرط.
+  _Step(
+    'الظهور فوق التطبيقات',
+    'عشان شاشة الأذان تطلع فوق أي تطبيق تاني وقت الصلاة، حتى لو كنت بتعمل حاجة. '
+        'هتفتحلك شاشة الإعدادات، فعّل «الظهور فوق التطبيقات» لبصيرة.',
+    'افتح الإعدادات',
+  ),
 ];
 
 class _PermGateState extends State<PermGate> {
-  List<bool?> _on = const [null, null, null];
+  List<bool?> _on = const [null, null, null, null];
   int _i = 0;
   bool _busy = false;
 
@@ -61,14 +69,20 @@ class _PermGateState extends State<PermGate> {
     final n = await Notify.notificationsAllowed();
     final e = await Notify.exactAllowed();
     final p = await powerUnrestricted();
+    final o = await overlayAllowed();
     if (!mounted) return;
-    final on = [n, e, p];
-    final next = on.indexOf(false);
+    final on = [n, e, p, o];
+    // التلاتة الأولانيين هم الشرط؛ الرابعة بتتعرض لوحدها لو التلاتة تمام.
+    final next = on.take(3).toList().indexOf(false);
     setState(() {
       _on = on;
-      if (next >= 0) _i = next;
+      if (next >= 0) {
+        _i = next;
+      } else if (!o) {
+        _i = 3;
+      }
     });
-    if (next < 0) {
+    if (next < 0 && o) {
       // Everything is on: the gate has nothing left to hold.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) widget.onDone();
@@ -86,8 +100,10 @@ class _PermGateState extends State<PermGate> {
           await Notify.askPermission();
         case 1:
           await Notify.askExact();
-        default:
+        case 2:
           await requestPowerExemption();
+        default:
+          await requestOverlay();
       }
     } catch (_) {}
     // The system dialog is gone by the time its future completes, but the settings screen
@@ -149,7 +165,13 @@ class _PermGateState extends State<PermGate> {
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: AppIcon(
-                          _i == 0 ? 'bell' : (_i == 1 ? 'clock' : 'settings'),
+                          _i == 0
+                              ? 'bell'
+                              : _i == 1
+                                  ? 'clock'
+                                  : _i == 2
+                                      ? 'settings'
+                                      : 'arrowUpRight',
                           size: 28,
                           color: t.gold,
                         ),
@@ -202,8 +224,9 @@ class _PermGateState extends State<PermGate> {
                       ),
                     const SizedBox(height: 14),
                     Text(
-                      'الصلاة والأذان والإقامة مش هيشتغلوا قبل التلاتة دول. '
-                      'الأذكار والقرآن شغالين عادي من غير أي إذن.',
+                      'الصلاة والأذان والإقامة مش هيشتغلوا قبل التلاتة الأولانيين. '
+                      'الأذكار والقرآن شغالين عادي من غير أي إذن. الرابعة بس عشان شاشة '
+                      'الأذان تطلع فوق التطبيقات التانية.',
                       textAlign: TextAlign.right,
                       style: TextStyle(color: t.muted, fontSize: 12, height: 1.7),
                     ),
@@ -212,6 +235,16 @@ class _PermGateState extends State<PermGate> {
               ),
             ),
             const SizedBox(height: 14),
+            // الخطوة الرابعة اختيارية: «بعدين» بيدخل التطبيق من غيرها.
+            if (_i == 3)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: GestureDetector(
+                  onTap: _busy ? null : widget.onDone,
+                  child: Text('بعدين — كمّل من غيرها',
+                      style: TextStyle(color: t.muted, fontSize: 13)),
+                ),
+              ),
             GestureDetector(
               onTap: _busy ? null : _fix,
               child: Container(

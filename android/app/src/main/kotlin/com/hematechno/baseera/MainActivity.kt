@@ -51,6 +51,45 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
+    /**
+     * الظهور فوق التطبيقات. أندرويد بيرفض يطلّع شاشة الأذان فوق تطبيق تاني من غير الإذن ده،
+     * وهواوي بالذات بتسميه «الظهور فوق التطبيقات» وبتخفي وراه شاشة كاملة.
+     */
+    private fun overlayAllowed(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        return try {
+            android.provider.Settings.canDrawOverlays(this)
+        } catch (e: Exception) {
+            true
+        }
+    }
+
+    /** شاشة الإذن نفسها. لو الروم رفضت الإنتنت بنفتح صفحة التطبيق، ومنها الإذن موجود. */
+    private fun askOverlay(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        return try {
+            startActivity(
+                Intent(
+                    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+            )
+            true
+        } catch (e: Exception) {
+            try {
+                startActivity(
+                    Intent(
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+                true
+            } catch (e2: Exception) {
+                false
+            }
+        }
+    }
+
     // The adhan screen tells us when it is up; while it is, the volume keys stop the adhan
     // instead of changing the volume.
     private var adhanShowing = false
@@ -285,6 +324,8 @@ class MainActivity : AudioServiceActivity() {
                 when (call.method) {
                     "status" -> result.success(unrestricted())
                     "request" -> result.success(askUnrestricted())
+                    "overlayStatus" -> result.success(overlayAllowed())
+                    "overlayRequest" -> result.success(askOverlay())
                     else -> result.notImplemented()
                 }
             }

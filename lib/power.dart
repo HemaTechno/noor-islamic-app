@@ -7,6 +7,7 @@ const _power = MethodChannel('com.hematechno.baseera/power');
 
 /// Set by the render tests so a screenshot can show the state a real phone would be in.
 bool? powerTestOk;
+bool? overlayTestOk;
 
 Future<bool> powerUnrestricted() async {
   final fake = powerTestOk;
@@ -22,6 +23,28 @@ Future<bool> powerUnrestricted() async {
 Future<bool> requestPowerExemption() async {
   try {
     final v = await _power.invokeMethod<bool>('request');
+    return v ?? false;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// «الظهور فوق التطبيقات»: أندرويد بيرفض يطلّع شاشة الأذان فوق تطبيق تاني من غيره،
+/// وهواوي بتسميه بالاسم ده وبتخفي وراه شاشة كاملة.
+Future<bool> overlayAllowed() async {
+  final fake = overlayTestOk;
+  if (fake != null) return fake;
+  try {
+    final v = await _power.invokeMethod<bool>('overlayStatus');
+    return v ?? true;
+  } catch (_) {
+    return true;
+  }
+}
+
+Future<bool> requestOverlay() async {
+  try {
+    final v = await _power.invokeMethod<bool>('overlayRequest');
     return v ?? false;
   } catch (_) {
     return false;

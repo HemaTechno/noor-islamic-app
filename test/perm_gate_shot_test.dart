@@ -39,11 +39,13 @@ Future<void> _shot(
   required bool n,
   required bool e,
   required bool p,
+  bool? overlay,
   required String file,
 }) async {
   notifTestOk = n;
   exactTestOk = e;
   powerTestOk = p;
+  overlayTestOk = overlay;
   final t = themeById('dark');
   await tester.pumpWidget(MaterialApp(
     debugShowCheckedModeBanner: false,
@@ -75,6 +77,7 @@ void main() {
       notifTestOk = null;
       exactTestOk = null;
       powerTestOk = null;
+      overlayTestOk = null;
     });
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
@@ -82,6 +85,9 @@ void main() {
     await _shot(tester, n: false, e: false, p: false, file: '24_perm_gate.png');
     await _shot(tester, n: true, e: false, p: false, file: '24b_perm_gate_2.png');
     await _shot(tester, n: true, e: true, p: false, file: '24c_perm_gate_3.png');
+    // الرابعة: الظهور فوق التطبيقات، وليها «بعدين».
+    await _shot(
+        tester, n: true, e: true, p: true, overlay: false, file: '24d_perm_gate_overlay.png');
   });
 
   testWidgets('شاشة الأذان', (tester) async {
