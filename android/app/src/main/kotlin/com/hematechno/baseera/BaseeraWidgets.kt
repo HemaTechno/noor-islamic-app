@@ -124,7 +124,11 @@ private fun heroInk(ctx: Context): Pair<Int, Int> {
     return try {
         val wm = android.app.WallpaperManager.getInstance(ctx)
         val full = wm.drawable ?: return darkInk to darkSub
-        val small = Bitmap.createScaledBitmap(full, 6, 6, true)
+        // بنصغّر ورق الحائط لـ٦×٦ نقط وبنقيس متوسط إضاءتها.
+        val small = Bitmap.createBitmap(6, 6, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(small)
+        full.setBounds(0, 0, 6, 6)
+        full.draw(canvas)
         var sum = 0.0
         for (x in 0 until 6) {
             for (y in 0 until 6) {
