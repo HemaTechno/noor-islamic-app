@@ -12,7 +12,10 @@ import '../widget_bridge.dart';
 import '../motion.dart';
 import '../quran_audio.dart';
 import '../reciter_picker.dart';
-import 'surah_player.dart';
+import 'video_export_sheet.dart';
+import '../export/export_styles.dart';
+import '../export/video_export.dart';
+import '../reciter_photos.dart';
 import '../quran_full.dart';
 import '../theme.dart';
 import '../util.dart';
@@ -567,11 +570,89 @@ class _QuranAudioViewState extends State<QuranAudioView> {
     );
   }
 
-  /// The reading player: the surah, its words, and the voice, on one screen.
-  Future<void> _openPlayer(int n) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => SurahPlayerScreen(t: widget.t, surah: n, reciterId: _reciter)));
-    if (mounted) setState(() {});
+  /// The clip sheet: the same export the full-screen player used to carry, opened from the bar.
+  Future<void> _videoSheet(Surah s) async {
+    HapticFeedback.mediumImpact();
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('video_style');
+    var style = FrameStyle.values.firstWhere(
+      (x) => x.name == saved,
+      orElse: () => FrameStyle.pattern,
+    );
+    if (!mounted) return;
+    final avatar = reciterPhoto(_reciter);
+    final t = widget.t;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => VideoExportSheet(
+        t: t,
+        surahName: plainName(s.shortName),
+        reciterName: reciterById(_reciter).name,
+        ayahCount: s.ayahs.length,
+        from: 1,
+        to: 1,
+        style: style,
+        avatarAsset: avatar,
+        onStyle: (st) {
+          style = st;
+          prefs.setString('video_style', st.name);
+        },
+        onClose: () => Navigator.pop(ctx),
+        onExport: (a, b) {
+          Navigator.pop(ctx);
+          _exportVideo(s, a, b, style, avatar);
+        },
+      ),
+    );
+  }
+
+  Future<void> _exportVideo(Surah s, int a, int b, FrameStyle st, String? avatar) async {
+    final host = context;
+    final t = widget.t;
+    final label = ValueNotifier<String>('بنجهّز');
+    showDialog<void>(
+      context: host,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          backgroundColor: t.card,
+          content: Row(
+            children: [
+              SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: t.gold)),
+              const SizedBox(width: 14),
+              ValueListenableBuilder<String>(
+                valueListenable: label,
+                builder: (_, v, __) => Text(v, style: TextStyle(color: t.text, fontSize: 14)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final ok = await VideoExport.run(
+      context: host,
+      t: t,
+      style: st,
+      surah: s.n,
+      from: a,
+      to: b,
+      reciterId: _reciter,
+      avatarAsset: avatar,
+      onProgress: (stage, p) => label.value = stage,
+    );
+    if (host.mounted) Navigator.of(host, rootNavigator: true).pop();
+    if (!host.mounted) return;
+    ScaffoldMessenger.of(host).showSnackBar(SnackBar(
+      content: Text(ok ? 'الفيديو اتحفظ في استوديو الصور' : 'مقدرتش أحفظ الفيديو، جرّب تاني',
+          style: TextStyle(color: t.text, fontSize: 13.5)),
+      backgroundColor: t.card,
+    ));
   }
 
   Widget _row(AppTheme t, Surah s) {
@@ -583,7 +664,7 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       child: Glass(
         t: t,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        onTap: () => _openPlayer(s.n),
+        onTap: () => _play(s.n),
         color: playing ? t.primary.withValues(alpha: 0.18) : null,
         child: Row(
           children: [
@@ -699,6 +780,13 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                       Text(_downloaded.contains(s.n) ? 'محفوظة على الجهاز · تشتغل بدون نت' : 'بتشتغل أون لاين',
                           textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 11.5)),
                     ],
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => _videoSheet(s),
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: AppIcon('download', size: 16, color: t.gold),
                   ),
                 ),
                 GestureDetector(

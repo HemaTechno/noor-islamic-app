@@ -413,32 +413,8 @@ class _Header extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'بصيرة',
-                  style: TextStyle(
-                    color: t.gold,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(d.greg, style: TextStyle(color: t.muted, fontSize: 12.5)),
-                const SizedBox(height: 1),
-                Opacity(
-                  opacity: 0.8,
-                  child: Text(
-                    d.hijri,
-                    style: TextStyle(color: t.muted, fontSize: 11),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          // The dates live in the card above, so this row carries only the way into the inbox.
+          const Spacer(),
           GestureDetector(
             onTap: d.onInbox,
             child: Padding(

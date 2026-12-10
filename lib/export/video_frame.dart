@@ -115,7 +115,7 @@ class VideoFrame extends StatelessWidget {
                 Text(surahName,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontFamily: 'Ruqaa', color: t.gold, fontSize: s(54), height: 1.5)),
+                        fontFamily: 'Amiri', fontWeight: FontWeight.w700, color: t.gold, fontSize: s(54), height: 1.5)),
                 SizedBox(height: s(4)),
                 Text(reciterName,
                     textAlign: TextAlign.center,
@@ -250,7 +250,7 @@ class VideoFrame extends StatelessWidget {
                 children: [
                   Text(surahName,
                       style: TextStyle(
-                          fontFamily: 'Ruqaa', color: t.gold, fontSize: s(50), height: 1.3)),
+                          fontFamily: 'Amiri', fontWeight: FontWeight.w700, color: t.gold, fontSize: s(50), height: 1.3)),
                   SizedBox(height: s(2)),
                   Text(reciterName,
                       style: TextStyle(fontFamily: 'UI', color: t.muted, fontSize: s(24))),
@@ -341,7 +341,7 @@ class VideoFrame extends StatelessWidget {
             Row(
               children: [
                 Text(surahName,
-                    style: TextStyle(fontFamily: 'Ruqaa', color: t.gold, fontSize: s(46))),
+                    style: TextStyle(fontFamily: 'Amiri', fontWeight: FontWeight.w700, color: t.gold, fontSize: s(46))),
                 SizedBox(width: s(14)),
                 Text(reciterName,
                     style: TextStyle(fontFamily: 'UI', color: t.muted, fontSize: s(24))),

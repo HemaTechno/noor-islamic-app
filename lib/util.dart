@@ -41,6 +41,23 @@ String ar(Object? v) {
 
 String pad2(int n) => n.toString().padLeft(2, '0');
 
+/// A surah name as it should read in a list or a header: the mushaf text carries the harakat
+/// and the alef wasla, and a UI face either loses them or shapes ٱ as a separate alef, so the
+/// names are shown plain and every font renders them the same way.
+String plainName(String s) {
+  const wasla = '\u0671';
+  final noHarakat = s.replaceAll(RegExp('[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]'), '');
+  return noHarakat.replaceAll(wasla, 'ا').replaceAll('\u0622', 'ا').trim();
+}
+
+/// The ayah count in the form Arabic actually uses: ١ آية, ٢ آيتان, ٣-١٠ آيات, ١١+ آية.
+String ayahCount(int n) {
+  if (n == 1) return 'آية واحدة';
+  if (n == 2) return 'آيتان';
+  if (n >= 3 && n <= 10) return '${ar('$n')} آيات';
+  return '${ar('$n')} آية';
+}
+
 /// U+FDFA (the ﷺ ligature) is not in the shipped fonts, so it drew as a box.
 /// The hadith text spells it out instead.
 String salawat(String s) => s.replaceAll('\ufdfa', 'صلى\u00a0الله\u00a0عليه\u00a0وسلم');

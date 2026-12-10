@@ -265,16 +265,7 @@ class _HijriCardBody extends StatelessWidget {
                 child: Text(greg,
                     maxLines: 1, softWrap: false, style: hijriGregStyle(t)),
               ),
-              const SizedBox(height: 5),
-              // The lower left of the card was empty: the month's own moons fill it, small
-              // enough to read as a detail.
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: HijriMoonStrip(t: t, day: hDay, monthLength: hLen),
-                ),
-              ),
+
             ],
           ),
           ),
