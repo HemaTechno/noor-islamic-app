@@ -697,6 +697,23 @@ object Widgets {
         }
         rv.setTextViewText(R.id.w_hero_date, date)
 
+        // الحبر على حسب ورق الحائط: أندرويد ١٢+ بيدي ألوان مستخرجة من ورق الحائط نفسه
+        // (system_neutral1_*)، فبنستخدمها. تحت ١٢ مفيش حاجة زي كده، فالحبر أبيض بظل.
+        val sdk = Build.VERSION.SDK_INT
+        val ink = if (sdk >= Build.VERSION_CODES.S) try {
+            ctx.getColor(android.R.color.system_neutral1_50)
+        } catch (_: Throwable) {
+            Color.WHITE
+        } else Color.WHITE
+        val subInk = if (sdk >= Build.VERSION_CODES.S) try {
+            ctx.getColor(android.R.color.system_neutral1_200)
+        } catch (_: Throwable) {
+            Color.parseColor("#B9C6C0")
+        } else Color.parseColor("#B9C6C0")
+        rv.setTextColor(R.id.w_hero_clock, ink)
+        rv.setTextColor(R.id.w_hero_day, ink)
+        rv.setTextColor(R.id.w_hero_date, subInk)
+
         val keys = arrayOf("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")
         val cells = intArrayOf(
             R.id.w_hero_c0, R.id.w_hero_c1, R.id.w_hero_c2,
@@ -722,8 +739,8 @@ object Widgets {
                 rv.setTextColor(times[i], Color.WHITE)
             } else {
                 rv.setInt(cells[i], "setBackgroundColor", Color.TRANSPARENT)
-                rv.setTextColor(names[i], Color.parseColor("#B9C6C0"))
-                rv.setTextColor(times[i], Color.WHITE)
+                rv.setTextColor(names[i], subInk)
+                rv.setTextColor(times[i], ink)
             }
         }
         rv.setOnClickPendingIntent(R.id.w_root, openApp(ctx))

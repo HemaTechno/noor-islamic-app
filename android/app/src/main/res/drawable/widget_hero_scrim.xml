@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ستارة خفيفة ورا حبر الودجت. ورق الحائط مش مضمون: ممكن يبقى أبيض وممكن غامق،
+     والودجت مش مسموح له يقرا ورق الحائط نفسه، فالستارة دي هي اللي بتضمن إن الكلام يتقري
+     على الاتنين. شفافة عشان ورق الحائط يفضل باين. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#52070B09" />
+    <corners android:radius="20dp" />
+</shape>
