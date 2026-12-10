@@ -351,7 +351,8 @@ class _QuranAudioViewState extends State<QuranAudioView> {
 
   String _fmt(Duration d) {
     final s = d.inSeconds < 0 ? 0 : d.inSeconds;
-    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+    // Arabic-Indic digits, like the rest of the app's numbers.
+    return '${ar('${s ~/ 60}')}:${ar((s % 60).toString().padLeft(2, '0'))}';
   }
 
   /// The recitation widget only needs a refresh every few seconds, not on every tick.
@@ -687,13 +688,17 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(s.name,
+                    Text(plainName(s.name),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.right,
-                        style: TextStyle(color: playing ? t.gold : t.text, fontSize: 17)),
+                        style: TextStyle(
+                            fontFamily: 'UI',
+                            fontWeight: FontWeight.w600,
+                            color: playing ? t.gold : t.text,
+                            fontSize: 16.5)),
                     const SizedBox(height: 2),
-                    Text('${ar(s.ayahs.length)} آية · ${dl ? 'محفوظة على الجهاز' : 'أون لاين'}',
+                    Text('${ayahCount(s.ayahs.length)} · ${dl ? 'محفوظة على الجهاز' : 'أون لاين'}',
                         textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 12)),
                   ],
                 ),
@@ -771,11 +776,15 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${s.name} · ${_recName}',
+                      Text('${plainName(s.name)} · ${_recName}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.right,
-                          style: TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w600)),
+                          style: TextStyle(
+                              fontFamily: 'UI',
+                              color: t.text,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600)),
                       const SizedBox(height: 2),
                       Text(_downloaded.contains(s.n) ? 'محفوظة على الجهاز · تشتغل بدون نت' : 'بتشتغل أون لاين',
                           textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 11.5)),

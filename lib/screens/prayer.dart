@@ -411,15 +411,20 @@ class _Header extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // The dates live in the card above, so this row carries only the way into the inbox.
           const Spacer(),
           GestureDetector(
             onTap: d.onInbox,
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: AppIcon('bell', size: 21, color: t.text),
+            child: Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: t.surface.withValues(alpha: 0.55),
+                border: Border.all(color: t.glassBorder),
+              ),
+              child: AppIcon('bell', size: 19, color: t.text),
             ),
           ),
         ],
