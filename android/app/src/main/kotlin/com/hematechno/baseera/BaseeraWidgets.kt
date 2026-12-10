@@ -113,6 +113,32 @@ private fun parseColor(hex: String?, fallback: Int): Int = try {
 /** Today's Hijri line. The app leaves a table of the coming 45 days plus the minute the date
  *  turns at maghrib, so the widget is right for weeks with the app shut and still turns at
  *  maghrib; an older payload without the table falls back to its single line. */
+/** حبر الودجت: بنقرا ورق الحائط نفسه ونحسب متوسط إضاءته، فالكلام يبقى أبيض على الخلفية
+ *  الغامقة وغامق على الفاتحة. لو مقدرناش نقرا ورق الحائط (صلاحية أو لانشر مقفول)
+ *  بنرجع للأبيض بظل، وده اللي بيمشي في أغلب الحالات. */
+private fun heroInk(ctx: Context): Pair<Int, Int> {
+    val lightInk = Color.parseColor("#12140F")
+    val lightSub = Color.parseColor("#3F463F")
+    val darkInk = Color.WHITE
+    val darkSub = Color.parseColor("#D2DCD6")
+    return try {
+        val wm = android.app.WallpaperManager.getInstance(ctx)
+        val full = wm.drawable ?: return darkInk to darkSub
+        val small = Bitmap.createScaledBitmap(full, 6, 6, true)
+        var sum = 0.0
+        for (x in 0 until 6) {
+            for (y in 0 until 6) {
+                val c = small.getPixel(x, y)
+                sum += 0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)
+            }
+        }
+        val lum = sum / 36.0 / 255.0
+        if (lum > 0.6) lightInk to lightSub else darkInk to darkSub
+    } catch (_: Throwable) {
+        darkInk to darkSub
+    }
+}
+
 private fun hijriLine(d: JSONObject?): String {
     val now = System.currentTimeMillis()
     val table = d?.optJSONObject("hijriDays")
@@ -685,34 +711,34 @@ object Widgets {
      *  والصلاة الجاية على بطاقة بنفسجية. من غير خلفية خالص: الحبر والظل بس. */
     fun buildHero(ctx: Context): RemoteViews {
         val d = WidgetData.read(ctx)
-        val rv = RemoteViews(ctx.packageName, R.layout.widget_hero)
+        val l = Look(d)
+        // الخط من إعدادات الودجت في التطبيق: الواجهة، رقعة، أميري.
+        val layout = when (l.font) {
+            "ruqaa" -> R.layout.widget_hero_rakkas
+            "amiri" -> R.layout.widget_hero_amiri
+            else -> R.layout.widget_hero
+        }
+        val rv = RemoteViews(ctx.packageName, layout)
         val nextKey = WidgetData.nextNow(d)?.first ?: d?.optString("next", "") ?: ""
-        rv.setTextViewText(R.id.w_hero_day, d?.optString("weekday", "") ?: "")
-        val greg = d?.optString("greg", "") ?: ""
-        val hijri = hijriLine(d)
+        // الحبر بيتظبط لوحده على ورق الحائط: بنقرا متوسط لون الخلفية ونختار أبيض ولا غامق،
+        // والظل الثابت في الليّاوت بيكمّل الشغل. مفيش أي بانل ورا الكلام.
+        val (autoInk, autoSub) = heroInk(ctx)
+        val ink = if (l.auto) autoInk else parseColor(l.textHex, autoInk)
+        val subInk = if (l.auto) autoSub else ink
+        val accent = if (l.auto) Color.parseColor("#4F2CD8") else parseColor(l.accentHex, Color.parseColor("#4F2CD8"))
+        rv.setTextColor(R.id.w_hero_clock, ink)
+        rv.setTextColor(R.id.w_hero_date, ink)
+        val day = if (l.showDay) d?.optString("weekday", "") ?: "" else ""
+        val greg = if (l.showGreg) d?.optString("greg", "") ?: "" else ""
+        val hijri = if (l.showHijri) hijriLine(d) else ""
+        val head = listOf(day, greg).filter { it.isNotEmpty() }.joinToString(" ")
         val date = when {
-            greg.isEmpty() -> hijri
-            hijri.isEmpty() -> greg
-            else -> "$greg · $hijri"
+            head.isEmpty() -> hijri
+            hijri.isEmpty() -> head
+            else -> "$head · $hijri"
         }
         rv.setTextViewText(R.id.w_hero_date, date)
-
-        // الحبر على حسب ورق الحائط: أندرويد ١٢+ بيدي ألوان مستخرجة من ورق الحائط نفسه
-        // (system_neutral1_*)، فبنستخدمها. تحت ١٢ مفيش حاجة زي كده، فالحبر أبيض بظل.
-        val sdk = Build.VERSION.SDK_INT
-        val ink = if (sdk >= Build.VERSION_CODES.S) try {
-            ctx.getColor(android.R.color.system_neutral1_50)
-        } catch (_: Throwable) {
-            Color.WHITE
-        } else Color.WHITE
-        val subInk = if (sdk >= Build.VERSION_CODES.S) try {
-            ctx.getColor(android.R.color.system_neutral1_200)
-        } catch (_: Throwable) {
-            Color.parseColor("#B9C6C0")
-        } else Color.parseColor("#B9C6C0")
-        rv.setTextColor(R.id.w_hero_clock, ink)
-        rv.setTextColor(R.id.w_hero_day, ink)
-        rv.setTextColor(R.id.w_hero_date, subInk)
+        if (date.isEmpty()) rv.setViewVisibility(R.id.w_hero_date, View.GONE)
 
         val keys = arrayOf("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")
         val cells = intArrayOf(
@@ -732,9 +758,14 @@ object Widgets {
             val k = keys[i]
             rv.setTextViewText(names[i], WidgetData.label(k))
             rv.setTextViewText(times[i], day?.optString(k, "") ?: "")
-            if (k == nextKey) {
-                // البطاقة البنفسجية على الصلاة الجاية، والحبر أبيض عليها.
+            if (!l.rowVisible(k)) {
+                rv.setViewVisibility(cells[i], View.GONE)
+                continue
+            }
+            if (k == nextKey && l.highlight) {
+                // بطاقة الصلاة الجاية، بلون الأكسنت اللي في الإعدادات.
                 rv.setInt(cells[i], "setBackgroundResource", R.drawable.widget_hero_pill)
+                rv.setInt(cells[i], "setBackgroundTintList", android.content.res.ColorStateList.valueOf(accent))
                 rv.setTextColor(names[i], Color.parseColor("#E9E2FF"))
                 rv.setTextColor(times[i], Color.WHITE)
             } else {

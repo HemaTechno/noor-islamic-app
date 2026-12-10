@@ -668,83 +668,197 @@ class _QuranAudioViewState extends State<QuranAudioView> {
     );
   }
 
-  // الشريط القديم: صف واحد رفيع ملزوق فوق الدوك، مش كارت عايم فوق اللستة.
+  // شريط المشغل: رفيع وملزوق فوق الدوك، بصورة القارئ وبانر وراه وشريط تقدم بيتسحب
+  // والوقت المعدّي والكلي مكتوبين موجبين.
   Widget _playerBar(AppTheme t, Surah s) {
     final dur = _dur.inMilliseconds;
     final pct = dur > 0 ? (_pos.inMilliseconds / dur).clamp(0.0, 1.0) : 0.0;
-    final left = _dur - _pos;
+    final photo = reciterPhoto(_reciter);
     return Positioned(
       left: 0,
       right: 0,
       bottom: ds.bar,
       child: Container(
         decoration: BoxDecoration(
-          // مصمت: اللستة بتعدي وراه، فمينفعش كلامها يبان من خلال الشريط.
+          // مصمت: اللستة بتعدي وراه، فمينفعش كلامها يبان من خلاله. البانر طبقة خفيفة فوق اللون.
           color: t.tabBg.withValues(alpha: 1),
           border: Border(top: BorderSide(color: t.glassBorder)),
+          image: const DecorationImage(
+            image: AssetImage('assets/banner_mosque.jpg'),
+            fit: BoxFit.cover,
+            opacity: 0.18,
+          ),
         ),
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 9),
+        padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               children: [
-                Expanded(
-                  child: Text('${plainName(s.name)} · ${_recName}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                          fontFamily: 'UI',
-                          color: t.text,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600)),
+                // صورة الشيخ في دايرة؛ اللي مفيش له صورة بياخد علامة التطبيق.
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: t.gold.withValues(alpha: 0.5)),
+                    color: t.glass,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: photo == null
+                      ? Center(child: AppIcon('mic', size: 15, color: t.gold))
+                      : Image.asset(photo,
+                          fit: BoxFit.cover,
+                          // الأيقونة بتفضل مكانها لحد ما الصورة تتحمّل، عشان الدايرة ما تبقاش فاضية.
+                          frameBuilder: (ctx, child, frame, sync) => frame == null
+                              ? Center(child: AppIcon('mic', size: 15, color: t.gold))
+                              : child,
+                          errorBuilder: (_, __, ___) =>
+                              Center(child: AppIcon('mic', size: 15, color: t.gold))),
                 ),
-                const SizedBox(width: 10),
-                _barTap('chevR', 18, t.text, _prev),
-                const SizedBox(width: 12),
-                _barTap(_playing ? 'pause' : 'play', 19, t.gold, _toggle),
-                const SizedBox(width: 12),
-                _barTap('chevL', 18, t.text, _next),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
+                const SizedBox(width: 9),
                 Expanded(
-                  child: LayoutBuilder(
-                    builder: (ctx, box) => GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTapDown: (d) {
-                        if (box.maxWidth <= 0) return;
-                        _seekFraction(d.localPosition.dx / box.maxWidth);
-                      },
-                      child: SizedBox(
-                        height: 14,
-                        width: double.infinity,
-                        child: Center(
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: TideBar(
-                                progress: pct, height: 3, color: t.gold, trackColor: t.glassBorder),
-                          ),
-                        ),
-                      ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('${plainName(s.name)} · ${_recName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                              fontFamily: 'UI',
+                              color: t.text,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600)),
+                      Text(_downloaded.contains(s.n) ? 'محفوظة · بدون نت' : 'أون لاين',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(fontFamily: 'UI', color: t.muted, fontSize: 9.5)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _barTap('chevR', 17, t.text, _prev),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: _toggle,
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: t.gold,
+                      boxShadow: [
+                        BoxShadow(
+                            color: t.gold.withValues(alpha: 0.28),
+                            blurRadius: 8,
+                            spreadRadius: 1),
+                      ],
+                    ),
+                    child: Center(
+                      child: AppIcon(_playing ? 'pause' : 'play', size: 16, color: t.bgTop),
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Text('-${_fmt(left)}',
-                    textDirection: TextDirection.ltr,
-                    style: TextStyle(
-                        color: t.muted,
-                        fontSize: 11,
-                        fontFeatures: const [FontFeature.tabularFigures()])),
+                const SizedBox(width: 8),
+                _barTap('chevL', 17, t.text, _next),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                SizedBox(
+                  width: 40,
+                  child: Text(_fmt(_pos),
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontFamily: 'UI',
+                          color: t.muted,
+                          fontSize: 10,
+                          fontFeatures: const [FontFeature.tabularFigures()])),
+                ),
+                Expanded(child: _seekBar(t, pct)),
+                SizedBox(
+                  width: 40,
+                  child: Text(_fmt(_dur),
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontFamily: 'UI',
+                          color: t.muted,
+                          fontSize: 10,
+                          fontFeatures: const [FontFeature.tabularFigures()])),
+                ),
               ],
             ),
           ],
         ),
       ),
+    );
+  }
+
+  /// شريط تقدم بيتسحب: مقبض واضح، والضغط أو السحب بينقل على طول. في RTL الشريط
+  /// بيتعمر من اليمين للشمال، فالنسبة بتتحسب من اليمين.
+  Widget _seekBar(AppTheme t, double pct) {
+    return LayoutBuilder(
+      builder: (ctx, box) {
+        void seek(Offset local) {
+          if (box.maxWidth <= 0) return;
+          final f = 1 - (local.dx / box.maxWidth).clamp(0.0, 1.0);
+          _seekFraction(f);
+        }
+
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (d) => seek(d.localPosition),
+          onHorizontalDragUpdate: (d) => seek(d.localPosition),
+          child: SizedBox(
+            height: 20,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned.fill(
+                  child: Center(
+                    child: Container(
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: t.text.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FractionallySizedBox(
+                    widthFactor: pct.clamp(0.0, 1.0),
+                    child: Container(
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: t.gold,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment(1 - 2 * pct.clamp(0.0, 1.0), 0),
+                  child: Container(
+                    width: 11,
+                    height: 11,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: t.gold,
+                      border: Border.all(color: t.tabBg, width: 1.5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
