@@ -409,7 +409,7 @@ internal fun clockLabel(ms: Long): String {
     val pm = h >= 12
     if (h > 12) h -= 12
     if (h == 0) h = 12
-    return WidgetData.ar("$h:" + m.toString().padLeft(2, '0')) + if (pm) " م" else " ص"
+    return WidgetData.ar("$h:" + m.toString().padStart(2, '0')) + if (pm) " م" else " ص"
 }
 
 private fun withAlpha(color: Int, alpha: Int): Int =
