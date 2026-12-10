@@ -728,10 +728,10 @@ object Widgets {
         val accent = if (l.auto) Color.parseColor("#4F2CD8") else parseColor(l.accentHex, Color.parseColor("#4F2CD8"))
         rv.setTextColor(R.id.w_hero_clock, ink)
         rv.setTextColor(R.id.w_hero_date, ink)
-        val day = if (l.showDay) d?.optString("weekday", "") ?: "" else ""
+        val dayName = if (l.showDay) d?.optString("weekday", "") ?: "" else ""
         val greg = if (l.showGreg) d?.optString("greg", "") ?: "" else ""
         val hijri = if (l.showHijri) hijriLine(d) else ""
-        val head = listOf(day, greg).filter { it.isNotEmpty() }.joinToString(" ")
+        val head = listOf(dayName, greg).filter { it.isNotEmpty() }.joinToString(" ")
         val date = when {
             head.isEmpty() -> hijri
             hijri.isEmpty() -> head
@@ -765,7 +765,13 @@ object Widgets {
             if (k == nextKey && l.highlight) {
                 // بطاقة الصلاة الجاية، بلون الأكسنت اللي في الإعدادات.
                 rv.setInt(cells[i], "setBackgroundResource", R.drawable.widget_hero_pill)
-                rv.setInt(cells[i], "setBackgroundTintList", android.content.res.ColorStateList.valueOf(accent))
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    rv.setColorStateList(
+                        cells[i],
+                        "setBackgroundTintList",
+                        android.content.res.ColorStateList.valueOf(accent)
+                    )
+                }
                 rv.setTextColor(names[i], Color.parseColor("#E9E2FF"))
                 rv.setTextColor(times[i], Color.WHITE)
             } else {
