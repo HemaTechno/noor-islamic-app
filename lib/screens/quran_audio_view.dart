@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -78,7 +79,17 @@ class _QuranAudioViewState extends State<QuranAudioView> {
     if (p == null) return;
     _player = p;
     _subs.add(p.positions.listen((v) {
-      if (mounted) setState(() => _pos = v);
+      if (mounted) {
+        setState(() {
+          _pos = v;
+          // The length can arrive after the first ticks; take it the moment it does, so the
+          // bar and the step buttons stop being dead weight.
+          if (_dur <= Duration.zero) {
+            final d = p.duration;
+            if (d != null && d > Duration.zero) _dur = d;
+          }
+        });
+      }
       _pushWidget();
     }));
     _subs.add(p.durations.listen((d) {
@@ -168,7 +179,10 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       setState(() {
         _cur = n;
         _pos = Duration.zero;
-        _dur = Duration.zero;
+        // playAll has already opened the file, so the player knows the length by now. Zeroing
+        // it here left the bar with no length at all: the two step buttons and the seek bar
+        // both bail out when the length is unknown, which is what made them look dead.
+        _dur = _player?.duration ?? Duration.zero;
       });
       // the sleep timer keeps running across surahs; nothing else to do here
       debugPrint('playing $name');
@@ -226,7 +240,14 @@ class _QuranAudioViewState extends State<QuranAudioView> {
   double? _dragPct;
 
   void _seekFraction(double f) {
-    final d = _dur.inMilliseconds;
+    var d = _dur.inMilliseconds;
+    if (d <= 0) {
+      final live = _player?.duration;
+      if (live != null && live > Duration.zero) {
+        d = live.inMilliseconds;
+        setState(() => _dur = live);
+      }
+    }
     if (d <= 0) return;
     final ms = (d * f.clamp(0.0, 1.0)).round();
     setState(() => _pos = Duration(milliseconds: ms));
@@ -236,10 +257,15 @@ class _QuranAudioViewState extends State<QuranAudioView> {
 
   /// زرار «±١٠»: خطوة ثابتة من مكان الوقوف الحالي، وبتتقص عند أول السورة وآخرها.
   void _step(int seconds) {
-    final d = _dur.inMilliseconds;
-    if (d <= 0) return;
     HapticFeedback.selectionClick();
-    final ms = (_pos.inMilliseconds + seconds * 1000).clamp(0, d);
+    // The length is not required: a relative step works on the player's own position, and the
+    // player clamps it at the ends. Requiring the length here is what left the buttons doing
+    // nothing whenever it had not arrived yet.
+    final from = _player?.position ?? _pos;
+    final d = _dur.inMilliseconds;
+    var ms = from.inMilliseconds + seconds * 1000;
+    if (ms < 0) ms = 0;
+    if (d > 0 && ms > d) ms = d;
     setState(() => _pos = Duration(milliseconds: ms));
     _player?.seekBy(Duration(seconds: seconds));
     _pushWidget(force: true);
@@ -701,18 +727,36 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       left: 0,
       right: 0,
       bottom: ds.bar,
-      child: Container(
-        decoration: BoxDecoration(
-          // مصمت: اللستة بتعدي وراه، فمينفعش كلامها يبان من خلاله. البانر طبقة خفيفة فوق اللون.
-          color: t.tabBg.withValues(alpha: 1),
-          border: Border(top: BorderSide(color: t.glassBorder)),
-          image: const DecorationImage(
-            image: AssetImage('assets/banner_mosque.jpg'),
-            fit: BoxFit.cover,
-            opacity: 0.18,
-          ),
-        ),
-        padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
+      // زجاج: الحرف اللي فوق شفاف واللي وراه بيتضبّب، واللون بيتمم لتحت عشان الكلام
+      // يفضل مقروء. الضباب هو اللي بيمنع السور اللي بتعدي وراه إنها تتخانق مع العنوان.
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                // The very top edge is the glass: thin, light, and blurred behind. It goes
+                // solid by the middle of the bar, so the surah's name and the times are
+                // always on a solid colour and never fight the list sliding under them.
+                colors: [
+                  t.tabBg.withValues(alpha: 0.30),
+                  t.tabBg.withValues(alpha: 0.72),
+                  t.tabBg.withValues(alpha: 0.96),
+                  t.tabBg,
+                ],
+                stops: const [0, 0.12, 0.26, 1],
+              ),
+              border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.18))),
+              image: const DecorationImage(
+                image: AssetImage('assets/banner_mosque.jpg'),
+                fit: BoxFit.cover,
+                opacity: 0.16,
+              ),
+            ),
+            padding: const EdgeInsets.fromLTRB(12, 19, 12, 7),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -822,6 +866,8 @@ class _QuranAudioViewState extends State<QuranAudioView> {
               ],
             ),
           ],
+            ),
+          ),
         ),
       ),
     );
@@ -909,20 +955,21 @@ class _QuranAudioViewState extends State<QuranAudioView> {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          height: 24,
-          padding: const EdgeInsets.symmetric(horizontal: 7),
+          height: 28,
+          // حشو أوسع: الإيد على الشاشة مش بالمليمتر، والزرار ٢٨ في ٢٨ بيتصاب.
+          padding: const EdgeInsets.symmetric(horizontal: 9),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: t.glass,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: t.gold.withValues(alpha: 0.35)),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: t.gold.withValues(alpha: 0.45)),
           ),
           child: Text(label,
               textDirection: TextDirection.ltr,
               style: TextStyle(
                   fontFamily: 'UI',
                   color: t.gold,
-                  fontSize: 9.5,
+                  fontSize: 10.5,
                   fontWeight: FontWeight.w700)),
         ),
       );

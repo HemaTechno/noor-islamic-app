@@ -678,14 +678,18 @@ class _MushafPageState extends State<_MushafPage> {
   String _surahName(int n) =>
       n >= 1 && n <= Quran.surahs.length ? Quran.surahs[n - 1].shortName : '';
 
+  /// The surah's own band, on the paper. It has to be copper on the paper, not the band's
+  /// green: the strip at the top of the page is the green one, and this one sits on paper, so
+  /// a green title here came out as an empty pill and a surah that starts in the middle of a
+  /// page had no name at all.
   Widget _band(String title, AppTheme t) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+          padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 12),
           decoration: BoxDecoration(
-            color: _bandColor.withValues(alpha: 0.10),
+            color: _copperColor.withValues(alpha: 0.09),
             borderRadius: BorderRadius.circular(7),
-            border: Border.all(color: _bandColor.withValues(alpha: 0.55)),
+            border: Border.all(color: _copperColor.withValues(alpha: 0.55)),
           ),
           child: Text(title,
               textAlign: TextAlign.center,
@@ -693,8 +697,8 @@ class _MushafPageState extends State<_MushafPage> {
               style: TextStyle(
                   fontFamily: 'Amiri',
                   fontWeight: FontWeight.w700,
-                  color: _bandColor,
-                  fontSize: 17)),
+                  color: _copperColor,
+                  fontSize: 16)),
         ),
       );
 

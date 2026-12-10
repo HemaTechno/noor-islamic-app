@@ -136,6 +136,10 @@ class QuranPlayer extends BaseAudioHandler {
       );
 
   Stream<Duration> get positions => _p.positionStream;
+  /// Where the recitation actually is, and how long it runs: the bar asks the player itself
+  /// instead of keeping its own copy that can drift or stay at zero.
+  Duration get position => _p.position;
+  Duration? get duration => _p.duration;
   Stream<Duration?> get durations => _p.durationStream;
   Stream<bool> get playingStream => _p.playingStream;
   bool get playing => _p.playing;
