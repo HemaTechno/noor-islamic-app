@@ -150,4 +150,46 @@ void main() {
     await expectLater(
         find.byType(MaterialApp), matchesGoldenFile('goldens/reciter_picker_faces.png'));
   });
+
+  testWidgets('تكبير وتصغير خط المصحف', (tester) async {
+    SharedPreferences.setMockInitialValues({'mushaf-page': 293});
+    await _fonts();
+    assetLoader = (p) async => File(p).readAsStringSync();
+    await Quran.load();
+    await MushafLines.load();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.padding = FakeViewPadding.zero;
+    addTearDown(tester.view.reset);
+
+    final dark = themeById('nest');
+    const sizes = [[18.0, 'small'], [26.0, 'default'], [40.0, 'big']];
+    for (final entry in sizes) {
+      SharedPreferences.setMockInitialValues(
+          {'mushaf-page': 293, 'mushaf-size': entry[0]});
+      await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(fontFamily: 'UI', useMaterial3: true, brightness: Brightness.dark),
+        home: Scaffold(
+          backgroundColor: dark.bgBottom,
+          body: SizedBox(
+            width: 1080,
+            height: 2400,
+            child: FittedBox(
+              fit: BoxFit.fill,
+              child: SizedBox(
+                width: 393,
+                height: 873,
+                child: Mushaf(key: ValueKey(entry[1]), t: dark, startPage: 293, fullscreen: true),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      await expectLater(find.byType(Scaffold),
+          matchesGoldenFile('goldens/mq_zoom_${entry[1]}.png'));
+    }
+  });
 }

@@ -625,7 +625,16 @@ class _MushafPageState extends State<_MushafPage> {
     // last one falling out of it.
     final fsW = widest > 0 ? base * width / widest : base;
     final fsH = rowH / _lineBox;
-    final fs = (fsW < fsH ? fsW : fsH).clamp(base * 0.6, base * 2.3);
+    // The fit: the size that makes the longest line reach the paper edge. It is the same
+    // whatever the reader set, because both terms carry the font size already.
+    final fit = fsW < fsH ? fsW : fsH;
+    // The reader's size is a zoom on the printed page, not a second font size. The page is
+    // always set the way the press sets it — fifteen lines, each broken where the press breaks
+    // it — and then the whole sheet is scaled. Sizing the type directly re-broke every line at
+    // a width the press never used, so the words ran past the paper and the harakat of one
+    // line sat on the next.
+    final fs = fit;
+    final zoom = (base / 26).clamp(0.7, 1.9);
     _keys.clear();
     _ranges.clear();
     final children = <Widget>[];
@@ -652,13 +661,34 @@ class _MushafPageState extends State<_MushafPage> {
     // The printed page has fifteen lines and the page is exactly as tall as they are: every
     // line takes an equal share of the height, so a page that runs short still fills the paper
     // instead of leaving a hole under the last line.
-    return Column(
+    final sheet = Column(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final c in children)
           SizedBox(height: rowH, child: Center(widthFactor: 1, child: c)),
       ],
+    );
+    if ((zoom - 1).abs() < 0.02) return sheet;
+    final scaled = FittedBox(
+      fit: BoxFit.fill,
+      alignment: Alignment.topCenter,
+      child: SizedBox(width: width, height: box.maxHeight, child: sheet),
+    );
+    if (zoom < 1) {
+      return Center(
+        child: SizedBox(width: width * zoom, height: box.maxHeight * zoom, child: scaled),
+      );
+    }
+    // Bigger than the paper: the page keeps its shape and the reader pans it, the way a
+    // magnified page moves under the hand.
+    return SingleChildScrollView(
+      physics: const ClampingScrollPhysics(),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const ClampingScrollPhysics(),
+        child: SizedBox(width: width * zoom, height: box.maxHeight * zoom, child: scaled),
+      ),
     );
   }
 
