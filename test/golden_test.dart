@@ -203,6 +203,12 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
+    // صورة القارئ بتتحمّل بشكل غير متزامن في الاختبار، فبنحجزها قبل اللقطة عشان تبان فعلاً.
+    await tester.runAsync(() async {
+      await precacheImage(const AssetImage('assets/reciters/ar.alafasy.jpg'),
+          tester.element(find.byType(MaterialApp)));
+    });
+    await tester.pump();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/2j_quran_playing.png'));
     quranTestPlaying = null;
 

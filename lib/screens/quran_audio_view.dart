@@ -706,15 +706,13 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: photo == null
-                      ? Center(child: AppIcon('mic', size: 15, color: t.gold))
+                      ? _avatarFallback(t)
                       : Image.asset(photo,
                           fit: BoxFit.cover,
                           // الأيقونة بتفضل مكانها لحد ما الصورة تتحمّل، عشان الدايرة ما تبقاش فاضية.
-                          frameBuilder: (ctx, child, frame, sync) => frame == null
-                              ? Center(child: AppIcon('mic', size: 15, color: t.gold))
-                              : child,
-                          errorBuilder: (_, __, ___) =>
-                              Center(child: AppIcon('mic', size: 15, color: t.gold))),
+                          frameBuilder: (ctx, child, frame, sync) =>
+                              frame == null ? _avatarFallback(t) : child,
+                          errorBuilder: (_, __, ___) => _avatarFallback(t)),
                 ),
                 const SizedBox(width: 9),
                 Expanded(
@@ -767,20 +765,22 @@ class _QuranAudioViewState extends State<QuranAudioView> {
             const SizedBox(height: 4),
             Row(
               children: [
+                // المعدّي عند بداية التعبئة (يمين في RTL) وبالذهبي، والكلي على الطرف التاني.
                 SizedBox(
-                  width: 40,
+                  width: 42,
                   child: Text(_fmt(_pos),
                       textDirection: TextDirection.ltr,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           fontFamily: 'UI',
-                          color: t.muted,
-                          fontSize: 10,
+                          color: t.gold,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
                           fontFeatures: const [FontFeature.tabularFigures()])),
                 ),
                 Expanded(child: _seekBar(t, pct)),
                 SizedBox(
-                  width: 40,
+                  width: 42,
                   child: Text(_fmt(_dur),
                       textDirection: TextDirection.ltr,
                       textAlign: TextAlign.center,
@@ -861,6 +861,10 @@ class _QuranAudioViewState extends State<QuranAudioView> {
       },
     );
   }
+
+  /// بديل صورة الشيخ: علامة واضحة، مش دايرة فاضية.
+  Widget _avatarFallback(AppTheme t) =>
+      Center(child: Icon(Icons.person_rounded, size: 19, color: t.gold));
 
   Widget _barTap(String icon, double size, Color color, VoidCallback onTap) => GestureDetector(
         behavior: HitTestBehavior.opaque,
