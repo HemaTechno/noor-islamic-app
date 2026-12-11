@@ -12,7 +12,9 @@ import android.widget.RemoteViews
 /// The dhikr island: a compact glass pill the system shows as a heads-up over whatever is on
 /// screen, with our process dead. It is a notification, so no overlay permission is involved.
 object Island {
-    const val CHANNEL = "dhikr_island"
+    // قناة جديدة: أندرويد بيثبّت أهمية القناة أول مرة بس، فالقناة القديمة اللي اتعملت
+    // بأهمية أقل مش هتطلع بانر أبدًا مهما عملنا. اسم جديد = أهمية جديدة من الأول.
+    const val CHANNEL = "dhikr_island_v2"
     const val ID = 7011
 
     private val phrases = listOf("صلي على محمد", "استغفر الله")
@@ -43,6 +45,9 @@ object Island {
             .setCustomContentView(rv)
             .setCustomBigContentView(rv)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            // نص عادي كمان: لو الانشر رفض الـcustom view، البانر يطلع بنص على الأقل.
+            .setContentTitle("ذكر")
+            .setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             // The pill shows itself over whatever is on screen and then goes away by itself;
