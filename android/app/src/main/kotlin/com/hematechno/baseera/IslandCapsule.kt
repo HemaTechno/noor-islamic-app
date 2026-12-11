@@ -37,12 +37,22 @@ class IslandCapsuleService : Service() {
     private var handler: Handler? = null
     private var screenOn = true
 
+    // الصلاة الجاية بتتحسب مرة واحدة وتتقري من الكاش: كل ثانية كنا بنقرا
+    // SharedPreferences ونفكّ JSON ونسأل النظام عن إذن الظهور — ده اللي كان بيعمل اللاج.
+    private var evName: String? = null
+    private var evAt = 0L
+    private var evLoadedAt = 0L
+    private var tintCached = -1
+    private var armedAt = 0L
+    private var lastTimeText = ""
+
     private val tick = object : Runnable {
         override fun run() {
-            if (screenOn && view != null) {
-                draw()
-                handler?.postDelayed(this, 1_000L)
-            }
+            if (!screenOn || view == null) return
+            drawText()
+            // تحت الساعة الثواني بتتغيّر، فوقها الدقايق بس: من غير داعي نصحّى المعالج كل ثانية.
+            val left = evAt - System.currentTimeMillis()
+            handler?.postDelayed(this, if (left > 3_600_000L) 15_000L else 1_000L)
         }
     }
 
@@ -52,7 +62,7 @@ class IslandCapsuleService : Service() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent?) {
             screenOn = intent?.action == Intent.ACTION_SCREEN_ON
-            if (screenOn) draw() else hide()
+            if (screenOn) drawText() else hide()
         }
     }
 
@@ -62,6 +72,7 @@ class IslandCapsuleService : Service() {
         super.onCreate()
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         handler = Handler(Looper.getMainLooper())
+        live = java.lang.ref.WeakReference(this)
         startForeground(NOTIF_ID, buildNotification())
         try {
             registerReceiver(screenReceiver, IntentFilter().apply {
@@ -75,19 +86,65 @@ class IslandCapsuleService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        getSharedPreferences("baseera_capsule", Context.MODE_PRIVATE).edit()
-            .putBoolean("on", true).apply()
-        if (intent?.action == ACTION_STOP) {
-            getSharedPreferences("baseera_capsule", Context.MODE_PRIVATE).edit()
-                .putBoolean("on", false).apply()
-            stopSelf()
-            return START_NOT_STICKY
+        val prefs = getSharedPreferences("baseera_capsule", Context.MODE_PRIVATE)
+        // كل أمر كان بياخد نفس الطريق: إعادة ظهور بالأنيميشن وإعادة تسليح المنبه،
+        // حتى لو مجرد تحديث للأرقام. عشان كده كانت بتتلخبط وتتقل.
+        when (intent?.action) {
+            ACTION_STOP -> {
+                prefs.edit().putBoolean("on", false).apply()
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_DHIKR -> {
+                prefs.edit().putBoolean("on", true).apply()
+                onDhikr(intent.getStringExtra("text") ?: "")
+                return START_STICKY
+            }
+            ACTION_REFRESH -> {
+                onRefresh()
+                return START_STICKY
+            }
+            else -> {
+                prefs.edit().putBoolean("on", true).apply()
+                show()
+            }
         }
-        show()
         return START_STICKY
     }
 
+    /** تحديث الداتا من غير ما نعيد النافذة ولا الأنيميشن ولا المنبه. */
+    private fun onRefresh() {
+        if (view == null) return
+        resolve(true)
+        drawText()
+    }
+
+    /** ذكر في نفس النافذة، من غير إعادة إنشائها. */
+    private fun onDhikr(text: String) {
+        if (text.isEmpty() || !canDraw()) return
+        if (!ensureView()) return
+        val v = view as? LinearLayout ?: return
+        applyTint(v)
+        val name = v.getChildAt(1) as? TextView
+        if (name != null && name.text.toString() != text) name.text = text
+        val time = v.getChildAt(2) as? TextView
+        if (time != null && time.text.isNotEmpty()) time.text = ""
+        v.animate().cancel()
+        v.translationY = -dp(40).toFloat()
+        v.alpha = 1f
+        v.scaleY = 0.18f
+        v.animate()
+            .translationY(0f).scaleY(1f)
+            .setDuration(IN_MS)
+            .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
+            .start()
+        handler?.removeCallbacks(retract)
+        handler?.removeCallbacks(tick)
+        handler?.postDelayed(retract, HOLD_MS)
+    }
+
     override fun onDestroy() {
+        if (live?.get() === this) live = null
         handler?.removeCallbacksAndMessages(null)
         try {
             unregisterReceiver(screenReceiver)
@@ -103,18 +160,28 @@ class IslandCapsuleService : Service() {
         false
     }
 
+    /** بيقرا مواعيد اليوم مرة، ويفضل قارّها لحد ما الصلاة تعدّي أو الداتا تتحدّث. */
+    private fun resolve(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && evName != null && evAt > now && now - evLoadedAt < 3_600_000L) return
+        evName = null
+        evAt = 0L
+        evLoadedAt = now
+        val d = WidgetData.read(this) ?: return
+        val fresh = WidgetData.nextNow(d) ?: return
+        if (fresh.second <= 0L) return
+        val raw = WidgetData.label(fresh.first)
+        evName = if (raw.isEmpty() || raw == "الصلاة القادمة") "الصلاة الجاية" else raw
+        evAt = fresh.second
+    }
+
     /** النص اللي بتحمله الكبسولة، أو null لو مفيش حاجة تستاهل تظهر. */
     private fun label(): Pair<String, String>? {
-        val d = WidgetData.read(this) ?: return null
-        val fresh = WidgetData.nextNow(d) ?: return null
-        val raw = WidgetData.label(fresh.first)
-        val name = if (raw.isEmpty() || raw == "الصلاة القادمة") "الصلاة الجاية" else raw
-        val at = fresh.second
-        if (at <= 0L) return null
-        val left = at - System.currentTimeMillis()
+        resolve()
+        val name = evName ?: return null
+        val left = evAt - System.currentTimeMillis()
         if (left <= -60_000L) return null
-        val time = if (left <= 60_000L) "دلوقتي" else secondsText(left)
-        return name to time
+        return name to (if (left <= 60_000L) "دلوقتي" else secondsText(left))
     }
 
     /** تحت الساعة: دقايق:ثواني. فوقها: ساعات ودقايق (الثواني مش مفيدة هناك). */
@@ -126,51 +193,77 @@ class IslandCapsuleService : Service() {
         else WidgetData.ar("$m:${s.toString().padStart(2, '0')}")
     }
 
-    private fun draw() {
-        val pair = label()
-        if (pair == null || !canDraw()) {
+    /** بينشئ النافذة مرة واحدة بس. */
+    private fun ensureView(): Boolean {
+        if (view != null) return true
+        if (!canDraw()) return false
+        val v = build()
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_SYSTEM_ALERT,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            android.graphics.PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = dp(10)
+        }
+        return try {
+            wm?.addView(v, params)
+            view = v
+            tintCached = -1
+            true
+        } catch (_: Throwable) {
+            view = null
+            false
+        }
+    }
+
+    /** تحديث النص بس: من غير إعادة بناء، ومن غير لمس النص لو ما اتغيّرش. */
+    private fun drawText() {
+        if (!ensureView()) {
             hide()
             return
         }
-        if (view == null) {
-            view = build()
-            val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_SYSTEM_ALERT,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                android.graphics.PixelFormat.TRANSLUCENT
-            ).apply {
-                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                y = dp(10)
-            }
-            try {
-                wm?.addView(view, params)
-            } catch (_: Throwable) {
-                view = null
-                return
-            }
+        val pair = label()
+        if (pair == null) {
+            hide()
+            return
         }
         val v = view as? LinearLayout ?: return
         val (name, time) = pair
-        (v.getChildAt(1) as? TextView)?.text = name
-        (v.getChildAt(2) as? TextView)?.text = time
-        applyTint(v)
+        val nameView = v.getChildAt(1) as? TextView
+        if (nameView != null && nameView.text.toString() != name) nameView.text = name
+        val timeView = v.getChildAt(2) as? TextView
+        if (timeView != null && timeView.text.toString() != time) timeView.text = time
+        lastTimeText = time
+        val idx = tintIndex()
+        if (idx != tintCached) applyTint(v)
     }
 
     /** بتنزل من فوق (مكان النوتش) وتكبر شوية، وتقعد ٨ ثواني وتنزل لوحدها. */
     private fun show() {
         if (!canDraw()) return
+        resolve(true)
         if (label() == null) {
             hideAnimated()
             return
         }
-        draw()
-        val v = view ?: return
+        val first = view == null
+        if (!ensureView()) return
+        drawText()
+        val v = view as? LinearLayout ?: return
+        handler?.removeCallbacks(tick)
+        handler?.removeCallbacks(retract)
+        handler?.postDelayed(tick, 1_000L)
+        handler?.postDelayed(retract, HOLD_MS)
+        armNext()
+        // لو الكبسولة ظاهرة خلاص، الداتا بس اللي تتغيّر — مش أنيميشن من الأول كل مرة.
+        if (!first) return
         v.animate().cancel()
         // زي شق بيفتح: بتبدأ مضغوطة (مقفولة) وتفتح لطولها الطبيعي.
         v.translationY = -dp(40).toFloat()
@@ -182,37 +275,6 @@ class IslandCapsuleService : Service() {
             .setDuration(IN_MS)
             .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
             .start()
-        handler?.removeCallbacks(tick)
-        handler?.removeCallbacks(retract)
-        handler?.postDelayed(tick, 1_000L)
-        handler?.postDelayed(retract, HOLD_MS)
-        armNext()
-    }
-
-    /** ذكر في نفس النافذة: نفس الأنيميشن ونفس الاختفاء بعد ٥ ثواني. */
-    private fun showDhikr(text: String) {
-        if (text.isEmpty() || !canDraw()) return
-        var v: LinearLayout? = view as? LinearLayout
-        if (v == null) {
-            // draw() هو اللي بينشئ النافذة لو مش موجودة.
-            draw()
-            v = view as? LinearLayout ?: return
-        }
-        applyTint(v)
-        (v.getChildAt(1) as? TextView)?.text = text
-        (v.getChildAt(2) as? TextView)?.text = ""
-        v.animate().cancel()
-        v.translationY = -dp(40).toFloat()
-        v.alpha = 1f
-        v.scaleY = 0.18f
-        v.animate()
-            .translationY(0f).scaleY(1f)
-            .setDuration(IN_MS)
-            .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
-            .start()
-        handler?.removeCallbacks(retract)
-        handler?.removeCallbacks(tick)
-        handler?.postDelayed(retract, HOLD_MS)
     }
 
     /** لون الكبسولة من الإعدادات. */
@@ -223,6 +285,7 @@ class IslandCapsuleService : Service() {
             it.setStroke(dp(1), Color.parseColor(t.stroke))
         }
         (v.getChildAt(2) as? TextView)?.setTextColor(Color.parseColor(t.fg))
+        tintCached = tintIndex()
     }
 
     private fun tintIndex(): Int =
@@ -236,7 +299,7 @@ class IslandCapsuleService : Service() {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    private fun armNext() {
+    private fun armNext(force: Boolean = false) {
         try {
             val mgr = getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
             val pi = alarmPending()
@@ -251,6 +314,8 @@ class IslandCapsuleService : Service() {
                 if (at > now && at < next) next = at
             } catch (_: Throwable) {
             }
+            if (!force && next == armedAt) return
+            armedAt = next
             try {
                 mgr.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, next, pi)
             } catch (_: SecurityException) {
@@ -300,6 +365,8 @@ class IslandCapsuleService : Service() {
             setTextColor(Color.parseColor("#D9B36A"))
             textSize = 13f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
+            // أرقام بعرض واحد: الثواني ما بتزقّش اللي جنبها كل ثانية.
+            paint.fontFeatureSettings = "tnum"
         })
         return root
     }
@@ -319,6 +386,7 @@ class IslandCapsuleService : Service() {
     }
 
     private fun hide() {
+        handler?.removeCallbacks(tick)
         val v = view ?: return
         try {
             wm?.removeView(v)
@@ -420,6 +488,9 @@ class IslandCapsuleService : Service() {
         }
 
         /** ذكر فوق أي تطبيق بنفس النافذة اللي أثبتت إنها شغالة. بيرجع false لو مفيش إذن. */
+        /** الخدمة الحيّة في نفس العملية: نداء مباشر بدل startForegroundService في كل مرة. */
+        private var live: java.lang.ref.WeakReference<IslandCapsuleService>? = null
+
         fun showDhikr(ctx: Context, text: String): Boolean {
             val ok = try {
                 android.provider.Settings.canDrawOverlays(ctx)
@@ -427,6 +498,10 @@ class IslandCapsuleService : Service() {
                 false
             }
             if (!ok) return false
+            live?.get()?.let {
+                it.onDhikr(text)
+                return true
+            }
             return try {
                 val i = Intent(ctx, IslandCapsuleService::class.java)
                     .setAction(ACTION_DHIKR).putExtra("text", text)
@@ -445,6 +520,10 @@ class IslandCapsuleService : Service() {
                 if (!ctx.getSharedPreferences("baseera_capsule", Context.MODE_PRIVATE)
                         .getBoolean("on", false)
                 ) return
+                live?.get()?.let {
+                    it.onRefresh()
+                    return
+                }
                 val i = Intent(ctx, IslandCapsuleService::class.java).setAction(ACTION_REFRESH)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                     ctx.startForegroundService(i) else ctx.startService(i)
