@@ -157,8 +157,8 @@ class IslandCapsuleService : Service() {
         }
         val v = view as? LinearLayout ?: return
         val (name, time) = pair
-        (v.getChildAt(0) as? TextView)?.text = name
-        (v.getChildAt(1) as? TextView)?.text = time
+        (v.getChildAt(1) as? TextView)?.text = name
+        (v.getChildAt(2) as? TextView)?.text = time
         applyTint(v)
     }
 
@@ -172,14 +172,15 @@ class IslandCapsuleService : Service() {
         draw()
         val v = view ?: return
         v.animate().cancel()
-        v.translationY = -dp(72).toFloat()
-        v.alpha = 0f
-        v.scaleX = 0.90f
-        v.scaleY = 0.90f
+        // زي شق بيفتح: بتبدأ مضغوطة (مقفولة) وتفتح لطولها الطبيعي.
+        v.translationY = -dp(40).toFloat()
+        v.alpha = 1f
+        v.scaleX = 1f
+        v.scaleY = 0.18f
         v.animate()
-            .translationY(0f).alpha(1f).scaleX(1f).scaleY(1f)
+            .translationY(0f).scaleY(1f)
             .setDuration(IN_MS)
-            .setInterpolator(DecelerateInterpolator())
+            .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
             .start()
         handler?.removeCallbacks(tick)
         handler?.removeCallbacks(retract)
@@ -195,7 +196,7 @@ class IslandCapsuleService : Service() {
             it.setColor(Color.parseColor(t.bg))
             it.setStroke(dp(1), Color.parseColor(t.stroke))
         }
-        (v.getChildAt(1) as? TextView)?.setTextColor(Color.parseColor(t.fg))
+        (v.getChildAt(2) as? TextView)?.setTextColor(Color.parseColor(t.fg))
     }
 
     private fun tintIndex(): Int =
@@ -215,7 +216,15 @@ class IslandCapsuleService : Service() {
             val pi = alarmPending()
             mgr.cancel(pi)
             val period = EVERY_MS
-            val next = (System.currentTimeMillis() / period + 1) * period
+            val now = System.currentTimeMillis()
+            var next = (now / period + 1) * period
+            // وقت الصلاة نفسه أهم من الربع ساعة: الكبسولة لازم تنزل مع الأذان مش بعده.
+            try {
+                val d = WidgetData.read(this)
+                val at = WidgetData.nextNow(d)?.second ?: 0L
+                if (at > now && at < next) next = at
+            } catch (_: Throwable) {
+            }
             try {
                 mgr.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, next, pi)
             } catch (_: SecurityException) {
@@ -244,6 +253,15 @@ class IslandCapsuleService : Service() {
                 } catch (_: Throwable) {
                 }
             }
+        }
+        // لوجو التطبيق أول حاجة في الكبسولة.
+        try {
+            val logo = android.widget.ImageView(this)
+            logo.setImageResource(R.drawable.logo)
+            val lp = LinearLayout.LayoutParams(dp(20), dp(20))
+            lp.setMargins(0, 0, dp(8), 0)
+            root.addView(logo, lp)
+        } catch (_: Throwable) {
         }
         root.addView(TextView(this).apply {
             text = ""
@@ -318,7 +336,7 @@ class IslandCapsuleService : Service() {
     companion object {
         /** كل ربع ساعة. */
         const val EVERY_MS = 15L * 60L * 1000L
-        const val HOLD_MS = 8_000L
+        const val HOLD_MS = 5_000L
         const val IN_MS = 280L
         const val OUT_MS = 220L
 
@@ -334,6 +352,7 @@ class IslandCapsuleService : Service() {
         const val CHANNEL = "baseera_capsule"
         const val NOTIF_ID = 7801
         const val ACTION_STOP = "com.hematechno.baseera.CAPSULE_STOP"
+        const val ACTION_REFRESH = "com.hematechno.baseera.CAPSULE_REFRESH"
 
         fun start(ctx: Context, tint: Int = 0) {
             try {
@@ -367,9 +386,17 @@ class IslandCapsuleService : Service() {
         }
 
         fun refresh(ctx: Context) {
-            if (ctx.getSharedPreferences("baseera_capsule", Context.MODE_PRIVATE)
-                    .getBoolean("on", false)
-            ) start(ctx)
+            // بينادي كتير (كل تحديث للودجت). لو نادى start كان بيعيد show ويعيد المؤقت،
+            // والكبسولة تفضل على الشاشة — وده اللي كان بيخليها «بتتأخر» في الاختفاء.
+            try {
+                if (!ctx.getSharedPreferences("baseera_capsule", Context.MODE_PRIVATE)
+                        .getBoolean("on", false)
+                ) return
+                val i = Intent(ctx, IslandCapsuleService::class.java).setAction(ACTION_REFRESH)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                    ctx.startForegroundService(i) else ctx.startService(i)
+            } catch (_: Throwable) {
+            }
         }
     }
 }

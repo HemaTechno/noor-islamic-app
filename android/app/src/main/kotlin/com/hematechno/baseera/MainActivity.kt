@@ -456,8 +456,22 @@ class MainActivity : AudioServiceActivity() {
             }
         // المايك في المصحف: تعرّف على الكلام على الجهاز، أوفلاين.
         val voice = Voice(this)
+        // المساعد الصوتي: النطق بصوت النظام، ووقت الإقامة، والساعة.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/assistant")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "speak" -> result.success(Assistant.speak(this, call.argument<String>("text") ?: ""))
+                    "stop" -> {
+                        Assistant.stop()
+                        result.success(true)
+                    }
+                    "iqama" -> result.success(Assistant.iqamaLine(this))
+                    "clock" -> result.success(Assistant.clockNow())
+                    else -> result.notImplemented()
+                }
+            }
         val voiceChannel =
-            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/voice")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/voice")
         // اللي المحرّك بيسمعه ولسه بيسمع، ومستوى الصوت، بيروحوا للشاشة في نفس اللحظة.
         voice.onPartial = { text ->
             try {

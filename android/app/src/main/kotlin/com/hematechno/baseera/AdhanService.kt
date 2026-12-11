@@ -427,6 +427,13 @@ class BootReceiver : android.content.BroadcastReceiver() {
         } catch (_: Throwable) {
         }
         try {
+            // الجزيرة كمان: بعد الريستارت الخدمة كانت بتقف ومحدش بيشغّلها.
+            if (ctx.getSharedPreferences("baseera_capsule", Context.MODE_PRIVATE)
+                    .getBoolean("on", false)
+            ) IslandCapsuleService.start(ctx)
+        } catch (_: Throwable) {
+        }
+        try {
             Island.rearmIfOn(ctx)
         } catch (_: Throwable) {
         }

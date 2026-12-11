@@ -16,6 +16,7 @@ import '../location.dart';
 import '../markaz.dart';
 import '../notifications.dart';
 import '../power.dart';
+import '../assistant.dart';
 import '../capsule.dart';
 import '../perm_sheet.dart';
 import 'guide.dart';
@@ -50,8 +51,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.20';
-const String appBuild = '292';
+const String appVersion = '0.9.21';
+const String appBuild = '293';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -714,6 +715,47 @@ class _SettingsViewState extends State<SettingsView> {
                       _commit((s) => s.iqamaMins = {...s.iqamaMins, k: v}),
                 ),
             ],
+          ],
+        ),
+      ),
+      Section('المساعد الصوتي', icon: 'mic', t: t),
+      Glass(
+        t: t,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+              child: Text(
+                'قول «يا بصيرة» وبعدها أمرك: «المصحف»، «سورة الكهف»، «فاضل قد إيه على الإقامة»، '
+                    '«كام الساعة». بيرد بصوت النظام العربي.',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: t.muted, fontSize: 12, height: 1.6),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: GestureDetector(
+                onTap: () => openAssistant(context, t: t),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: t.gold.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: t.gold.withValues(alpha: 0.55)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppIcon('mic', size: 16, color: t.gold),
+                      const SizedBox(width: 8),
+                      Text('كلّم المساعد',
+                          style: TextStyle(
+                              color: t.gold, fontSize: 13.5, fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
