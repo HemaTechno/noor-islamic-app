@@ -50,3 +50,24 @@ Future<bool> requestOverlay() async {
     return false;
   }
 }
+
+/// شاشة إشعارات التطبيق نفسها في النظام (مش شاشة التطبيق العامة). على هواوي ممكن تكون
+/// متسمّاة «الإشعارات» جوه صفحة التطبيق، فلو الشاشة دي مش موجودة بنرجع لصفحة التطبيق.
+Future<bool> openNotifSettings() async {
+  try {
+    final v = await _power.invokeMethod<bool>('notifSettings');
+    return v ?? false;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// صفحة التطبيق في إعدادات النظام: منها البطارية والظهور فوق التطبيقات والإشعارات.
+Future<bool> openAppSettings() async {
+  try {
+    final v = await _power.invokeMethod<bool>('appSettings');
+    return v ?? false;
+  } catch (_) {
+    return false;
+  }
+}

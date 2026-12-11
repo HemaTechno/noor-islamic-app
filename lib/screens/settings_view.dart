@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
+
 import 'dart:io';
+
 import 'package:flutter/services.dart';
 
 import '../adhan_sound.dart';
@@ -47,8 +49,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.11';
-const String appBuild = '283';
+const String appVersion = '0.9.12';
+const String appBuild = '284';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -92,7 +94,13 @@ class _SettingsViewState extends State<SettingsView> {
 
   /// One permission, one line: what it is for in plain words, whether it is on, and a
   /// button that goes straight to the fix. Nothing here asks on its own.
-  Widget _permRow(AppTheme t, String title, String sub, bool? ok, Future<void> Function() fix) {
+  Widget _permRow(
+    AppTheme t,
+    String title,
+    String sub,
+    bool? ok,
+    Future<void> Function() fix,
+  ) {
     final good = ok == true;
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
@@ -107,20 +115,32 @@ class _SettingsViewState extends State<SettingsView> {
               color: (good ? t.gold : t.muted).withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(9),
             ),
-            child: AppIcon(good ? 'check' : 'bell', size: 14, color: good ? t.gold : t.muted),
+            child: AppIcon(
+              good ? 'check' : 'bell',
+              size: 14,
+              color: good ? t.gold : t.muted,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(title,
-                    textAlign: TextAlign.right,
-                    style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w600)),
+                Text(
+                  title,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    color: t.text,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(height: 3),
-                Text(sub,
-                    textAlign: TextAlign.right,
-                    style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.6)),
+                Text(
+                  sub,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.6),
+                ),
               ],
             ),
           ),
@@ -135,11 +155,20 @@ class _SettingsViewState extends State<SettingsView> {
                 if (mounted) setState(() => _powerOk = p);
               },
               style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 backgroundColor: t.gold.withValues(alpha: 0.12),
               ),
-              child: Text('إصلاح',
-                  style: TextStyle(color: t.gold, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              child: Text(
+                'إصلاح',
+                style: TextStyle(
+                  color: t.gold,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ],
         ],
@@ -167,15 +196,26 @@ class _SettingsViewState extends State<SettingsView> {
       children: [
         SingleChildScrollView(
           primary: false,
-          padding: EdgeInsets.fromLTRB(20, topPad(context) + ds.bar + 34, 20, 150),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            topPad(context) + ds.bar + 34,
+            20,
+            150,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('الإعدادات',
-                      style: TextStyle(color: t.text, fontSize: 26, fontWeight: FontWeight.w700)),
+                  Text(
+                    'الإعدادات',
+                    style: TextStyle(
+                      color: t.text,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   const SizedBox(width: 10),
                   AppIcon('settings', size: 22, color: t.gold),
                 ],
@@ -191,7 +231,12 @@ class _SettingsViewState extends State<SettingsView> {
             ],
           ),
         ),
-        Sidebar(items: _tabs, value: _tab, onChange: (v) => setState(() => _tab = v), t: t),
+        Sidebar(
+          items: _tabs,
+          value: _tab,
+          onChange: (v) => setState(() => _tab = v),
+          t: t,
+        ),
       ],
     );
   }
@@ -278,11 +323,13 @@ class _SettingsViewState extends State<SettingsView> {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(th.name,
-                          style: TextStyle(color: t.text, fontSize: 11.5),
-                          maxLines: 1,
-                          overflow: TextOverflow.visible,
-                          softWrap: false),
+                      Text(
+                        th.name,
+                        style: TextStyle(color: t.text, fontSize: 11.5),
+                        maxLines: 1,
+                        overflow: TextOverflow.visible,
+                        softWrap: false,
+                      ),
                     ],
                   ),
                 ),
@@ -308,9 +355,21 @@ class _SettingsViewState extends State<SettingsView> {
               runSpacing: 10,
               children: [
                 // «تلقائي» shows the icon the calendar is asking for today, not a generic mark.
-                _iconChip(t, st, 'auto', 'تلقائي', 'assets/icons/icon_${autoIconId(clockNow())}.png'),
+                _iconChip(
+                  t,
+                  st,
+                  'auto',
+                  'تلقائي',
+                  'assets/icons/icon_${autoIconId(clockNow())}.png',
+                ),
                 for (final v in appIconVariants)
-                  _iconChip(t, st, v.id, v.label, 'assets/icons/icon_${v.id}.png'),
+                  _iconChip(
+                    t,
+                    st,
+                    v.id,
+                    v.label,
+                    'assets/icons/icon_${v.id}.png',
+                  ),
               ],
             ),
           ],
@@ -321,8 +380,14 @@ class _SettingsViewState extends State<SettingsView> {
         t: t,
         child: Column(
           children: [
-            for (final sh in homeShapes) _radioRow(t, st.homeShape == sh.id, sh.name, sh.sub,
-                () => _commit((s) => s.homeShape = sh.id)),
+            for (final sh in homeShapes)
+              _radioRow(
+                t,
+                st.homeShape == sh.id,
+                sh.name,
+                sh.sub,
+                () => _commit((s) => s.homeShape = sh.id),
+              ),
             Text(
               'الشكل بيتغيّر على طول، واللون اللي فوق بيفضل زي ما هو. الاختيار بيتحفظ مع باقي إعداداتك.',
               textAlign: TextAlign.right,
@@ -341,9 +406,8 @@ class _SettingsViewState extends State<SettingsView> {
       Section('الأذونات', icon: 'lock', t: t),
       Glass(
         t: t,
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => AlarmDoctorScreen(t: t),
-        )),
+        onTap: () => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => AlarmDoctorScreen(t: t))),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
           child: Row(
@@ -363,13 +427,25 @@ class _SettingsViewState extends State<SettingsView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('تشخيص الأذان',
-                        textAlign: TextAlign.right,
-                        style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w600)),
+                    Text(
+                      'تشخيص الأذان',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        color: t.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     const SizedBox(height: 3),
-                    Text('المنبهات المسجّلة في النظام ووقتها، وحالة كل إذن، وتجربة أذان بعد دقيقتين',
-                        textAlign: TextAlign.right,
-                        style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.6)),
+                    Text(
+                      'المنبهات المسجّلة في النظام ووقتها، وحالة كل إذن، وتجربة أذان بعد دقيقتين',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        color: t.muted,
+                        fontSize: 11.5,
+                        height: 1.6,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -412,16 +488,36 @@ class _SettingsViewState extends State<SettingsView> {
         t: t,
         child: Column(
           children: [
-            ToggleRow(label: 'تنبيهات الأذان', value: st.alertsOn, t: t,
-                onChange: (v) => _commit((s) => s.alertsOn = v)),
-            ToggleRow(label: 'نغمة قصيرة لما تعلّم صلاة', value: st.doneSound, t: t,
-                onChange: (v) => _commit((s) => s.doneSound = v)),
-            ToggleRow(label: 'عدّاد الصلاة القادمة في الإشعارات', value: st.statusNotif, t: t,
-                onChange: (v) => _commit((s) => s.statusNotif = v)),
-            ToggleRow(label: 'تذكير كل ٥ دقائق لحد ما تسجّل الصلاة', value: st.nudge, t: t,
-                onChange: (v) => _commit((s) => s.nudge = v)),
-            ToggleRow(label: 'الأذان يعدّي وضع عدم الإزعاج', value: st.dndBypass, t: t,
-                onChange: (v) => _commit((s) => s.dndBypass = v)),
+            ToggleRow(
+              label: 'تنبيهات الأذان',
+              value: st.alertsOn,
+              t: t,
+              onChange: (v) => _commit((s) => s.alertsOn = v),
+            ),
+            ToggleRow(
+              label: 'نغمة قصيرة لما تعلّم صلاة',
+              value: st.doneSound,
+              t: t,
+              onChange: (v) => _commit((s) => s.doneSound = v),
+            ),
+            ToggleRow(
+              label: 'عدّاد الصلاة القادمة في الإشعارات',
+              value: st.statusNotif,
+              t: t,
+              onChange: (v) => _commit((s) => s.statusNotif = v),
+            ),
+            ToggleRow(
+              label: 'تذكير كل ٥ دقائق لحد ما تسجّل الصلاة',
+              value: st.nudge,
+              t: t,
+              onChange: (v) => _commit((s) => s.nudge = v),
+            ),
+            ToggleRow(
+              label: 'الأذان يعدّي وضع عدم الإزعاج',
+              value: st.dndBypass,
+              t: t,
+              onChange: (v) => _commit((s) => s.dndBypass = v),
+            ),
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(
@@ -430,8 +526,12 @@ class _SettingsViewState extends State<SettingsView> {
                 style: TextStyle(color: t.muted, fontSize: 11, height: 1.6),
               ),
             ),
-            ToggleRow(label: 'قفل الشاشة عند دخول الوقت', value: st.lock, t: t,
-                onChange: (v) => _commit((s) => s.lock = v)),
+            ToggleRow(
+              label: 'قفل الشاشة عند دخول الوقت',
+              value: st.lock,
+              t: t,
+              onChange: (v) => _commit((s) => s.lock = v),
+            ),
             if (st.lock)
               AppStepper(
                 label: 'يقفل لوحده بعد (دقيقة)',
@@ -453,9 +553,15 @@ class _SettingsViewState extends State<SettingsView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('خلي التلاوة تكمّل والشاشة مقفولة',
-                  textAlign: TextAlign.right,
-                  style: TextStyle(color: t.text, fontSize: 14.5, fontWeight: FontWeight.w600)),
+              Text(
+                'خلي التلاوة تكمّل والشاشة مقفولة',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  color: t.text,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const SizedBox(height: 6),
               Text(
                 _powerOk == true
@@ -476,11 +582,20 @@ class _SettingsViewState extends State<SettingsView> {
                         if (mounted) setState(() => _powerOk = ok);
                       },
                       style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
                         backgroundColor: t.gold.withValues(alpha: 0.12),
                       ),
-                      child: Text('اسمح لبصيرة',
-                          style: TextStyle(color: t.gold, fontSize: 13, fontWeight: FontWeight.w600)),
+                      child: Text(
+                        'اسمح لبصيرة',
+                        style: TextStyle(
+                          color: t.gold,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -522,15 +637,23 @@ class _SettingsViewState extends State<SettingsView> {
               runSpacing: 8,
               alignment: WrapAlignment.end,
               children: [
-                Chip2('جرّب الصوت', t: t, onTap: () {
-                  HapticFeedback.selectionClick();
-                  final id = st.sound['fajr'] ?? 'adhan_9';
-                  if (id != 'none') AdhanSound.preview(id);
-                }),
-                Chip2('إيقاف', t: t, onTap: () {
-                  HapticFeedback.selectionClick();
-                  AdhanSound.stop();
-                }),
+                Chip2(
+                  'جرّب الصوت',
+                  t: t,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    final id = st.sound['fajr'] ?? 'adhan_9';
+                    if (id != 'none') AdhanSound.preview(id);
+                  },
+                ),
+                Chip2(
+                  'إيقاف',
+                  t: t,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    AdhanSound.stop();
+                  },
+                ),
               ],
             ),
             _label(t, 'أذان الفجر'),
@@ -538,14 +661,26 @@ class _SettingsViewState extends State<SettingsView> {
             _label(t, 'أذان باقي الصلوات'),
             _soundChips(t, ['dhuhr', 'asr', 'maghrib', 'isha']),
             _label(t, 'الإقامة'),
-            ToggleRow(label: 'الإقامة بعد الأذان (رسالة وعدّاد)', value: st.iqamaOn, t: t,
-                onChange: (v) => _commit((s) => s.iqamaOn = v)),
+            ToggleRow(
+              label: 'الإقامة بعد الأذان (رسالة وعدّاد)',
+              value: st.iqamaOn,
+              t: t,
+              onChange: (v) => _commit((s) => s.iqamaOn = v),
+            ),
             if (st.iqamaOn) ...[
-              ToggleRow(label: 'صوت الإقامة', value: st.iqamaSound, t: t,
-                  onChange: (v) => _commit((s) => s.iqamaSound = v)),
+              ToggleRow(
+                label: 'صوت الإقامة',
+                value: st.iqamaSound,
+                t: t,
+                onChange: (v) => _commit((s) => s.iqamaSound = v),
+              ),
               if (st.iqamaSound)
-                ToggleRow(label: 'نغمة الإقامة الجديدة (تسجيلك)', value: st.iqamaTone, t: t,
-                    onChange: (v) => _commit((s) => s.iqamaTone = v)),
+                ToggleRow(
+                  label: 'نغمة الإقامة الجديدة (تسجيلك)',
+                  value: st.iqamaTone,
+                  t: t,
+                  onChange: (v) => _commit((s) => s.iqamaTone = v),
+                ),
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: GestureDetector(
@@ -558,7 +693,10 @@ class _SettingsViewState extends State<SettingsView> {
                     children: [
                       AppIcon('volume', size: 15, color: t.text),
                       const SizedBox(width: 6),
-                      Text('تجربة الصوت', style: TextStyle(color: t.text, fontSize: 12.5)),
+                      Text(
+                        'تجربة الصوت',
+                        style: TextStyle(color: t.text, fontSize: 12.5),
+                      ),
                     ],
                   ),
                 ),
@@ -571,7 +709,8 @@ class _SettingsViewState extends State<SettingsView> {
                   max: 60,
                   step: 1,
                   t: t,
-                  onChange: (v) => _commit((s) => s.iqamaMins = {...s.iqamaMins, k: v}),
+                  onChange: (v) =>
+                      _commit((s) => s.iqamaMins = {...s.iqamaMins, k: v}),
                 ),
             ],
           ],
@@ -582,16 +721,20 @@ class _SettingsViewState extends State<SettingsView> {
         t: t,
         child: Column(
           children: [
-            ToggleRow(label: 'أذكار خفيفة فوق أي تطبيق', value: st.islandOn, t: t,
-                onChange: (v) async {
-                  _commit((s) => s.islandOn = v);
-                  if (v) {
-                    await Island.schedule(SettingsStore.current.islandMin);
-                    await Island.showNow();
-                  } else {
-                    await Island.stop();
-                  }
-                }),
+            ToggleRow(
+              label: 'أذكار خفيفة فوق أي تطبيق',
+              value: st.islandOn,
+              t: t,
+              onChange: (v) async {
+                _commit((s) => s.islandOn = v);
+                if (v) {
+                  await Island.schedule(SettingsStore.current.islandMin);
+                  await Island.showNow();
+                } else {
+                  await Island.stop();
+                }
+              },
+            ),
             if (st.islandOn)
               AppStepper(
                 label: 'كل كام دقيقة',
@@ -667,16 +810,22 @@ class _SettingsViewState extends State<SettingsView> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
               decoration: BoxDecoration(
-                color: cur == a.id ? t.primary.withValues(alpha: 0.22) : t.glass,
+                color: cur == a.id
+                    ? t.primary.withValues(alpha: 0.22)
+                    : t.glass,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: cur == a.id ? t.primary : t.glassBorder),
+                border: Border.all(
+                  color: cur == a.id ? t.primary : t.glassBorder,
+                ),
               ),
-              child: Text(a.label,
-                  style: TextStyle(
-                    color: cur == a.id ? t.primary : t.text,
-                    fontSize: 12.5,
-                    fontWeight: cur == a.id ? FontWeight.w700 : FontWeight.w400,
-                  )),
+              child: Text(
+                a.label,
+                style: TextStyle(
+                  color: cur == a.id ? t.primary : t.text,
+                  fontSize: 12.5,
+                  fontWeight: cur == a.id ? FontWeight.w700 : FontWeight.w400,
+                ),
+              ),
             ),
           ),
       ],
@@ -700,8 +849,14 @@ class _SettingsViewState extends State<SettingsView> {
             children: [
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text('اختار المركز',
-                    style: TextStyle(color: t.text, fontSize: 20, fontWeight: FontWeight.w600)),
+                child: Text(
+                  'اختار المركز',
+                  style: TextStyle(
+                    color: t.text,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
               Expanded(
                 child: ListView(
@@ -710,9 +865,14 @@ class _SettingsViewState extends State<SettingsView> {
                     for (final g in markazByGov) ...[
                       Padding(
                         padding: const EdgeInsets.only(top: 12, bottom: 4),
-                        child: Text(g.gov,
-                            style: TextStyle(
-                                color: t.gold, fontSize: 14, fontWeight: FontWeight.w600)),
+                        child: Text(
+                          g.gov,
+                          style: TextStyle(
+                            color: t.gold,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                       for (final m in g.items)
                         InkWell(
@@ -721,8 +881,10 @@ class _SettingsViewState extends State<SettingsView> {
                             padding: const EdgeInsets.symmetric(vertical: 11),
                             child: Row(
                               children: [
-                                Text(m.name,
-                                    style: TextStyle(color: t.text, fontSize: 16)),
+                                Text(
+                                  m.name,
+                                  style: TextStyle(color: t.text, fontSize: 16),
+                                ),
                                 const Spacer(),
                                 if (Loc.city == m.name)
                                   AppIcon('check', size: 16, color: t.gold),
@@ -760,16 +922,23 @@ class _SettingsViewState extends State<SettingsView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('اسم المدينة', style: TextStyle(color: t.text, fontSize: 13.5)),
+                      Text(
+                        'اسم المدينة',
+                        style: TextStyle(color: t.text, fontSize: 13.5),
+                      ),
                       const SizedBox(height: 2),
-                      Text(Loc.label, style: TextStyle(color: t.muted, fontSize: 12)),
+                      Text(
+                        Loc.label,
+                        style: TextStyle(color: t.muted, fontSize: 12),
+                      ),
                     ],
                   ),
                 ),
                 _pill(t, 'تغيير', () async {
                   final name = await showDialog<String>(
                     context: context,
-                    builder: (_) => _CityDialog(t: t, initial: Loc.named ? Loc.city : ''),
+                    builder: (_) =>
+                        _CityDialog(t: t, initial: Loc.named ? Loc.city : ''),
                   );
                   if (name == null) return;
                   await Loc.setName(name);
@@ -786,10 +955,15 @@ class _SettingsViewState extends State<SettingsView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('المركز', style: TextStyle(color: t.text, fontSize: 13.5)),
+                      Text(
+                        'المركز',
+                        style: TextStyle(color: t.text, fontSize: 13.5),
+                      ),
                       const SizedBox(height: 2),
-                      Text('اختار مدينتك من القايمة لو الموقع مقفول',
-                          style: TextStyle(color: t.muted, fontSize: 12)),
+                      Text(
+                        'اختار مدينتك من القايمة لو الموقع مقفول',
+                        style: TextStyle(color: t.muted, fontSize: 12),
+                      ),
                     ],
                   ),
                 ),
@@ -807,17 +981,26 @@ class _SettingsViewState extends State<SettingsView> {
                   GestureDetector(
                     onTap: () => _commit((s) => s.method = m.key),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                      decoration: BoxDecoration(
-                        color: st.method == m.key ? t.primary.withValues(alpha: 0.22) : t.glass,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: st.method == m.key ? t.primary : t.glassBorder),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 9,
                       ),
-                      child: Text(m.value,
-                          style: TextStyle(
-                            color: st.method == m.key ? t.primary : t.text,
-                            fontSize: 12.5,
-                          )),
+                      decoration: BoxDecoration(
+                        color: st.method == m.key
+                            ? t.primary.withValues(alpha: 0.22)
+                            : t.glass,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: st.method == m.key ? t.primary : t.glassBorder,
+                        ),
+                      ),
+                      child: Text(
+                        m.value,
+                        style: TextStyle(
+                          color: st.method == m.key ? t.primary : t.text,
+                          fontSize: 12.5,
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -858,7 +1041,8 @@ class _SettingsViewState extends State<SettingsView> {
   int? _wTemp;
   int _wCode = 0;
 
-  WidgetCfg get _w => _wd ??= WidgetCfg.fromJson(SettingsStore.current.widget.toJson());
+  WidgetCfg get _w =>
+      _wd ??= WidgetCfg.fromJson(SettingsStore.current.widget.toJson());
 
   void _editW(void Function(WidgetCfg c) f) {
     HapticFeedback.selectionClick();
@@ -910,7 +1094,9 @@ class _SettingsViewState extends State<SettingsView> {
       if (src == null) return;
       final dir = await getApplicationSupportDirectory();
       // a new file name every time: a reused name can show the old picture from the cache
-      final dest = File('${dir.path}/widget-bg-${clockNow().millisecondsSinceEpoch}.jpg');
+      final dest = File(
+        '${dir.path}/widget-bg-${clockNow().millisecondsSinceEpoch}.jpg',
+      );
       await File(src).copy(dest.path);
       final old = _w.photo;
       _editW((c) {
@@ -939,9 +1125,19 @@ class _SettingsViewState extends State<SettingsView> {
     try {
       final now = clockNow();
       final st = SettingsStore.current;
-      final y = computeDay(Loc.lat, Loc.lon, now.subtract(const Duration(days: 1)), st);
+      final y = computeDay(
+        Loc.lat,
+        Loc.lon,
+        now.subtract(const Duration(days: 1)),
+        st,
+      );
       final t0 = computeDay(Loc.lat, Loc.lon, now, st);
-      final tm = computeDay(Loc.lat, Loc.lon, now.add(const Duration(days: 1)), st);
+      final tm = computeDay(
+        Loc.lat,
+        Loc.lon,
+        now.add(const Duration(days: 1)),
+        st,
+      );
       final np = nextPrayer(t0, now, y, tm);
       name = prayerNames[np.key] ?? '';
       final d = np.time.difference(now);
@@ -975,40 +1171,54 @@ class _SettingsViewState extends State<SettingsView> {
     final hasPhoto = w.photo != null && File(w.photo!).existsSync();
 
     Widget pill(String label, String provider) => Padding(
-          padding: const EdgeInsets.only(left: 8, bottom: 8),
-          child: GestureDetector(
-            onTap: () async {
-              final ok = await pinWidget(provider);
-              if (!mounted) return;
-              ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-                content: Text(
-                  ok
-                      ? 'تمام، اتبع الخطوات اللي ظهرت على الشاشة'
-                      : 'اللانشر ده مش بيضيف الويدجت لوحده. اضغط مطولًا على شاشة الموبايل واختار الويدجت من هناك.',
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(fontSize: 13),
-                ),
-                behavior: SnackBarBehavior.floating,
-              ));
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-              decoration: BoxDecoration(
-                color: t.gold.withValues(alpha: 0.13),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: t.gold.withValues(alpha: 0.4)),
+      padding: const EdgeInsets.only(left: 8, bottom: 8),
+      child: GestureDetector(
+        onTap: () async {
+          final ok = await pinWidget(provider);
+          if (!mounted) return;
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(
+              content: Text(
+                ok ? 'تمام، اتبع الخطوات اللي ظهرت على الشاشة' : 'اللانشر ده مش بيضيف الويدجت لوحده. اضغط مطولًا على شاشة الموبايل واختار الويدجت من هناك.',
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: 13),
               ),
-              child: Text(label, style: TextStyle(color: t.text, fontSize: 14)),
+              behavior: SnackBarBehavior.floating,
             ),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          decoration: BoxDecoration(
+            color: t.gold.withValues(alpha: 0.13),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: t.gold.withValues(alpha: 0.4)),
           ),
-        );
+          child: Text(label, style: TextStyle(color: t.text, fontSize: 14)),
+        ),
+      ),
+    );
 
-    Widget swatches(List<String> list, String current, void Function(String) pick) {
-      final all = list.any((c) => c.toLowerCase() == current.toLowerCase()) ? list : [current, ...list];
+    Widget swatches(
+      List<String> list,
+      String current,
+      void Function(String) pick,
+    ) {
+      final all = list.any((c) => c.toLowerCase() == current.toLowerCase())
+          ? list
+          : [current, ...list];
       return Wrap(
         spacing: 10,
         runSpacing: 10,
-        children: [for (final c in all) _swatch(t, c, current.toLowerCase() == c.toLowerCase(), () => pick(c))],
+        children: [
+          for (final c in all)
+            _swatch(
+              t,
+              c,
+              current.toLowerCase() == c.toLowerCase(),
+              () => pick(c),
+            ),
+        ],
       );
     }
 
@@ -1035,8 +1245,11 @@ class _SettingsViewState extends State<SettingsView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('الكارت — دوس على الاسم وهو يطلب منك تأكيد الحط',
-                textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 12.5)),
+            Text(
+              'الكارت — دوس على الاسم وهو يطلب منك تأكيد الحط',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 12.5),
+            ),
             const SizedBox(height: 10),
             Wrap(
               children: [
@@ -1061,8 +1274,18 @@ class _SettingsViewState extends State<SettingsView> {
             Wrap(
               spacing: 8,
               children: [
-                Chip2('شفاف تمامًا', t: t, on: w.alpha < 12, onTap: () => _editW((x) => x.alpha = 0)),
-                Chip2('معتم', t: t, on: w.alpha >= 12, onTap: () => _editW((x) => x.alpha = 235)),
+                Chip2(
+                  'شفاف تمامًا',
+                  t: t,
+                  on: w.alpha < 12,
+                  onTap: () => _editW((x) => x.alpha = 0),
+                ),
+                Chip2(
+                  'معتم',
+                  t: t,
+                  on: w.alpha >= 12,
+                  onTap: () => _editW((x) => x.alpha = 235),
+                ),
               ],
             ),
             _label(t, 'اللي يظهر في السطر'),
@@ -1125,13 +1348,22 @@ class _SettingsViewState extends State<SettingsView> {
                 children: [
                   Expanded(
                     child: Text(
-                      _wMore ? 'إخفاء' : 'لون الخط، الصورة، الزوايا، الأيقونات، الخط',
+                      _wMore
+                          ? 'إخفاء'
+                          : 'لون الخط، الصورة، الزوايا، الأيقونات، الخط',
                       textAlign: TextAlign.left,
                       style: TextStyle(color: t.muted, fontSize: 13),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text('المزيد', style: TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w700)),
+                  Text(
+                    'المزيد',
+                    style: TextStyle(
+                      color: t.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1141,13 +1373,19 @@ class _SettingsViewState extends State<SettingsView> {
                 spacing: 8,
                 children: [
                   Chip2(
-                    _photoBusy ? 'جاري التجهيز...' : (hasPhoto ? 'تغيير الصورة' : 'اختيار صورة من الجوال'),
+                    _photoBusy
+                        ? 'جاري التجهيز...'
+                        : (hasPhoto ? 'تغيير الصورة' : 'اختيار صورة من الجوال'),
                     t: t,
                     on: hasPhoto,
                     onTap: _pickWidgetPhoto,
                   ),
                   if (hasPhoto)
-                    Chip2('إزالة الصورة', t: t, onTap: () => _editW((x) => x.photo = null)),
+                    Chip2(
+                      'إزالة الصورة',
+                      t: t,
+                      onTap: () => _editW((x) => x.photo = null),
+                    ),
                 ],
               ),
               if (hasPhoto) ...[
@@ -1177,7 +1415,11 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
               ],
               _label(t, 'لون الخط'),
-              swatches(widgetTextColors, w.text, (c) => _editW((x) => x.text = c)),
+              swatches(
+                widgetTextColors,
+                w.text,
+                (c) => _editW((x) => x.text = c),
+              ),
               ToggleRow(
                 label: 'ألوان تتأقلم مع الخلفية (أسود أو أبيض حسب الصورة)',
                 value: w.auto,
@@ -1185,7 +1427,11 @@ class _SettingsViewState extends State<SettingsView> {
                 t: t,
               ),
               _label(t, 'لون التمييز (الصلاة القادمة)'),
-              swatches(widgetAccentColors, w.accent, (c) => _editW((x) => x.accent = c)),
+              swatches(
+                widgetAccentColors,
+                w.accent,
+                (c) => _editW((x) => x.accent = c),
+              ),
               _label(t, 'استدارة الزوايا: ${w.radius}'),
               AppSlider(
                 t: t,
@@ -1196,41 +1442,84 @@ class _SettingsViewState extends State<SettingsView> {
               Wrap(
                 spacing: 8,
                 children: [
-                  Chip2('بلون التمييز', t: t, on: w.iconStyle == 'accent', onTap: () => _editW((x) => x.iconStyle = 'accent')),
-                  Chip2('بلون النص', t: t, on: w.iconStyle == 'text', onTap: () => _editW((x) => x.iconStyle = 'text')),
-                  Chip2('بدون أيقونات', t: t, on: w.iconStyle == 'none', onTap: () => _editW((x) => x.iconStyle = 'none')),
+                  Chip2(
+                    'بلون التمييز',
+                    t: t,
+                    on: w.iconStyle == 'accent',
+                    onTap: () => _editW((x) => x.iconStyle = 'accent'),
+                  ),
+                  Chip2(
+                    'بلون النص',
+                    t: t,
+                    on: w.iconStyle == 'text',
+                    onTap: () => _editW((x) => x.iconStyle = 'text'),
+                  ),
+                  Chip2(
+                    'بدون أيقونات',
+                    t: t,
+                    on: w.iconStyle == 'none',
+                    onTap: () => _editW((x) => x.iconStyle = 'none'),
+                  ),
                 ],
               ),
               _label(t, 'خط اسم الصلاة'),
               Wrap(
                 spacing: 8,
                 children: [
-                  Chip2('المرعي', t: t, on: w.font == 'almarai', onTap: () => _editW((x) => x.font = 'almarai')),
-                  Chip2('رقعة', t: t, on: w.font == 'ruqaa', onTap: () => _editW((x) => x.font = 'ruqaa')),
-                  Chip2('أميري', t: t, on: w.font == 'amiri', onTap: () => _editW((x) => x.font = 'amiri')),
+                  Chip2(
+                    'المرعي',
+                    t: t,
+                    on: w.font == 'almarai',
+                    onTap: () => _editW((x) => x.font = 'almarai'),
+                  ),
+                  Chip2(
+                    'رقعة',
+                    t: t,
+                    on: w.font == 'ruqaa',
+                    onTap: () => _editW((x) => x.font = 'ruqaa'),
+                  ),
+                  Chip2(
+                    'أميري',
+                    t: t,
+                    on: w.font == 'amiri',
+                    onTap: () => _editW((x) => x.font = 'amiri'),
+                  ),
                 ],
               ),
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text('التلات خطوط مجانية برخصة OFL ومرفقة مع التطبيق.',
-                    textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 11)),
+                child: Text(
+                  'التلات خطوط مجانية برخصة OFL ومرفقة مع التطبيق.',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: t.muted, fontSize: 11),
+                ),
               ),
               _label(t, 'لغة اسم المدينة'),
               Wrap(
                 spacing: 8,
                 children: [
-                  Chip2('عربي', t: t, on: SettingsStore.current.cityLang == 'ar', onTap: () {
-                    setState(() {
-                      SettingsStore.current.cityLang = 'ar';
-                      _wdDirty = true;
-                    });
-                  }),
-                  Chip2('English', t: t, on: SettingsStore.current.cityLang == 'en', onTap: () {
-                    setState(() {
-                      SettingsStore.current.cityLang = 'en';
-                      _wdDirty = true;
-                    });
-                  }),
+                  Chip2(
+                    'عربي',
+                    t: t,
+                    on: SettingsStore.current.cityLang == 'ar',
+                    onTap: () {
+                      setState(() {
+                        SettingsStore.current.cityLang = 'ar';
+                        _wdDirty = true;
+                      });
+                    },
+                  ),
+                  Chip2(
+                    'English',
+                    t: t,
+                    on: SettingsStore.current.cityLang == 'en',
+                    onTap: () {
+                      setState(() {
+                        SettingsStore.current.cityLang = 'en';
+                        _wdDirty = true;
+                      });
+                    },
+                  ),
                 ],
               ),
               _label(t, 'بطاقة المواقيت'),
@@ -1263,21 +1552,34 @@ class _SettingsViewState extends State<SettingsView> {
                     ('maghrib', 'المغرب'),
                     ('isha', 'العشاء'),
                   ])
-                    Chip2(p.$2, t: t, on: w.rowOn[p.$1] != false, onTap: () {
-                      _editW((x) => x.rowOn[p.$1] = x.rowOn[p.$1] == false);
-                    }),
+                    Chip2(
+                      p.$2,
+                      t: t,
+                      on: w.rowOn[p.$1] != false,
+                      onTap: () {
+                        _editW((x) => x.rowOn[p.$1] = x.rowOn[p.$1] == false);
+                      },
+                    ),
                 ],
               ),
               _label(t, 'لون أيقونات بطاقة المواقيت'),
-              swatches(widgetAccentColors, w.iconTint.isEmpty ? w.accent : w.iconTint,
-                  (c) => _editW((x) => x.iconTint = c)),
+              swatches(
+                widgetAccentColors,
+                w.iconTint.isEmpty ? w.accent : w.iconTint,
+                (c) => _editW((x) => x.iconTint = c),
+              ),
               _label(t, 'لون خلفية بطاقة المواقيت'),
-              swatches(widgetBgColors, w.prayBg, (c) => _editW((x) => x.prayBg = c)),
+              swatches(
+                widgetBgColors,
+                w.prayBg,
+                (c) => _editW((x) => x.prayBg = c),
+              ),
               _label(t, 'استدارة بطاقة المواقيت: ${w.prayRadius}'),
               AppSlider(
                 t: t,
                 value: (w.prayRadius / 48).clamp(0.0, 1.0),
-                onChanged: (v) => _editW((x) => x.prayRadius = (v * 48).round()),
+                onChanged: (v) =>
+                    _editW((x) => x.prayRadius = (v * 48).round()),
               ),
               _label(t, 'كارت العدّاد الكبير'),
               ToggleRow(
@@ -1293,12 +1595,17 @@ class _SettingsViewState extends State<SettingsView> {
                 t: t,
               ),
               _label(t, 'لون كارت العدّاد'),
-              swatches(widgetBgColors, w.markBg, (c) => _editW((x) => x.markBg = c)),
+              swatches(
+                widgetBgColors,
+                w.markBg,
+                (c) => _editW((x) => x.markBg = c),
+              ),
               _label(t, 'استدارة كارت العدّاد: ${w.markRadius}'),
               AppSlider(
                 t: t,
                 value: (w.markRadius / 48).clamp(0.0, 1.0),
-                onChanged: (v) => _editW((x) => x.markRadius = (v * 48).round()),
+                onChanged: (v) =>
+                    _editW((x) => x.markRadius = (v * 48).round()),
               ),
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -1325,9 +1632,22 @@ class _SettingsViewState extends State<SettingsView> {
         decoration: BoxDecoration(
           color: c,
           shape: BoxShape.circle,
-          border: Border.all(color: on ? t.gold : t.glassBorder, width: on ? 2.5 : 1),
+          border: Border.all(
+            color: on ? t.gold : t.glassBorder,
+            width: on ? 2.5 : 1,
+          ),
         ),
-        child: on ? Center(child: AppIcon('check', size: 15, color: c.computeLuminance() > 0.6 ? Colors.black : Colors.white)) : null,
+        child: on
+            ? Center(
+                child: AppIcon(
+                  'check',
+                  size: 15,
+                  color: c.computeLuminance() > 0.6
+                      ? Colors.black
+                      : Colors.white,
+                ),
+              )
+            : null,
       ),
     );
   }
@@ -1342,22 +1662,29 @@ class _SettingsViewState extends State<SettingsView> {
           runSpacing: 8,
           children: [
             _pill(t, 'افتح المرشد', () {
-              Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => GuideScreen(t: t, onDone: () => Navigator.of(context).pop()),
-              ));
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => GuideScreen(
+                    t: t,
+                    onDone: () => Navigator.of(context).pop(),
+                  ),
+                ),
+              );
             }),
-            _pill(t, 'صلاحيات الإشعارات', () => showPermissionSheet(context, t)),
+            _pill(
+              t,
+              'صلاحيات الإشعارات',
+              () => showPermissionSheet(context, t),
+            ),
             // The one question that settles "the phone blocks it" versus "the app never sent
             // it": post one now and say what happened.
             _pill(t, 'جرّب إشعار دلوقتي', () async {
-              final ok = await Notify.testNow();
+              final msg = await Notify.testNow();
               if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text(ok
-                    ? 'اتبعت. لو مش ظاهر، الإشعارات مقفولة للتطبيق من إعدادات الموبايل.'
-                    : 'مقدرتش أبعت: ${Notify.lastError}'),
-              ));
-              setState(() {});
+              // شيت مش SnackBar: مفيش Scaffold في هيكل التطبيق، فأي SnackBar بيتكتب
+              // ومحدش بيشوفه. الشيت بيبان فوق أي شاشة.
+              await showNotifResultSheet(context, t, msg);
+              if (mounted) setState(() {});
             }),
           ],
         ),
@@ -1376,12 +1703,20 @@ class _SettingsViewState extends State<SettingsView> {
         t: t,
         child: Column(
           children: [
-            Text('الإصدار $appVersion (كود $appBuild)',
-                style: TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w600)),
+            Text(
+              'الإصدار $appVersion (كود $appBuild)',
+              style: TextStyle(
+                color: t.text,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             const SizedBox(height: 6),
-            Text('بصيرة — مواقيت وأذان وورد وأذكار، بتشتغل أوفلاين بالكامل.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.7)),
+            Text(
+              'بصيرة — مواقيت وأذان وورد وأذكار، بتشتغل أوفلاين بالكامل.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.7),
+            ),
           ],
         ),
       ),
@@ -1426,7 +1761,11 @@ class _SettingsViewState extends State<SettingsView> {
                   _say('بجهّز النسخة...');
                   final ok = await exportBackup(pass);
                   if (!mounted) return;
-                  _say(ok ? 'النسخة اتجهزت، ومتشفّرة بالباسورد' : 'مش عارف أعمل النسخة، جرّب تاني');
+                  _say(
+                    ok
+                        ? 'النسخة اتجهزت، ومتشفّرة بالباسورد'
+                        : 'مش عارف أعمل النسخة، جرّب تاني',
+                  );
                 }),
                 _pill(t, 'استرجع من ملف', () async {
                   final picked = await pickBackupFile();
@@ -1448,9 +1787,15 @@ class _SettingsViewState extends State<SettingsView> {
                   if (ok) {
                     await SettingsStore.load();
                     if (mounted) setState(() {});
-                    _say('اترجعت. راجع إعداداتك، ولو كنت في مجموعة ادخل بكودها تاني.');
+                    _say(
+                      'اترجعت. راجع إعداداتك، ولو كنت في مجموعة ادخل بكودها تاني.',
+                    );
                   } else {
-                    _say(picked.encrypted ? 'الباسورد غلط أو الملف مش سليم' : 'الملف ده مش نسخة بصيرة صالحة');
+                    _say(
+                      picked.encrypted
+                          ? 'الباسورد غلط أو الملف مش سليم'
+                          : 'الملف ده مش نسخة بصيرة صالحة',
+                    );
                   }
                 }),
               ],
@@ -1476,9 +1821,13 @@ class _SettingsViewState extends State<SettingsView> {
                         _wd = null;
                       });
                     }
-                    _say('اتنقلت بياناتك القديمة. لو حاجة مش ظاهرة، اقفل التطبيق وافتحه تاني.');
+                    _say(
+                      'اتنقلت بياناتك القديمة. لو حاجة مش ظاهرة، اقفل التطبيق وافتحه تاني.',
+                    );
                   } else {
-                    _say('مفيش بيانات قديمة أقدر أجيبها، أو إنها اتجابت قبل كده');
+                    _say(
+                      'مفيش بيانات قديمة أقدر أجيبها، أو إنها اتجابت قبل كده',
+                    );
                     setState(() => _canImportRn = false);
                   }
                 }),
@@ -1496,8 +1845,13 @@ class _SettingsViewState extends State<SettingsView> {
     ];
   }
 
-
-  Widget _iconChip(AppTheme t, Settings st, String id, String label, String? asset) {
+  Widget _iconChip(
+    AppTheme t,
+    Settings st,
+    String id,
+    String label,
+    String? asset,
+  ) {
     final on = st.iconMode == id;
     return GestureDetector(
       onTap: () => _pickIcon(id),
@@ -1506,7 +1860,10 @@ class _SettingsViewState extends State<SettingsView> {
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: on ? t.gold : t.glassBorder, width: on ? 2 : 1),
+          border: Border.all(
+            color: on ? t.gold : t.glassBorder,
+            width: on ? 2 : 1,
+          ),
           color: on ? t.gold.withValues(alpha: 0.07) : Colors.transparent,
         ),
         child: Column(
@@ -1530,10 +1887,12 @@ class _SettingsViewState extends State<SettingsView> {
               ),
             ),
             const SizedBox(height: 6),
-            Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: on ? t.text : t.muted, fontSize: 11)),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: on ? t.text : t.muted, fontSize: 11),
+            ),
           ],
         ),
       ),
@@ -1543,12 +1902,15 @@ class _SettingsViewState extends State<SettingsView> {
   Future<void> _pickIcon(String id) async {
     _commit((s) => s.iconMode = id);
     await syncAppIcon();
-    _say(id == 'auto'
-        ? 'تمام، الأيقونة هتتغير لوحدها مع المناسبات'
-        : 'اتغيرت أيقونة التطبيق على الشاشة الرئيسية');
+    _say(
+      id == 'auto'
+          ? 'تمام، الأيقونة هتتغير لوحدها مع المناسبات'
+          : 'اتغيرت أيقونة التطبيق على الشاشة الرئيسية',
+    );
   }
 
-  Widget _pill(AppTheme t, String label, void Function() onTap) => GestureDetector(
+  Widget _pill(AppTheme t, String label, void Function() onTap) =>
+      GestureDetector(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
@@ -1561,17 +1923,33 @@ class _SettingsViewState extends State<SettingsView> {
         ),
       );
 
-  void _say(String msg) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-        content: Text(msg, textAlign: TextAlign.right, style: const TextStyle(fontSize: 13)),
-        behavior: SnackBarBehavior.floating,
-      ));
+  void _say(String msg) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    SnackBar(
+      content: Text(
+        msg,
+        textAlign: TextAlign.right,
+        style: const TextStyle(fontSize: 13),
+      ),
+      behavior: SnackBarBehavior.floating,
+    ),
+  );
 
   Widget _label(AppTheme t, String text) => Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 8),
-        child: Text(text, textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 13.5)),
-      );
+    padding: const EdgeInsets.only(top: 12, bottom: 8),
+    child: Text(
+      text,
+      textAlign: TextAlign.right,
+      style: TextStyle(color: t.muted, fontSize: 13.5),
+    ),
+  );
 
-  Widget _radioRow(AppTheme t, bool on, String name, String sub, VoidCallback tap) {
+  Widget _radioRow(
+    AppTheme t,
+    bool on,
+    String name,
+    String sub,
+    VoidCallback tap,
+  ) {
     return GestureDetector(
       onTap: tap,
       child: Container(
@@ -1590,10 +1968,20 @@ class _SettingsViewState extends State<SettingsView> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: on ? t.primary : Colors.transparent,
-                border: Border.all(color: on ? t.primary : t.glassBorder, width: 1.4),
+                border: Border.all(
+                  color: on ? t.primary : t.glassBorder,
+                  width: 1.4,
+                ),
               ),
               child: on
-                  ? const Center(child: AppIcon('check', size: 11, color: Colors.white, stroke: 3))
+                  ? const Center(
+                      child: AppIcon(
+                        'check',
+                        size: 11,
+                        color: Colors.white,
+                        stroke: 3,
+                      ),
+                    )
                   : null,
             ),
             const SizedBox(width: 10),
@@ -1601,13 +1989,22 @@ class _SettingsViewState extends State<SettingsView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(name, style: TextStyle(color: t.text, fontSize: 14.5, fontWeight: FontWeight.w600)),
+                  Text(
+                    name,
+                    style: TextStyle(
+                      color: t.text,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   if (sub.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
-                      child: Text(sub,
-                          textAlign: TextAlign.right,
-                          style: TextStyle(color: t.muted, fontSize: 11.5)),
+                      child: Text(
+                        sub,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(color: t.muted, fontSize: 11.5),
+                      ),
                     ),
                 ],
               ),
@@ -1665,8 +2062,14 @@ class _PassDialogState extends State<_PassDialog> {
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: t.glassBorder),
         ),
-        title: Text('باسورد النسخة',
-            style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w700)),
+        title: Text(
+          'باسورد النسخة',
+          style: TextStyle(
+            color: t.text,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1679,7 +2082,11 @@ class _PassDialogState extends State<_PassDialog> {
               style: TextStyle(color: t.muted, fontSize: 13, height: 1.7),
             ),
             const SizedBox(height: 10),
-            Text('باسورد النسخة', textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 12)),
+            Text(
+              'باسورد النسخة',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 12),
+            ),
             const SizedBox(height: 6),
             TextField(
               controller: _a,
@@ -1694,7 +2101,11 @@ class _PassDialogState extends State<_PassDialog> {
             ),
             if (widget.export) ...[
               const SizedBox(height: 10),
-              Text('تأكيد الباسورد', textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 12)),
+              Text(
+                'تأكيد الباسورد',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: t.muted, fontSize: 12),
+              ),
               const SizedBox(height: 6),
               TextField(
                 controller: _b,
@@ -1710,8 +2121,11 @@ class _PassDialogState extends State<_PassDialog> {
             if (_err != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(_err!,
-                    textAlign: TextAlign.right, style: TextStyle(color: t.gold, fontSize: 12)),
+                child: Text(
+                  _err!,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: t.gold, fontSize: 12),
+                ),
               ),
           ],
         ),
@@ -1722,7 +2136,10 @@ class _PassDialogState extends State<_PassDialog> {
           ),
           TextButton(
             onPressed: _submit,
-            child: Text(widget.export ? 'تم' : 'افتح', style: TextStyle(color: t.gold)),
+            child: Text(
+              widget.export ? 'تم' : 'افتح',
+              style: TextStyle(color: t.gold),
+            ),
           ),
         ],
       ),
@@ -1742,7 +2159,9 @@ class _CityDialog extends StatefulWidget {
 }
 
 class _CityDialogState extends State<_CityDialog> {
-  late final TextEditingController _c = TextEditingController(text: widget.initial);
+  late final TextEditingController _c = TextEditingController(
+    text: widget.initial,
+  );
 
   @override
   void dispose() {
@@ -1761,8 +2180,14 @@ class _CityDialogState extends State<_CityDialog> {
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: t.glassBorder),
         ),
-        title: Text('اسم المدينة',
-            style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w700)),
+        title: Text(
+          'اسم المدينة',
+          style: TextStyle(
+            color: t.text,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1773,7 +2198,11 @@ class _CityDialogState extends State<_CityDialog> {
               style: TextStyle(color: t.muted, fontSize: 13, height: 1.7),
             ),
             const SizedBox(height: 10),
-            Text('اسم المكان', textAlign: TextAlign.right, style: TextStyle(color: t.muted, fontSize: 12)),
+            Text(
+              'اسم المكان',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 12),
+            ),
             const SizedBox(height: 6),
             TextField(
               controller: _c,
@@ -1785,7 +2214,9 @@ class _CityDialogState extends State<_CityDialog> {
                 hintStyle: TextStyle(color: t.muted),
                 filled: true,
                 fillColor: t.glass,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
           ],
@@ -1797,7 +2228,10 @@ class _CityDialogState extends State<_CityDialog> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(_c.text),
-            child: Text('حفظ', style: TextStyle(color: t.primary, fontWeight: FontWeight.w700)),
+            child: Text(
+              'حفظ',
+              style: TextStyle(color: t.primary, fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),

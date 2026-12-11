@@ -121,24 +121,38 @@ class _VoiceSheetState<T> extends State<VoiceSheet<T>> {
               ),
             ),
             const SizedBox(height: 16),
+            // المايك بيتنفّس مع الصوت، والكلام اللي بيسمعه بيظهر تحته في نفس اللحظة.
             Center(
-              child: Container(
-                width: 84,
-                height: 84,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: t.gold.withValues(alpha: _busy ? 0.16 : 0.09),
-                  border: Border.all(color: t.gold.withValues(alpha: 0.55), width: 1.2),
+              child: ValueListenableBuilder<double>(
+                valueListenable: voiceLevel,
+                builder: (_, lvl, __) => Container(
+                  width: 84 + (_busy ? lvl * 12 : 0),
+                  height: 84 + (_busy ? lvl * 12 : 0),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: t.gold.withValues(alpha: _busy ? 0.16 : 0.09),
+                    border: Border.all(color: t.gold.withValues(alpha: 0.55), width: 1.2),
+                  ),
+                  child: AppIcon('mic', size: 34, color: t.gold),
                 ),
-                child: AppIcon('mic', size: 34, color: t.gold),
               ),
             ),
             const SizedBox(height: 14),
-            Text(_message,
+            ValueListenableBuilder<String>(
+              valueListenable: voiceLiveWords,
+              builder: (_, live, __) => Text(
+                _busy && live.isNotEmpty ? live : _message,
                 textAlign: TextAlign.center,
+                textDirection: TextDirection.rtl,
                 style: TextStyle(
-                    color: t.text, fontSize: 15, height: 1.7, fontWeight: FontWeight.w500)),
+                    fontFamily: _busy && live.isNotEmpty ? 'Amiri' : null,
+                    color: t.text,
+                    fontSize: _busy && live.isNotEmpty ? 19 : 15,
+                    height: 1.7,
+                    fontWeight: FontWeight.w500),
+              ),
+            ),
             const SizedBox(height: 6),
             Text(widget.hint,
                 textAlign: TextAlign.center,

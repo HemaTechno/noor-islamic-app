@@ -22,7 +22,8 @@ bool? notifTestOk;
 bool? exactTestOk;
 
 class Notify {
-  static final FlutterLocalNotificationsPlugin _p = FlutterLocalNotificationsPlugin();
+  static final FlutterLocalNotificationsPlugin _p =
+      FlutterLocalNotificationsPlugin();
   static bool ready = false;
 
   /// The last thing that went wrong, in plain words. Every notification call used to swallow
@@ -44,7 +45,9 @@ class Notify {
       debugPrint('tz: $e');
     }
     const android = AndroidInitializationSettings('@drawable/ic_notification');
-    await _p.initialize(settings: const InitializationSettings(android: android));
+    await _p.initialize(
+      settings: const InitializationSettings(android: android),
+    );
     ready = true;
   }
 
@@ -93,9 +96,19 @@ class Notify {
   }
 
   /// Posts one notification right now, so the settings screen can say whether this phone
-  /// lets بصيرة post at all, instead of leaving him to guess.
-  static Future<bool> testNow() async {
-    if (!ready) return false;
+  /// lets بصيرة post at all, instead of leaving him to guess. Returns what actually happened.
+  static Future<String> testNow() async {
+    if (!ready) {
+      lastError = 'الإشعارات ما اتهيأتش على التطبيق';
+      return 'الإشعارات ما اتهيأتش على التطبيق. اقفل التطبيق وافتحه تاني.';
+    }
+    if (!await notificationsAllowed()) {
+      await askPermission();
+      if (!await notificationsAllowed()) {
+        lastError = 'الإشعارات مقفولة لبصيرة في إعدادات الموبايل';
+        return 'الإشعارات مقفولة لبصيرة في إعدادات الموبايل. افتحها وبعدين جرّب تاني.';
+      }
+    }
     try {
       await _p.show(
         id: 8801,
@@ -103,25 +116,32 @@ class Notify {
         body: 'لو قريت ده، الإشعارات شغالة على الموبايل ده.',
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
-            'status_next',
-            'الصلاة القادمة',
-            channelDescription: 'إشعار ثابت فيه الصلاة القادمة والوقت الفاضل عليها وعلى الإقامة',
-            importance: Importance.high,
-            priority: Priority.high,
-            playSound: false,
+            // قناة مستقلة بأهمية عالية وصوت، عشان تبان زي إشعار حقيقي (بانر) مش سطر ساكت.
+            // أهمية القناة بتتثبت أول مرة تتخلق، فالقناة القديمة الساكتة مش بتنفع للتجربة.
+            'baseera_test',
+            'تجربة الإشعارات',
+            channelDescription: 'إشعار تجربة واحد من شاشة الإعدادات',
+            importance: Importance.max,
+            priority: Priority.max,
+            playSound: true,
+            enableVibration: true,
           ),
         ),
       );
       lastError = '';
-      return true;
+      final held = await pendingCount();
+      return 'اتبعت. لو مش ظاهر في شريط الإشعارات، يبقى الموبايل مخبّي إشعارات بصيرة '
+          '(شوف «إعدادات إشعارات التطبيق»). إشعارات محفوظة عند النظام: $held';
     } catch (e) {
       _note('test', e);
-      return false;
+      return 'مقدرتش أبعت: $lastError';
     }
   }
 
-  static AndroidFlutterLocalNotificationsPlugin? get _android =>
-      _p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+  static AndroidFlutterLocalNotificationsPlugin? get _android => _p
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
 
   /// How many notifications the phone is actually holding for us. A screen can say it
   /// scheduled a week of reminders; this is what the system kept.
@@ -177,22 +197,24 @@ class Notify {
   /// mean anything. One channel per recording is no longer needed, but the id keeps the
   /// per-recording channels from old builds alive so nothing is left dangling on the phone.
   static NotificationDetails _adhanDetails(String sound) => NotificationDetails(
-        android: AndroidNotificationDetails(
-          'adhan_play',
-          'الأذان',
-          channelDescription: 'شاشة الأذان عند دخول الوقت. الصوت من مشغل التطبيق نفسه.',
-          importance: Importance.max,
-          priority: Priority.high,
-          playSound: false,
-          enableVibration: true,
-          fullScreenIntent: true,
-          category: AndroidNotificationCategory.alarm,
-        ),
-      );
+    android: AndroidNotificationDetails(
+      'adhan_play',
+      'الأذان',
+      channelDescription:
+          'شاشة الأذان عند دخول الوقت. الصوت من مشغل التطبيق نفسه.',
+      importance: Importance.max,
+      priority: Priority.high,
+      playSound: false,
+      enableVibration: true,
+      fullScreenIntent: true,
+      category: AndroidNotificationCategory.alarm,
+    ),
+  );
 
   /// The iqama is its own channel for the same reason the adhan is: the sound is locked
   /// when a channel is first created, so the silent iqama and the sounded one cannot share.
-  static NotificationDetails _iqamaDetails(bool sound, bool tone) => NotificationDetails(
+  static NotificationDetails _iqamaDetails(bool sound, bool tone) =>
+      NotificationDetails(
         android: AndroidNotificationDetails(
           !sound ? 'iqama_silent' : (tone ? 'iqama_tone' : 'iqama_sound'),
           !sound ? 'الإقامة (بدون صوت)' : 'الإقامة (بصوت)',
@@ -202,7 +224,9 @@ class Notify {
           playSound: sound,
           sound: !sound
               ? null
-              : RawResourceAndroidNotificationSound(tone ? 'iqama_tone' : 'iqama_1'),
+              : RawResourceAndroidNotificationSound(
+                  tone ? 'iqama_tone' : 'iqama_1',
+                ),
           enableVibration: true,
           fullScreenIntent: true,
           category: AndroidNotificationCategory.alarm,
@@ -221,7 +245,6 @@ class Notify {
     ),
   );
 
-
   /// The standing notification: the next prayer, its time, and how long is left, ticking on the
   /// phone's own clock. Between the adhan and the iqama it turns into the iqama countdown, which
   /// is the number he actually watches. It was a setting with nothing behind it until now.
@@ -229,10 +252,12 @@ class Notify {
   static String _statusKey = '';
   static Map<String, Object?>? _statusLast;
 
-  static AndroidNotificationDetails _statusAndroid(int whenMs) => AndroidNotificationDetails(
+  static AndroidNotificationDetails _statusAndroid(int whenMs) =>
+      AndroidNotificationDetails(
         'status_next',
         'الصلاة القادمة',
-        channelDescription: 'إشعار ثابت فيه الصلاة القادمة والوقت الفاضل عليها وعلى الإقامة',
+        channelDescription:
+            'إشعار ثابت فيه الصلاة القادمة والوقت الفاضل عليها وعلى الإقامة',
         importance: Importance.low,
         priority: Priority.low,
         playSound: false,
@@ -288,7 +313,8 @@ class Notify {
         'at': at.millisecondsSinceEpoch,
         'iqamaMins': iqamaMins,
       };
-      final key = '$mode|$name|$timeText|${at.millisecondsSinceEpoch}|$iqamaMins';
+      final key =
+          '$mode|$name|$timeText|${at.millisecondsSinceEpoch}|$iqamaMins';
       if (key == _statusKey) return;
       _statusKey = key;
       final title = mode == 'iqama'
@@ -297,13 +323,15 @@ class Notify {
       final body = mode == 'iqama'
           ? 'فاضل على الإقامة'
           : (iqamaMins > 0
-              ? 'فاضل على الأذان · الإقامة بعد الأذان ${ar('$iqamaMins')} دقيقة'
-              : 'فاضل على الأذان');
+                ? 'فاضل على الأذان · الإقامة بعد الأذان ${ar('$iqamaMins')} دقيقة'
+                : 'فاضل على الأذان');
       await _p.show(
         id: _statusId,
         title: title,
         body: body,
-        notificationDetails: NotificationDetails(android: _statusAndroid(at.millisecondsSinceEpoch)),
+        notificationDetails: NotificationDetails(
+          android: _statusAndroid(at.millisecondsSinceEpoch),
+        ),
       );
     } catch (e) {
       debugPrint('status: $e');
@@ -400,7 +428,12 @@ class Notify {
   static Future<void> replan() async {
     try {
       await Loc.refresh();
-      await reschedule(SettingsStore.current, Loc.lat, Loc.lon, done: await loadDoneMap());
+      await reschedule(
+        SettingsStore.current,
+        Loc.lat,
+        Loc.lon,
+        done: await loadDoneMap(),
+      );
     } catch (e) {
       _note('replan', e);
     }
@@ -408,11 +441,20 @@ class Notify {
 
   /// The adhkar and dhikr reminders from المنبهات. They were saved, shown and never turned
   /// into a notification: the whole section did nothing on the phone.
-  static Future<void> _scheduleReminders(Settings s, DateTime now, int days) async {
+  static Future<void> _scheduleReminders(
+    Settings s,
+    DateTime now,
+    int days,
+  ) async {
     final r = s.reminders;
 
-    Future<void> daily(int base, ClockReminder c, String title, String body,
-        {bool fridaysOnly = false}) async {
+    Future<void> daily(
+      int base,
+      ClockReminder c,
+      String title,
+      String body, {
+      bool fridaysOnly = false,
+    }) async {
       if (!c.on) return;
       for (var i = 0; i < days; i++) {
         final d = now.add(Duration(days: i));
@@ -421,40 +463,72 @@ class Notify {
         if (!at0.isAfter(now)) continue;
         try {
           await _sched(
-              id: base + i, title: title, body: body, at: at0, details: _reminderDetails);
+            id: base + i,
+            title: title,
+            body: body,
+            at: at0,
+            details: _reminderDetails,
+          );
         } catch (e) {
           _note('reminder $base', e);
         }
       }
     }
 
-    await daily(3000, r.morning, 'أذكار الصباح', 'وقت أذكار الصباح · حصن المسلم');
-    await daily(3020, r.evening, 'أذكار المساء', 'وقت أذكار المساء · حصن المسلم');
+    await daily(
+      3000,
+      r.morning,
+      'أذكار الصباح',
+      'وقت أذكار الصباح · حصن المسلم',
+    );
+    await daily(
+      3020,
+      r.evening,
+      'أذكار المساء',
+      'وقت أذكار المساء · حصن المسلم',
+    );
     await daily(3040, r.sleep, 'أذكار النوم', 'اقفل يومك بأذكار النوم');
     await daily(3060, r.khatma, 'وردك من القرآن', 'لسه ما قريتش وردك النهاردة');
-    await daily(3080, r.kahf, 'سورة الكهف', 'النهاردة جمعة · وقت سورة الكهف',
-        fridaysOnly: true);
+    await daily(
+      3080,
+      r.kahf,
+      'سورة الكهف',
+      'النهاردة جمعة · وقت سورة الكهف',
+      fridaysOnly: true,
+    );
     await daily(3100, r.wird, 'ورد البصيرة اليومي', 'وقت وردك اليومي');
 
     /// A reminder every N minutes inside the hours it is allowed to fire. Two days is enough:
     /// the app is opened long before the plan runs out, and every extra day is another hundred
     /// notifications the phone has to hold.
-    Future<void> everyN(int base, int everyMin, int fromH, int toH, int cap, String title,
-        String body) async {
+    Future<void> everyN(
+      int base,
+      int everyMin,
+      int fromH,
+      int toH,
+      int cap,
+      String title,
+      String body,
+    ) async {
       if (everyMin < 5) return;
       for (var i = 0; i < (days < 2 ? days : 2); i++) {
         final d = now.add(Duration(days: i));
         var k = 0;
         for (var m = fromH * 60; m <= toH * 60 && k < cap; m += everyMin) {
-          final at0 = DateTime(d.year, d.month, d.day).add(Duration(minutes: m));
+          final at0 = DateTime(
+            d.year,
+            d.month,
+            d.day,
+          ).add(Duration(minutes: m));
           if (!at0.isAfter(now)) continue;
           try {
             await _sched(
-                id: base + i * 60 + k,
-                title: title,
-                body: body,
-                at: at0,
-                details: _reminderDetails);
+              id: base + i * 60 + k,
+              title: title,
+              body: body,
+              at: at0,
+              details: _reminderDetails,
+            );
             k++;
           } catch (e) {
             _note('reminder $base', e);
@@ -465,30 +539,52 @@ class Notify {
     }
 
     if (r.salawat.on) {
-      await everyN(4000, r.salawat.everyMin, r.salawat.from, r.salawat.to, 50,
-          'صلي على النبي ﷺ', 'الصلاة على النبي ﷺ · ذكر خفيف');
+      await everyN(
+        4000,
+        r.salawat.everyMin,
+        r.salawat.from,
+        r.salawat.to,
+        50,
+        'صلي على النبي ﷺ',
+        'الصلاة على النبي ﷺ · ذكر خفيف',
+      );
     }
     if (r.istighfar.on) {
-      await everyN(4500, r.istighfar.everyMin, 6, 23, 50, 'استغفر الله', 'ذكر قصير في وقتك');
+      await everyN(
+        4500,
+        r.istighfar.everyMin,
+        6,
+        23,
+        50,
+        'استغفر الله',
+        'ذكر قصير في وقتك',
+      );
     }
 
     // صيام الاثنين والخميس: the reminder lands the evening before, when the intention matters.
     if (r.sunnahFast) {
       for (var i = 0; i < days; i++) {
         final tomorrow = now.add(Duration(days: i + 1));
-        if (tomorrow.weekday != DateTime.monday && tomorrow.weekday != DateTime.thursday) {
+        if (tomorrow.weekday != DateTime.monday &&
+            tomorrow.weekday != DateTime.thursday) {
           continue;
         }
-        final at0 = DateTime(now.add(Duration(days: i)).year,
-            now.add(Duration(days: i)).month, now.add(Duration(days: i)).day, 21, 0);
+        final at0 = DateTime(
+          now.add(Duration(days: i)).year,
+          now.add(Duration(days: i)).month,
+          now.add(Duration(days: i)).day,
+          21,
+          0,
+        );
         if (!at0.isAfter(now)) continue;
         try {
           await _sched(
-              id: 5000 + i,
-              title: 'صيام بكرة',
-              body: 'بكرة يوم صيام سنة، لو حابب',
-              at: at0,
-              details: _reminderDetails);
+            id: 5000 + i,
+            title: 'صيام بكرة',
+            body: 'بكرة يوم صيام سنة، لو حابب',
+            at: at0,
+            details: _reminderDetails,
+          );
         } catch (e) {
           _note('reminder fast', e);
         }
@@ -496,8 +592,13 @@ class Notify {
     }
   }
 
-  static Future<void> reschedule(Settings s, double lat, double lon,
-      {int days = 7, Map<String, bool> done = const {}}) async {
+  static Future<void> reschedule(
+    Settings s,
+    double lat,
+    double lon, {
+    int days = 7,
+    Map<String, bool> done = const {},
+  }) async {
     if (!ready) return;
     try {
       await _p.cancelAll();
@@ -535,7 +636,10 @@ class Notify {
           // Nothing is scheduled here, so there is exactly one iqama notification.
           // A prayer that came and was not marked done: keep nudging every quarter of an hour
           // for two hours, and stop the moment he marks it. Today only.
-          if (i == 0 && (s.alert[k] ?? true) && s.alertsOn && done['${dkOf(now)}-$k'] != true) {
+          if (i == 0 &&
+              (s.alert[k] ?? true) &&
+              s.alertsOn &&
+              done['${dkOf(now)}-$k'] != true) {
             for (var m = 1; m <= 8; m++) {
               final nudge = at.add(Duration(minutes: 15 * m));
               if (!nudge.isAfter(now)) continue;
@@ -554,7 +658,8 @@ class Notify {
               await _sched(
                 id: 500 + id,
                 title: 'قبل صلاة ${prayerNames[k]}',
-                body: 'فاضل ${ar('${s.preMin}')} دقيقة على صلاة ${prayerNames[k]}',
+                body:
+                    'فاضل ${ar('${s.preMin}')} دقيقة على صلاة ${prayerNames[k]}',
                 at: before,
                 details: _reminderDetails,
               );

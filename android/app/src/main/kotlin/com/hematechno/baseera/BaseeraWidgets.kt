@@ -548,7 +548,8 @@ private fun countDown(ctx: Context, rv: RemoteViews, id: Int, atMs: Long, fallba
         rv.setTextViewText(id, WidgetData.clockHm(left))
         WidgetTick.armMinute(ctx)
     } else {
-        rv.setTextViewText(id, fallback)
+        // بلا وقت معروف مفيش «00:00»: بنكتب اللي في البيانات أو شرطة، مش صفر إنجليزي.
+        rv.setTextViewText(id, if (fallback.isEmpty()) "—" else fallback)
     }
 }
 
@@ -870,7 +871,7 @@ object Widgets {
                 true
             )
         } else {
-            rv.setTextViewText(R.id.w_next_in, WidgetData.countdown(d?.optInt("nextIn", 0) ?: 0))
+            rv.setTextViewText(R.id.w_next_in, WidgetData.clockHm(((d?.optLong("nextAt", 0L) ?: 0L) - System.currentTimeMillis()).coerceAtLeast(0L)))
         }
         // One alarm at the prayer itself, so the widget turns to the next one even with the
         // app closed. The ticking in between costs nothing.
@@ -970,7 +971,13 @@ object Widgets {
             }
         )
         rv.setTextColor(R.id.w_now_label, muted)
-        countDown(ctx, rv, R.id.w_now_count, nextAt, WidgetData.clockLatin(mins))
+        countDown(
+            ctx,
+            rv,
+            R.id.w_now_count,
+            nextAt,
+            d?.optString("nextTime")?.takeIf { it.isNotEmpty() } ?: "—"
+        )
         rv.setTextColor(R.id.w_now_count, text)
         rv.setTextViewText(
             R.id.w_now_adhan,
@@ -1164,7 +1171,7 @@ object Widgets {
             rv,
             R.id.w_now_count,
             freshNow?.second ?: (d?.optLong("nextAt", 0L) ?: 0L),
-            WidgetData.clockLatin(mins)
+            d?.optString("nextTime")?.takeIf { it.isNotEmpty() } ?: "—"
         )
         val nextTimeText = freshNow?.third?.takeIf { it.isNotEmpty() }
             ?: d?.optString("nextTime") ?: "--:--"
@@ -1301,7 +1308,7 @@ object Widgets {
             rv,
             R.id.w_t_count,
             WidgetData.nextNow(d)?.second ?: (d?.optLong("nextAt", 0L) ?: 0L),
-            WidgetData.clockLatin(mins)
+            d?.optString("nextTime")?.takeIf { it.isNotEmpty() } ?: "—"
         )
         rv.setTextColor(R.id.w_t_count, text)
         rv.setTextViewText(R.id.w_t_city, d?.optString("city", "").orEmpty())
@@ -1400,24 +1407,27 @@ object Widgets {
     }
 
     fun refreshAll(ctx: Context, rearmAdhan: Boolean = true) {
-        // Every refresh carries a fresh payload: re-arm the adhan alarms from it.
+        // The adhan alarms are re-armed from the same payload — except on the once-a-minute
+        // tick, which is only there to move the countdown.
         if (rearmAdhan) try {
             AdhanAlarm.arm(ctx)
         } catch (_: Throwable) {
         }
         val mgr = AppWidgetManager.getInstance(ctx)
-        val p = mgr.getAppWidgetIds(ComponentName(ctx, PrayerWidgetProvider::class.java))
-        if (p.isNotEmpty()) mgr.updateAppWidget(p, buildPrayer(ctx))
-        val a = mgr.getAppWidgetIds(ComponentName(ctx, AllWidgetProvider::class.java))
-        if (a.isNotEmpty()) mgr.updateAppWidget(a, buildAll(ctx))
-        val q = mgr.getAppWidgetIds(ComponentName(ctx, QuranWidgetProvider::class.java))
-        if (q.isNotEmpty()) mgr.updateAppWidget(q, buildQuran(ctx))
-        val n = mgr.getAppWidgetIds(ComponentName(ctx, NowWidgetProvider::class.java))
-        if (n.isNotEmpty()) mgr.updateAppWidget(n, buildNow(ctx))
-        val hero = mgr.getAppWidgetIds(ComponentName(ctx, HeroWidgetProvider::class.java))
-        if (hero.isNotEmpty()) mgr.updateAppWidget(hero, buildHero(ctx))
-        val t = mgr.getAppWidgetIds(ComponentName(ctx, NowTilesWidgetProvider::class.java))
-        if (t.isNotEmpty()) mgr.updateAppWidget(t, buildNowTiles(ctx))
+        // كل ودجت في try لوحده: لو واحد فيهم وقع، الباقي لازم يتحدّث برضه.
+        fun put(cls: Class<*>, build: () -> RemoteViews) {
+            try {
+                val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls))
+                if (ids.isNotEmpty()) mgr.updateAppWidget(ids, build())
+            } catch (_: Throwable) {
+            }
+        }
+        put(PrayerWidgetProvider::class.java) { buildPrayer(ctx) }
+        put(AllWidgetProvider::class.java) { buildAll(ctx) }
+        put(QuranWidgetProvider::class.java) { buildQuran(ctx) }
+        put(NowWidgetProvider::class.java) { buildNow(ctx) }
+        put(HeroWidgetProvider::class.java) { buildHero(ctx) }
+        put(NowTilesWidgetProvider::class.java) { buildNowTiles(ctx) }
         // The standing notification is part of the same state: keep it in step.
         try {
             PrayerNotif.updateStatus(ctx)

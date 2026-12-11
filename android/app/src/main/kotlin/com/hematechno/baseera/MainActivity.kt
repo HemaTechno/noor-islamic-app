@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings
 import android.os.Build
 import android.view.KeyEvent
 import android.os.Bundle
@@ -90,6 +91,48 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
+    /// إعدادات إشعارات التطبيق. على أندرويد ٨+ بتروح على طول لقناة التطبيق، وعلى هواوي
+    /// لو مش موجودة بنفتح صفحة التطبيق نفسها بدل ما الزر مايعملش حاجة.
+    private fun openNotifSettings(): Boolean {
+        val pkg = packageName
+        val tries = mutableListOf<Intent>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            tries.add(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
+            )
+        }
+        tries.add(
+            Intent("android.settings.APP_NOTIFICATION_SETTINGS")
+                .putExtra("app_package", pkg)
+                .putExtra("app_uid", applicationInfo.uid)
+        )
+        tries.add(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.fromParts("package", pkg, null))
+        )
+        for (i in tries) {
+            try {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(i)
+                return true
+            } catch (_: Exception) {
+            }
+        }
+        return false
+    }
+
+    private fun openAppSettings(): Boolean = try {
+        startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.fromParts("package", packageName, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        true
+    } catch (_: Exception) {
+        false
+    }
+
     // The adhan screen tells us when it is up; while it is, the volume keys stop the adhan
     // instead of changing the volume.
     private var adhanShowing = false
@@ -114,6 +157,9 @@ class MainActivity : AudioServiceActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // The standing card exists as soon as the app does.
         try { PrayerNotif.updateStatus(this) } catch (_: Throwable) {}
+        // قناة التلاوة بتتخلق هنا بنفسنا، قبل ما المشغّل يخلقها بأهمية واطية وشاشة قفل مخفية.
+        // قناة موجودة بالفعل النظام مابيغيّرش أهميتها ولا ظهورها على شاشة القفل بعد كده.
+        try { PlayerChannels.ensure(this) } catch (_: Throwable) {}
         super.onCreate(savedInstanceState)
         readSeek(intent)
         openAdhanFrom(intent)
@@ -344,12 +390,29 @@ class MainActivity : AudioServiceActivity() {
                     "request" -> result.success(askUnrestricted())
                     "overlayStatus" -> result.success(overlayAllowed())
                     "overlayRequest" -> result.success(askOverlay())
+                    "notifSettings" -> result.success(openNotifSettings())
+                    "appSettings" -> result.success(openAppSettings())
                     else -> result.notImplemented()
                 }
             }
         // المايك في المصحف: تعرّف على الكلام على الجهاز، أوفلاين.
         val voice = Voice(this)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/voice")
+        val voiceChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/voice")
+        // اللي المحرّك بيسمعه ولسه بيسمع، ومستوى الصوت، بيروحوا للشاشة في نفس اللحظة.
+        voice.onPartial = { text ->
+            try {
+                voiceChannel.invokeMethod("partial", text)
+            } catch (_: Throwable) {
+            }
+        }
+        voice.onLevel = { rms ->
+            try {
+                voiceChannel.invokeMethod("level", rms)
+            } catch (_: Throwable) {
+            }
+        }
+        voiceChannel
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "available" -> result.success(voice.available())
@@ -584,5 +647,22 @@ class MainActivity : AudioServiceActivity() {
         val mgr = AppWidgetManager.getInstance(this)
         if (!mgr.isRequestPinAppWidgetSupported) return false
         return mgr.requestPinAppWidget(ComponentName(this, cls), null, null)
+    }
+}
+
+/** قناة إشعار مشغّل التلاوة: ظاهرة على شاشة القفل، وبنفس الأهمية الواطية اللي مالهاش صوت. */
+object PlayerChannels {
+    const val QURAN = "com.hematechno.baseera.quran"
+
+    fun ensure(ctx: Context) {
+        if (Build.VERSION.SDK_INT < 26) return
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        if (nm.getNotificationChannel(QURAN) != null) return
+        val ch = android.app.NotificationChannel(QURAN, "تلاوة القرآن", android.app.NotificationManager.IMPORTANCE_LOW)
+        ch.setShowBadge(false)
+        ch.setSound(null, null)
+        ch.enableVibration(false)
+        ch.lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        nm.createNotificationChannel(ch)
     }
 }

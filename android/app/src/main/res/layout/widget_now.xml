@@ -82,12 +82,11 @@
                 android:max="100"
                 android:progress="0" />
 
-            <Chronometer
+            <TextView
                 android:id="@+id/w_now_count"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:countDown="true"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:includeFontPadding="false"

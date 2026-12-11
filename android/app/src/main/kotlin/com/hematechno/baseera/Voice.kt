@@ -24,6 +24,12 @@ import io.flutter.plugin.common.MethodChannel
  */
 class Voice(private val activity: Activity) {
     private var sr: SpeechRecognizer? = null
+
+    /// الكلام اللي المحرّك سمعه لحد دلوقتي، ومستوى الصوت — بيتنادوا ولسه بيسمع، عشان
+    /// الشاشة تكتب اللي بيقوله في نفس اللحظة ويبان إنه شغال فعلاً.
+    var onPartial: ((String) -> Unit)? = null
+    var onLevel: ((Float) -> Unit)? = null
+    private var lastLevel = 0L
     private var pending: MethodChannel.Result? = null
     private val main = Handler(Looper.getMainLooper())
     private var done = false
@@ -96,16 +102,32 @@ class Voice(private val activity: Activity) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            // وقت أطول للكلام: الأمر «شغّل سورة الكهف» مش كلمة واحدة.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 800L)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, activity.packageName)
         }
         engine.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onRmsChanged(rmsdB: Float) {
+                // عشر مرات في الثانية كفاية لحركة المايك، وأخف على الشاشة.
+                val now = System.currentTimeMillis()
+                if (now - lastLevel < 90L) return
+                lastLevel = now
+                onLevel?.invoke(rmsdB)
+            }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                val list = partialResults
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?: return
+                val text = list.firstOrNull()?.trim().orEmpty()
+                if (text.isNotEmpty()) onPartial?.invoke(text)
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onError(error: Int) {
                 finish(mapOf("error" to codeFor(error)))
@@ -126,8 +148,14 @@ class Voice(private val activity: Activity) {
         try {
             engine.startListening(intent)
         } catch (e: Throwable) {
-            finish(mapOf("error" to "unavailable"))
-            return
+            // بعض الأجهزة بترفض أول نداء بعد الإنشاء: بنستنى لحظة ونجرب مرة واحدة كمان.
+            main.postDelayed({
+                try {
+                    engine.startListening(intent)
+                } catch (_: Throwable) {
+                    finish(mapOf("error" to "unavailable"))
+                }
+            }, 300)
         }
         // مش بنسيب المايك مفتوح: لو محرّك الصوت علّق، نقفل بعد ٩ ثواني ونقول مسمعناش.
         main.postDelayed({
