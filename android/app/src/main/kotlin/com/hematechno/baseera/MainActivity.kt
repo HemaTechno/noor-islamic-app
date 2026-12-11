@@ -483,6 +483,23 @@ class MainActivity : AudioServiceActivity() {
                         result.success(true)
                     }
                     "isOn" -> result.success(WakeService.isOn(this))
+                    "reply" -> result.success(WakeService.replyText(this))
+                    "setReply" -> {
+                        WakeService.setReply(this, call.argument<String>("text") ?: "")
+                        result.success(true)
+                    }
+                    "enroll" -> {
+                        val p = VoicePrint.record(this)
+                        if (p == null) result.success(-1) else {
+                            VoicePrint.save(this, p)
+                            result.success(100)
+                        }
+                    }
+                    "testVoice" -> {
+                        val p = VoicePrint.record(this)
+                        result.success(if (p == null) -1 else VoicePrint.score(this, p))
+                    }
+                    "hasPrint" -> result.success(VoicePrint.hasPrint(this))
                     else -> result.notImplemented()
                 }
             }

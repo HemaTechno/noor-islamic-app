@@ -36,6 +36,47 @@ Future<bool> wakeIsOn() async {
   }
 }
 
+Future<String> wakeReply() async {
+  try {
+    return await _wake.invokeMethod<String>('reply') ?? 'أيوه يا هيما';
+  } catch (_) {
+    return 'أيوه يا هيما';
+  }
+}
+
+Future<void> wakeSetReply(String text) async {
+  try {
+    await _wake.invokeMethod('setReply', {'text': text});
+  } catch (_) {}
+}
+
+/// بيسجّل ٣ ثواني ويحفظ البصمة. بيرجع false لو المايك مش متاح.
+Future<bool> voiceEnroll() async {
+  try {
+    final r = await _wake.invokeMethod<int>('enroll');
+    return (r ?? -1) > 0;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// بيسجّل تاني ويقارن بالبصمة المحفوظة. -1 لو مفيش بصمة أو المايك مش متاح.
+Future<int> voiceTest() async {
+  try {
+    return await _wake.invokeMethod<int>('testVoice') ?? -1;
+  } catch (_) {
+    return -1;
+  }
+}
+
+Future<bool> voiceHasPrint() async {
+  try {
+    return await _wake.invokeMethod<bool>('hasPrint') ?? false;
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<String> assistantIqama() async {
   try {
     return await _assistant.invokeMethod<String>('iqama') ?? '';

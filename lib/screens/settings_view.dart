@@ -51,8 +51,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.22';
-const String appBuild = '294';
+const String appVersion = '0.9.23';
+const String appBuild = '295';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -732,6 +732,8 @@ class _SettingsViewState extends State<SettingsView> {
                 style: TextStyle(color: t.muted, fontSize: 12, height: 1.6),
               ),
             ),
+            _WakeReplyRow(t: t),
+            _VoiceEnrollRow(t: t),
             ToggleRow(
               label: 'يا بصيرة — اسمعني على طول',
               value: st.wakeOn,
@@ -2446,6 +2448,161 @@ class _WidgetErrorLineState extends State<_WidgetErrorLine> {
               textDirection: TextDirection.ltr,
               style: TextStyle(color: widget.t.muted, fontSize: 11, height: 1.7),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// الرد اللي المساعد بيقوله لما يسمع «يا بصيرة» — بيتكتب من هنا.
+class _WakeReplyRow extends StatefulWidget {
+  final AppTheme t;
+  const _WakeReplyRow({required this.t});
+  @override
+  State<_WakeReplyRow> createState() => _WakeReplyRowState();
+}
+
+class _WakeReplyRowState extends State<_WakeReplyRow> {
+  String _text = '';
+
+  @override
+  void initState() {
+    super.initState();
+    wakeReply().then((v) {
+      if (mounted) setState(() => _text = v);
+    });
+  }
+
+  Future<void> _edit() async {
+    final c = TextEditingController(text: _text);
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: widget.t.card,
+        title: Text('الرد لما يسمعك', style: TextStyle(color: widget.t.text, fontSize: 16)),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          textDirection: TextDirection.rtl,
+          style: TextStyle(color: widget.t.text),
+          decoration: InputDecoration(hintText: 'نعم يا هيما'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            child: Text('حفظ', style: TextStyle(color: widget.t.gold)),
+          ),
+        ],
+      ),
+    );
+    if (v == null || v.isEmpty) return;
+    await wakeSetReply(v);
+    if (mounted) setState(() => _text = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text('الرد: $_text',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: TextStyle(color: t.muted, fontSize: 12.5)),
+          ),
+          const SizedBox(width: 8),
+          TextButton(onPressed: _edit, child: Text('تعديل', style: TextStyle(color: t.gold))),
+        ],
+      ),
+    );
+  }
+}
+
+/// «تعرّف على صوتك»: تسجيل «يا بصيرة» بصوته + اختبار.
+class _VoiceEnrollRow extends StatefulWidget {
+  final AppTheme t;
+  const _VoiceEnrollRow({required this.t});
+  @override
+  State<_VoiceEnrollRow> createState() => _VoiceEnrollRowState();
+}
+
+class _VoiceEnrollRowState extends State<_VoiceEnrollRow> {
+  String _status = '';
+  bool _busy = false;
+
+  Future<void> _enroll() async {
+    setState(() {
+      _busy = true;
+      _status = 'بسجّل… قول «يا بصيرة» دلوقتي';
+    });
+    final ok = await voiceEnroll();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _status = ok ? 'اتسجلت بصمة صوتك' : 'المايك مش متاح';
+    });
+  }
+
+  Future<void> _test() async {
+    setState(() {
+      _busy = true;
+      _status = 'بسجّل… قول «يا بصيرة» تاني';
+    });
+    final s = await voiceTest();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _status = s < 0
+          ? 'مفيش بصمة محفوظة — سجّل الأول'
+          : s >= 70
+              ? 'التطابق $s٪ — ده إنت'
+              : s >= 40
+                  ? 'التطابق $s٪ — قريب'
+                  : 'التطابق $s٪ — مش واضح';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('تعرّف على صوتك',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: t.text, fontSize: 13)),
+              ),
+              TextButton(
+                onPressed: _busy ? null : _enroll,
+                child: Text('سجّل صوتك', style: TextStyle(color: t.gold)),
+              ),
+              TextButton(
+                onPressed: _busy ? null : _test,
+                child: Text('اختبر', style: TextStyle(color: t.gold)),
+              ),
+            ],
+          ),
+          if (_status.isNotEmpty)
+            Text(_status,
+                textAlign: TextAlign.right,
+                style: TextStyle(color: t.muted, fontSize: 12, height: 1.6)),
+          Text(
+            'البصمة دي بتقارن شكل الكلمة (إيقاعها وسرعتها وتوزيع طاقتها) — مش هوية متكلم. '
+            'ومش بتستخدمها خدمة «يا بصيرة» لأن محرّك النظام مش بيبعت لنا الصوت الخام.',
+            textAlign: TextAlign.right,
+            style: TextStyle(color: t.muted, fontSize: 11, height: 1.6),
+          ),
         ],
       ),
     );

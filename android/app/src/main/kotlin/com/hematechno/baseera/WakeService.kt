@@ -131,7 +131,7 @@ class WakeService : Service() {
 
     private fun woke() {
         try {
-            Assistant.speak(this, "أيوه يا هيما")
+            Assistant.speak(this, replyText(this))
         } catch (_: Throwable) {
         }
         try {
@@ -166,10 +166,15 @@ class WakeService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("بصيرة · المساعد")
-            .setContentText("بيسمع «يا بصيرة» — تقدر تقفله من الإعدادات")
+            .setLargeIcon(android.graphics.BitmapFactory.decodeResource(resources, R.drawable.logo))
+            .setContentTitle("بصيرة معاك ❤️")
+            .setContentText("بسمع «يا بصيرة» — من الإعدادات تقدر تقفّلني")
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(false)
+            .setSilent(true)
+            .setShowWhen(false)
             .setContentIntent(open)
             .build()
     }
@@ -199,6 +204,17 @@ class WakeService : Service() {
             } catch (_: Throwable) {
                 ctx.stopService(Intent(ctx, WakeService::class.java))
             }
+        }
+
+        /** الرد اللي بيتقال لما يسمع الكلمة — من الإعدادات. */
+        fun replyText(ctx: Context): String =
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString("reply", "أيوه يا هيما")
+                ?.takeIf { it.isNotBlank() } ?: "أيوه يا هيما"
+
+        fun setReply(ctx: Context, text: String) {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString("reply", text.trim()).apply()
         }
 
         fun isOn(ctx: Context): Boolean =
