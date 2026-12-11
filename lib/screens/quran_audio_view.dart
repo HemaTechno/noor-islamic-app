@@ -457,17 +457,16 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                 borderRadius: BorderRadius.circular(26),
                 child: Stack(
                   children: [
+                    // التصميم اللي اختاره: الصورة مالية الكارت ومموّهة، والنص فوقها.
+                    // البلور على الصورة نفسها (مش أصل جديد) فمفيش زيادة في حجم الـAPK.
                     if (reciterPhoto(_reciter) != null)
-                      Positioned(
-                        left: -20,
-                        top: -26,
-                        child: Opacity(
-                          opacity: 0.34,
+                      Positioned.fill(
+                        child: ImageFiltered(
+                          imageFilter: ImageFilter.blur(sigmaX: 4.5, sigmaY: 4.5),
                           child: Image.asset(
                             reciterPhoto(_reciter)!,
-                            width: 138,
-                            height: 138,
                             fit: BoxFit.cover,
+                            alignment: Alignment.topCenter,
                           ),
                         ),
                       ),
@@ -480,10 +479,11 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                                 begin: Alignment.centerLeft,
                                 end: Alignment.centerRight,
                                 colors: [
-                                  t.bgBottom.withValues(alpha: 0.08),
-                                  t.bgBottom.withValues(alpha: 0.88),
+                                  t.bgBottom.withValues(alpha: 0.10),
+                                  t.bgBottom.withValues(alpha: 0.72),
+                                  t.bgBottom.withValues(alpha: 0.94),
                                 ],
-                                stops: const [0.0, 0.66],
+                                stops: const [0.0, 0.55, 0.92],
                               ),
                             ),
                           ),

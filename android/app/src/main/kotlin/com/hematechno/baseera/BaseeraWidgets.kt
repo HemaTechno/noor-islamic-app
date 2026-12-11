@@ -1298,6 +1298,7 @@ object Widgets {
         val d = WidgetData.read(ctx)
         val n = d?.optString("next", "") ?: "لا"
         val at = d?.optLong("nextAt", 0L) ?: 0L
+        one(BaseeraWidget::class.java) { BaseeraWidgetBuild.build(ctx) }
         one(PrayerWidgetProvider::class.java) { buildPrayer(ctx) }
         one(AllWidgetProvider::class.java) { buildAll(ctx) }
         one(QuranWidgetProvider::class.java) { buildQuran(ctx) }
@@ -1322,6 +1323,13 @@ object Widgets {
         } catch (_: Throwable) {
         }
         val mgr = AppWidgetManager.getInstance(ctx)
+        // الودجت الجديد (BaseeraWidget) ليه أولوية: هو اللي المستخدم مستني يشوفه شغال.
+        try {
+            val bp = mgr.getAppWidgetIds(ComponentName(ctx, BaseeraWidget::class.java))
+            if (bp.isNotEmpty()) mgr.updateAppWidget(bp, BaseeraWidgetBuild.build(ctx))
+        } catch (e: Throwable) {
+            BaseeraWidgetBuild.note(ctx, "refreshAll/baseera", e)
+        }
         val p = mgr.getAppWidgetIds(ComponentName(ctx, PrayerWidgetProvider::class.java))
         if (p.isNotEmpty()) mgr.updateAppWidget(p, buildPrayer(ctx))
         val a = mgr.getAppWidgetIds(ComponentName(ctx, AllWidgetProvider::class.java))
