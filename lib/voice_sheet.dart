@@ -78,11 +78,11 @@ class _VoiceSheetState<T> extends State<VoiceSheet<T>> {
       case 'permission':
         return 'محتاج إذن المايك. دوس «جرّب تاني» وهيطلبه منك.';
       case 'no_pack':
-        return 'التليفون مش لاقي حزمة العربي أوفلاين، فمش هينفع يسمعك من غير نت.\nنزّلها من إعدادات الصوت وجرّب تاني.';
+        return 'التليفون مش لاقي حزمة العربي أوفلاين، فمش هينفع يسمعك من غير نت.\nنزّلها من إعدادات الصوت وجرّب تاني.\n(كود: no_pack)';
       case 'nothing':
         return 'مسمعتش حاجة. قرّب المايك وجرّب تاني.';
       case 'unavailable':
-        return 'التعرّف على الكلام مش متاح على التليفون ده.';
+        return 'التعرّف على الكلام مش متاح على التليفون ده.\n(كود: unavailable)';
       case 'busy':
         return 'المايك مشغول. جرّب تاني بعد لحظة.';
       case 'understood':
@@ -90,7 +90,7 @@ class _VoiceSheetState<T> extends State<VoiceSheet<T>> {
       case null:
         return 'بسمعك…';
       default:
-        return 'حصلت مشكلة في المايك. جرّب تاني.';
+        return 'حصلت مشكلة في المايك. جرّب تاني.\n(كود: $_error)';
     }
   }
 

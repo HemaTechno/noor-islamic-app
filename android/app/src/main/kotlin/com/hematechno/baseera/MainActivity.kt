@@ -402,6 +402,16 @@ class MainActivity : AudioServiceActivity() {
                         result.success(true)
                     }
                     "pin" -> result.success(pin(call.argument<String>("provider")))
+                    // آخر فشل في بناء ودجت، عشان شاشة التشخيص تقوله بدل ما يبان كأنه تصميم بايظ.
+                    "lastError" -> {
+                        val p = getSharedPreferences("baseera_widget", Context.MODE_PRIVATE)
+                        result.success(
+                            mapOf(
+                                "error" to (p.getString("last_error", "") ?: ""),
+                                "at" to p.getLong("last_error_at", 0L)
+                            )
+                        )
+                    }
                     else -> result.notImplemented()
                 }
             }

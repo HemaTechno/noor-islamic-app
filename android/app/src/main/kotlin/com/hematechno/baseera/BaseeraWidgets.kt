@@ -542,6 +542,40 @@ private fun cardBitmap(
 /// Arabic digits, and a one-shot alarm on the next minute boundary redraws it. The price is a
 /// countdown in hours and minutes instead of seconds, and a refresh a minute while a card is on
 /// screen; the gain is the numerals he asked for.
+/**
+ * شبكة أمان: لو بناء الودجت وقع لأي سبب (صورة، بيانات ناقصة، أي حاجة)، الودجت مايفضلش
+ * شايل نص التخطيط الافتراضي. بنرسم نفس التخطيط ونكتب العدّاد لوحده.
+ */
+/** آخر مرة وقع فيها بناء ودجت: بنحفظها عشان تبان في شاشة التشخيص بدل ما تفضل مستخبية. */
+internal fun noteWidgetFailure(ctx: Context, where: String, e: Throwable) {
+    try {
+        val msg = "$where: ${e.javaClass.simpleName}: ${e.message.orEmpty().take(180)}"
+        ctx.getSharedPreferences("baseera_widget", Context.MODE_PRIVATE).edit()
+            .putString("last_error", msg)
+            .putLong("last_error_at", System.currentTimeMillis())
+            .apply()
+    } catch (_: Throwable) {
+    }
+}
+
+internal fun safeCard(ctx: Context, layout: Int, countId: Int): RemoteViews {
+    val rv = RemoteViews(ctx.packageName, layout)
+    try {
+        val d = WidgetData.read(ctx)
+        val fresh = WidgetData.nextNow(d)
+        val at = fresh?.second ?: (d?.optLong("nextAt", 0L) ?: 0L)
+        val fallback = fresh?.third?.takeIf { it.isNotEmpty() }
+            ?: d?.optString("nextTime", "").orEmpty()
+        if (at > 0L) {
+            countDown(ctx, rv, countId, at, fallback)
+        } else {
+            rv.setTextViewText(countId, fallback.ifEmpty { "—" })
+        }
+    } catch (_: Throwable) {
+    }
+    return rv
+}
+
 private fun countDown(ctx: Context, rv: RemoteViews, id: Int, atMs: Long, fallback: String) {
     if (atMs > 0L) {
         val left = (atMs - System.currentTimeMillis()).coerceAtLeast(0L)
@@ -858,20 +892,13 @@ object Widgets {
         if (!l.showDay) rv.setViewVisibility(R.id.w_next_label, View.GONE)
         val nextTimeText = fresh?.third?.takeIf { it.isNotEmpty() } ?: d?.optString("nextTime") ?: "--:--"
         rv.setTextViewText(R.id.w_next_time, nextTimeText)
-        // The countdown ticks on the widget's own clock: the system redraws it every second
-        // without waking the app or refreshing the widget.
+        // العدّاد نص بتاعنا مش ساعة النظام: العنصر بقى TextView، و`setChronometer` على
+        // TextView مش بيكتب حاجة — وده اللي كان بيسيب مكان العدّاد فاضي أو 00:00.
         val nextAt = fresh?.second ?: (d?.optLong("nextAt", 0L) ?: 0L)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && nextAt > 0L) {
-            val left = (nextAt - System.currentTimeMillis()).coerceAtLeast(0L)
-            rv.setChronometerCountDown(R.id.w_next_in, true)
-            rv.setChronometer(
-                R.id.w_next_in,
-                android.os.SystemClock.elapsedRealtime() + left,
-                null,
-                true
-            )
+        if (nextAt > 0L) {
+            countDown(ctx, rv, R.id.w_next_in, nextAt, nextTimeText)
         } else {
-            rv.setTextViewText(R.id.w_next_in, WidgetData.clockHm(((d?.optLong("nextAt", 0L) ?: 0L) - System.currentTimeMillis()).coerceAtLeast(0L)))
+            rv.setTextViewText(R.id.w_next_in, nextTimeText.takeIf { it.isNotEmpty() } ?: "—")
         }
         // One alarm at the prayer itself, so the widget turns to the next one even with the
         // app closed. The ticking in between costs nothing.
@@ -1415,19 +1442,27 @@ object Widgets {
         }
         val mgr = AppWidgetManager.getInstance(ctx)
         // كل ودجت في try لوحده: لو واحد فيهم وقع، الباقي لازم يتحدّث برضه.
-        fun put(cls: Class<*>, build: () -> RemoteViews) {
+        fun put(cls: Class<*>, layout: Int, countId: Int, build: () -> RemoteViews) {
             try {
                 val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls))
-                if (ids.isNotEmpty()) mgr.updateAppWidget(ids, build())
+                if (ids.isEmpty()) return
+                val rv = try {
+                    build()
+                } catch (e: Throwable) {
+                    // الودجت مايفضلش على نص التخطيط الافتراضي لو البناء وقع.
+                    noteWidgetFailure(ctx, cls.simpleName.orEmpty(), e)
+                    safeCard(ctx, layout, countId)
+                }
+                mgr.updateAppWidget(ids, rv)
             } catch (_: Throwable) {
             }
         }
-        put(PrayerWidgetProvider::class.java) { buildPrayer(ctx) }
-        put(AllWidgetProvider::class.java) { buildAll(ctx) }
-        put(QuranWidgetProvider::class.java) { buildQuran(ctx) }
-        put(NowWidgetProvider::class.java) { buildNow(ctx) }
-        put(HeroWidgetProvider::class.java) { buildHero(ctx) }
-        put(NowTilesWidgetProvider::class.java) { buildNowTiles(ctx) }
+        put(PrayerWidgetProvider::class.java, R.layout.widget_prayer, R.id.w_next_in) { buildPrayer(ctx) }
+        put(AllWidgetProvider::class.java, R.layout.widget_all, R.id.w_now_count) { buildAll(ctx) }
+        put(QuranWidgetProvider::class.java, R.layout.widget_quran, R.id.w_q_title) { buildQuran(ctx) }
+        put(NowWidgetProvider::class.java, R.layout.widget_now, R.id.w_now_count) { buildNow(ctx) }
+        put(HeroWidgetProvider::class.java, R.layout.widget_hero, R.id.w_hero_clock) { buildHero(ctx) }
+        put(NowTilesWidgetProvider::class.java, R.layout.widget_now_tiles, R.id.w_now_count) { buildNowTiles(ctx) }
         // The standing notification is part of the same state: keep it in step.
         try {
             PrayerNotif.updateStatus(ctx)
@@ -1449,38 +1484,80 @@ class PageReceiver : android.content.BroadcastReceiver() {
 
 class PrayerWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-        mgr.updateAppWidget(ids, Widgets.buildPrayer(context))
+        // نفس شبكة الأمان: لو البناء وقع، الرقم بيظهر برضه بدل نص التخطيط الافتراضي.
+        val rv = try {
+            Widgets.buildPrayer(context)
+        } catch (e: Throwable) {
+            noteWidgetFailure(context, "PrayerWidgetProvider", e)
+            safeCard(context, R.layout.widget_prayer, R.id.w_next_in)
+        }
+        mgr.updateAppWidget(ids, rv)
     }
 }
 
 class QuranWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-        mgr.updateAppWidget(ids, Widgets.buildQuran(context))
+        // نفس شبكة الأمان: لو البناء وقع، الرقم بيظهر برضه بدل نص التخطيط الافتراضي.
+        val rv = try {
+            Widgets.buildQuran(context)
+        } catch (e: Throwable) {
+            noteWidgetFailure(context, "QuranWidgetProvider", e)
+            safeCard(context, R.layout.widget_quran, R.id.w_q_title)
+        }
+        mgr.updateAppWidget(ids, rv)
     }
 }
 
 class AllWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-        mgr.updateAppWidget(ids, Widgets.buildAll(context))
+        // نفس شبكة الأمان: لو البناء وقع، الرقم بيظهر برضه بدل نص التخطيط الافتراضي.
+        val rv = try {
+            Widgets.buildAll(context)
+        } catch (e: Throwable) {
+            noteWidgetFailure(context, "AllWidgetProvider", e)
+            safeCard(context, R.layout.widget_all, R.id.w_now_count)
+        }
+        mgr.updateAppWidget(ids, rv)
     }
 }
 
 
 class HeroWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-        mgr.updateAppWidget(ids, Widgets.buildHero(context))
+        // نفس شبكة الأمان: لو البناء وقع، الرقم بيظهر برضه بدل نص التخطيط الافتراضي.
+        val rv = try {
+            Widgets.buildHero(context)
+        } catch (e: Throwable) {
+            noteWidgetFailure(context, "HeroWidgetProvider", e)
+            safeCard(context, R.layout.widget_hero, R.id.w_hero_clock)
+        }
+        mgr.updateAppWidget(ids, rv)
     }
 }
 
 class NowWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-        mgr.updateAppWidget(ids, Widgets.buildNow(context))
+        // نفس شبكة الأمان: لو البناء وقع، الرقم بيظهر برضه بدل نص التخطيط الافتراضي.
+        val rv = try {
+            Widgets.buildNow(context)
+        } catch (e: Throwable) {
+            noteWidgetFailure(context, "NowWidgetProvider", e)
+            safeCard(context, R.layout.widget_now, R.id.w_now_count)
+        }
+        mgr.updateAppWidget(ids, rv)
     }
 }
 
 class NowTilesWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-        mgr.updateAppWidget(ids, Widgets.buildNowTiles(context))
+        // نفس شبكة الأمان: لو البناء وقع، الرقم بيظهر برضه بدل نص التخطيط الافتراضي.
+        val rv = try {
+            Widgets.buildNowTiles(context)
+        } catch (e: Throwable) {
+            noteWidgetFailure(context, "NowTilesWidgetProvider", e)
+            safeCard(context, R.layout.widget_now_tiles, R.id.w_now_count)
+        }
+        mgr.updateAppWidget(ids, rv)
     }
 }
 

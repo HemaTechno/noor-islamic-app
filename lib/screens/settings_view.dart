@@ -49,8 +49,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.12';
-const String appBuild = '284';
+const String appVersion = '0.9.13';
+const String appBuild = '285';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -1698,6 +1698,9 @@ class _SettingsViewState extends State<SettingsView> {
             style: TextStyle(color: t.muted, fontSize: 11),
           ),
         ),
+      // آخر فشل في بناء الودجت: كان بيحصل في السكوت والودجت يفضل على نص التخطيط
+      // الافتراضي، فاللي يشوفه يفتكر إنه تصميم بايظ. السطر بيظهر بس لو فيه فشل فعلًا.
+      _WidgetErrorLine(t: t),
       Section('معلومات', icon: 'info', t: t),
       Glass(
         t: t,
@@ -2234,6 +2237,48 @@ class _CityDialogState extends State<_CityDialog> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// سطر «آخر خطأ في الودجت» في الإعدادات، من السجل اللي الجانب الأصلي بيكتبه كل مرة
+/// بناء ودجت يقع. مابيظهرش خالص لو مفيش فشل.
+class _WidgetErrorLine extends StatefulWidget {
+  final AppTheme t;
+  const _WidgetErrorLine({required this.t});
+  @override
+  State<_WidgetErrorLine> createState() => _WidgetErrorLineState();
+}
+
+class _WidgetErrorLineState extends State<_WidgetErrorLine> {
+  static const _ch = MethodChannel('com.hematechno.baseera/widget');
+  String _msg = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final m = await _ch.invokeMethod<Map<Object?, Object?>>('lastError');
+      final e = '${m?['error'] ?? ''}';
+      if (mounted && e.isNotEmpty) setState(() => _msg = e);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_msg.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+      child: Text(
+        'آخر خطأ في الودجت: $_msg',
+        textDirection: TextDirection.ltr,
+        style: TextStyle(color: widget.t.muted, fontSize: 11),
       ),
     );
   }
