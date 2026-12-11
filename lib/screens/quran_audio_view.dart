@@ -504,12 +504,7 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                   const SizedBox(height: 2),
                   Row(
                     children: [
-                      Expanded(
-                        child: Text(_recName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: t.gold, fontSize: 13.5)),
-                      ),
+                      // الزرار الأول في RTL = أقصى اليمين، بعيد عن صورة الشيخ اللي على الشمال.
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: _voice,
@@ -533,6 +528,14 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                             ],
                           ),
                         ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(_recName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
+                            style: TextStyle(color: t.gold, fontSize: 13.5)),
                       ),
                     ],
                   ),
