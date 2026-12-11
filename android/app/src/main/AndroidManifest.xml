@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
@@ -140,6 +142,10 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_hero_info" />
         </receiver>
+        <service
+            android:name=".WakeService"
+            android:foregroundServiceType="microphone"
+            android:exported="false" />
         <receiver android:name=".CapsuleTickReceiver" android:exported="false" />
         <receiver
             android:name=".BaseeraWidget"

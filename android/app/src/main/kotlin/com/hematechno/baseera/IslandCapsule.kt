@@ -189,6 +189,32 @@ class IslandCapsuleService : Service() {
         armNext()
     }
 
+    /** ذكر في نفس النافذة: نفس الأنيميشن ونفس الاختفاء بعد ٥ ثواني. */
+    private fun showDhikr(text: String) {
+        if (text.isEmpty() || !canDraw()) return
+        var v: LinearLayout? = view as? LinearLayout
+        if (v == null) {
+            // draw() هو اللي بينشئ النافذة لو مش موجودة.
+            draw()
+            v = view as? LinearLayout ?: return
+        }
+        applyTint(v)
+        (v.getChildAt(1) as? TextView)?.text = text
+        (v.getChildAt(2) as? TextView)?.text = ""
+        v.animate().cancel()
+        v.translationY = -dp(40).toFloat()
+        v.alpha = 1f
+        v.scaleY = 0.18f
+        v.animate()
+            .translationY(0f).scaleY(1f)
+            .setDuration(IN_MS)
+            .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
+            .start()
+        handler?.removeCallbacks(retract)
+        handler?.removeCallbacks(tick)
+        handler?.postDelayed(retract, HOLD_MS)
+    }
+
     /** لون الكبسولة من الإعدادات. */
     private fun applyTint(v: LinearLayout) {
         val t = TINTS.getOrElse(tintIndex()) { TINTS[0] }
@@ -353,6 +379,7 @@ class IslandCapsuleService : Service() {
         const val NOTIF_ID = 7801
         const val ACTION_STOP = "com.hematechno.baseera.CAPSULE_STOP"
         const val ACTION_REFRESH = "com.hematechno.baseera.CAPSULE_REFRESH"
+        const val ACTION_DHIKR = "com.hematechno.baseera.CAPSULE_DHIKR"
 
         fun start(ctx: Context, tint: Int = 0) {
             try {
@@ -382,6 +409,25 @@ class IslandCapsuleService : Service() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                     ctx.startForegroundService(i) else ctx.startService(i)
             } catch (_: Throwable) {
+            }
+        }
+
+        /** ذكر فوق أي تطبيق بنفس النافذة اللي أثبتت إنها شغالة. بيرجع false لو مفيش إذن. */
+        fun showDhikr(ctx: Context, text: String): Boolean {
+            val ok = try {
+                android.provider.Settings.canDrawOverlays(ctx)
+            } catch (_: Throwable) {
+                false
+            }
+            if (!ok) return false
+            return try {
+                val i = Intent(ctx, IslandCapsuleService::class.java)
+                    .setAction(ACTION_DHIKR).putExtra("text", text)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                    ctx.startForegroundService(i) else ctx.startService(i)
+                true
+            } catch (_: Throwable) {
+                false
             }
         }
 

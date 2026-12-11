@@ -20,6 +20,22 @@ Future<bool> assistantSay(String text) async {
   }
 }
 
+const _wake = MethodChannel('com.hematechno.baseera/wake');
+
+Future<void> wakeSet(bool on) async {
+  try {
+    await _wake.invokeMethod(on ? 'on' : 'off');
+  } catch (_) {}
+}
+
+Future<bool> wakeIsOn() async {
+  try {
+    return await _wake.invokeMethod<bool>('isOn') ?? false;
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<String> assistantIqama() async {
   try {
     return await _assistant.invokeMethod<String>('iqama') ?? '';

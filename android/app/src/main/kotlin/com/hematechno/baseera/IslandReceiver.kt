@@ -13,7 +13,9 @@ class IslandReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val prefs = ctx.getSharedPreferences("baseera_island", Context.MODE_PRIVATE)
         val i = prefs.getInt("index", 0)
-        Island.show(ctx, Island.phrase(i), i)
+        val phrase = Island.phrase(i)
+        // الأول نافذة الجزيرة اللي أثبتت إنها شغالة على تليفونه. لو مفيش إذن، إشعار.
+        if (!IslandCapsuleService.showDhikr(ctx, phrase)) Island.show(ctx, phrase, i)
         prefs.edit().putInt("index", i + 1).apply()
         Island.arm(ctx)
     }

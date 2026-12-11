@@ -275,6 +275,8 @@ class Settings {
   bool capsule = false;
   /// لون الكبسولة: فهرس في capsuleTints.
   int capsuleTint = 0;
+  /// «يا بصيرة» اللي بيسمع في الخلفية.
+  bool wakeOn = false;
   int islandMin = 30;
   bool iqamaOn = true;
   Map<String, int> iqamaMins = {'fajr': 20, 'dhuhr': 15, 'asr': 15, 'maghrib': 10, 'isha': 15};
@@ -298,7 +300,7 @@ class Settings {
         'theme': theme, 'homeShape': homeShape, 'iconMode': iconMode,
         'customSounds': [for (final c in customSounds) c.toJson()],
         'method': method, 'madhab': madhab, 'adjust': adjust, 'alert': alert, 'sound': sound,
-        'preMin': preMin, 'adhanVol': adhanVol, 'adhanFade': adhanFade, 'iqamaSound': iqamaSound, 'iqamaTone': iqamaTone, 'islandOn': islandOn, 'capsule': capsule, 'capsuleTint': capsuleTint, 'islandMin': islandMin, 'iqamaOn': iqamaOn, 'iqamaMins': iqamaMins,
+        'preMin': preMin, 'adhanVol': adhanVol, 'adhanFade': adhanFade, 'iqamaSound': iqamaSound, 'iqamaTone': iqamaTone, 'islandOn': islandOn, 'capsule': capsule, 'capsuleTint': capsuleTint, 'wakeOn': wakeOn, 'islandMin': islandMin, 'iqamaOn': iqamaOn, 'iqamaMins': iqamaMins,
         'statusNotif': statusNotif, 'alertsOn': alertsOn, 'doneSound': doneSound, 'cityLang': cityLang,
         'lock': lock, 'lockMin': lockMin, 'lockSnooze': lockSnooze,
         'dhikrAudio': [for (final d in dhikrAudio) d.toJson()],
@@ -343,6 +345,7 @@ class Settings {
     s.islandOn = _b(j['islandOn'], d.islandOn);
     s.capsule = _b(j['capsule'], d.capsule);
     s.capsuleTint = _i(j['capsuleTint'], d.capsuleTint);
+    s.wakeOn = _b(j['wakeOn'], d.wakeOn);
     s.islandMin = _i(j['islandMin'], d.islandMin);
     s.iqamaOn = _b(j['iqamaOn'], d.iqamaOn);
     if (j['iqamaMins'] is Map) {

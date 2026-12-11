@@ -1,0 +1,207 @@
+package com.hematechno.baseera
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import androidx.core.app.NotificationCompat
+
+/**
+ * «يا بصيرة» — كلمة التنبيه اللي بتسمع في الخلفية.
+ *
+ * بتفتح نافذة تعرّف قصيرة (١٢ ثانية) وتقفل وتعيد، وبتقارن اللي سمعته بالكلمة. أول ما تسمعها
+ * بتفتح التطبيق وتقول «أيوه يا هيما» بالصوت.
+ *
+ * التكلفة: مايك شغال ومحرّك تعرّف بيصحى كل شوية — ده أغلى حاجة في التطبيق، وعشان كده ليها
+ * مفتاح في الإعدادات ومقفولة افتراضيًا.
+ */
+class WakeService : Service() {
+    private var sr: SpeechRecognizer? = null
+    private var running = true
+    private val main = Handler(Looper.getMainLooper())
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        startForeground(NOTIF_ID, notif())
+        listen()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            running = false
+            getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean("on", false).apply()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        running = false
+        main.removeCallbacksAndMessages(null)
+        try {
+            sr?.destroy()
+        } catch (_: Throwable) {
+        }
+        sr = null
+        super.onDestroy()
+    }
+
+    private fun listen() {
+        if (!running) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        try {
+            sr?.destroy()
+        } catch (_: Throwable) {
+        }
+        sr = try {
+            SpeechRecognizer.createSpeechRecognizer(this)
+        } catch (_: Throwable) {
+            restart(5000)
+            return
+        }
+        sr?.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+            override fun onError(error: Int) {
+                // صمت أو خطأ: نعيد بعد ثانيتين. مفيش حزمة عربي = نستنى أطول شوية.
+                restart(if (error == 12 || error == 15) 8000 else 1500)
+            }
+
+            override fun onResults(results: Bundle?) {
+                if (check(results)) return
+                restart(800)
+            }
+
+            override fun onPartialResults(partialResults: Bundle?) {
+                check(partialResults)
+            }
+        })
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        }
+        try {
+            sr?.startListening(i)
+        } catch (_: Throwable) {
+            restart(3000)
+            return
+        }
+        // نافذة قصيرة: من غيرها المحرّك بيفضل ساكت للأبد.
+        main.postDelayed({ if (running) restart(300) }, 12_000)
+    }
+
+    /** بيرجع true لو سمع الكلمة واتصرف. */
+    private fun check(b: Bundle?): Boolean {
+        val list = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: return false
+        for (raw in list) {
+            val t = raw.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+                .replace("ى", "ي").replace(" ", "")
+            if (t.contains("يابصيره") || t.contains("يابصيرة") || t.contains("بصيره") || t.contains("بصيرة")) {
+                woke()
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun woke() {
+        try {
+            Assistant.speak(this, "أيوه يا هيما")
+        } catch (_: Throwable) {
+        }
+        try {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            )
+        } catch (_: Throwable) {
+        }
+        restart(4000)
+    }
+
+    private fun restart(delayMs: Long) {
+        if (!running) return
+        main.removeCallbacksAndMessages(null)
+        main.postDelayed({ listen() }, delayMs)
+    }
+
+    private fun notif(): android.app.Notification {
+        val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            mgr.getNotificationChannel(CHANNEL) == null
+        ) {
+            val ch = NotificationChannel(CHANNEL, "يا بصيرة", NotificationManager.IMPORTANCE_MIN)
+            ch.setShowBadge(false)
+            ch.setSound(null, null)
+            mgr.createNotificationChannel(ch)
+        }
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        return NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("بصيرة · المساعد")
+            .setContentText("بيسمع «يا بصيرة» — تقدر تقفله من الإعدادات")
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setOngoing(true)
+            .setContentIntent(open)
+            .build()
+    }
+
+    companion object {
+        const val CHANNEL = "baseera_wake"
+        const val NOTIF_ID = 7811
+        const val ACTION_STOP = "com.hematechno.baseera.WAKE_STOP"
+        const val PREFS = "baseera_wake"
+
+        fun start(ctx: Context) {
+            try {
+                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putBoolean("on", true).apply()
+                val i = Intent(ctx, WakeService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                    ctx.startForegroundService(i) else ctx.startService(i)
+            } catch (_: Throwable) {
+            }
+        }
+
+        fun stop(ctx: Context) {
+            try {
+                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putBoolean("on", false).apply()
+                ctx.startService(Intent(ctx, WakeService::class.java).setAction(ACTION_STOP))
+            } catch (_: Throwable) {
+                ctx.stopService(Intent(ctx, WakeService::class.java))
+            }
+        }
+
+        fun isOn(ctx: Context): Boolean =
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", false)
+    }
+}

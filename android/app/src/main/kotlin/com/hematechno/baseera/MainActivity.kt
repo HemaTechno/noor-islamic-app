@@ -470,6 +470,22 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // «يا بصيرة»: تشغيل/إيقاف السامع اللي في الخلفية.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/wake")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "on" -> {
+                        WakeService.start(this)
+                        result.success(true)
+                    }
+                    "off" -> {
+                        WakeService.stop(this)
+                        result.success(true)
+                    }
+                    "isOn" -> result.success(WakeService.isOn(this))
+                    else -> result.notImplemented()
+                }
+            }
         val voiceChannel =
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/voice")
         // اللي المحرّك بيسمعه ولسه بيسمع، ومستوى الصوت، بيروحوا للشاشة في نفس اللحظة.

@@ -51,8 +51,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.21';
-const String appBuild = '293';
+const String appVersion = '0.9.22';
+const String appBuild = '294';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -728,6 +728,24 @@ class _SettingsViewState extends State<SettingsView> {
               child: Text(
                 'قول «يا بصيرة» وبعدها أمرك: «المصحف»، «سورة الكهف»، «فاضل قد إيه على الإقامة»، '
                     '«كام الساعة». بيرد بصوت النظام العربي.',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: t.muted, fontSize: 12, height: 1.6),
+              ),
+            ),
+            ToggleRow(
+              label: 'يا بصيرة — اسمعني على طول',
+              value: st.wakeOn,
+              t: t,
+              onChange: (v) async {
+                _commit((s) => s.wakeOn = v);
+                await wakeSet(v);
+              },
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                'لما يكون شغال، التطبيق بيسمع «يا بصيرة» في الخلفية ويفتح لما تسمعها. '
+                    'ده بياكل بطارية، فاقفله وقت ما تحب.',
                 textAlign: TextAlign.right,
                 style: TextStyle(color: t.muted, fontSize: 12, height: 1.6),
               ),
