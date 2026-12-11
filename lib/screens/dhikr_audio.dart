@@ -6,6 +6,7 @@ import '../icons.dart';
 import '../motion.dart';
 import '../settings.dart';
 import '../theme.dart';
+import '../reminders_plan.dart';
 import '../util.dart';
 import '../widgets.dart';
 
@@ -35,12 +36,15 @@ class _DhikrAudioViewState extends State<DhikrAudioView> {
       }
     });
     SettingsStore.save();
+    // المفتاح لوحده مش كفاية: لازم الخطة تتسلّح من جديد عشان المقطع يشتغل فعلًا.
+    armReminders();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = widget.t;
     final items = SettingsStore.current.dhikrAudio;
+    final armedCount = buildReminderPlan().where((e) => '${e['id']}'.startsWith('dhikr_')).length;
 
     return SingleChildScrollView(
       primary: false,
@@ -59,6 +63,27 @@ class _DhikrAudioViewState extends State<DhikrAudioView> {
                     'أصوات ذكر قصيرة بتتسمع من غير إنترنت. اختار كل ذكر وكل قد إيه يتكرر، وخليه صامت لو مش عايز صوت.',
                     textAlign: TextAlign.right,
                     style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.6),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          // «متسلّح» بصدق: عدد التذكيرات اللي اتجدولت فعلًا في النظام دلوقتي.
+          Glass(
+            t: t,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                AppIcon('check', size: 16, color: t.gold),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    armedCount == 0
+                        ? 'مفيش ذكر شغال دلوقتي — شغّل واحد من تحت.'
+                        : 'شغال ومتسلّح في النظام: $armedCount ذكر',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: t.gold, fontSize: 12.5, height: 1.6),
                   ),
                 ),
               ],

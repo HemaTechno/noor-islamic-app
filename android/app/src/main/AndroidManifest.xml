@@ -218,6 +218,10 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+    
+        <receiver
+            android:name=".ReminderReceiver"
+            android:exported="false" />
     </application>
     <queries>
         <intent>

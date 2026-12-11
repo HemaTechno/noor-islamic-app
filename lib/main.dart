@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'motion.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -29,15 +30,18 @@ import 'splash.dart';
 import 'theme.dart';
 import 'util.dart';
 import 'widget_bridge.dart';
+import 'reminders_plan.dart';
 import 'widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    systemNavigationBarColor: Colors.transparent,
-  ));
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: Colors.transparent,
+    ),
+  );
   // Nothing here may take the app down: a storage or plugin failure still opens the app.
   // First run over the old React Native app: bring his settings, wird and favourites across.
   try {
@@ -87,10 +91,20 @@ class _Crash extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text('حصل خطأ',
-                style: TextStyle(color: Color(0xFFF4F2EA), fontSize: 18, fontWeight: FontWeight.w700)),
+            const Text(
+              'حصل خطأ',
+              style: TextStyle(
+                color: Color(0xFFF4F2EA),
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 8),
-            Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF9AA3A0), fontSize: 12)),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFF9AA3A0), fontSize: 12),
+            ),
           ],
         ),
       ),
@@ -125,9 +139,9 @@ class _BaseeraAppState extends State<BaseeraApp> {
     AdhanSound.install();
     AdhanSound.onOpen = () {
       if (!mounted) return;
-      Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => AdhanScreen(t: _t, id: 0),
-      ));
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => AdhanScreen(t: _t, id: 0)),
+      );
     };
     WidgetsBinding.instance.addPostFrameCallback((_) => _boot());
   }
@@ -179,9 +193,11 @@ class _BaseeraAppState extends State<BaseeraApp> {
       if (alarm != null && mounted) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
-          Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => AdhanScreen(t: _t, id: alarm),
-          ));
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => AdhanScreen(t: _t, id: alarm),
+            ),
+          );
         });
       }
     } catch (_) {}
@@ -196,8 +212,12 @@ class _BaseeraAppState extends State<BaseeraApp> {
       } catch (_) {}
       if (await Loc.refresh()) {
         try {
-          await Notify.reschedule(SettingsStore.current, Loc.lat, Loc.lon,
-              done: await Notify.loadDoneMap());
+          await Notify.reschedule(
+            SettingsStore.current,
+            Loc.lat,
+            Loc.lon,
+            done: await Notify.loadDoneMap(),
+          );
         } catch (_) {}
         Bus.fire();
       }
@@ -209,6 +229,10 @@ class _BaseeraAppState extends State<BaseeraApp> {
       // تحديث للتطبيق بيمسحه ويفضل مفيش حاجة بتظهر.
       try {
         await Island.rearm();
+      } catch (_) {}
+      // تذكيرات الأذكار المتكررة والذكر الصوتي: كانت مفاتيح بتتحفظ ومحدش بيجدولها.
+      try {
+        await armReminders();
       } catch (_) {}
     } catch (_) {}
   }
@@ -226,7 +250,8 @@ class _BaseeraAppState extends State<BaseeraApp> {
     if (on == _immersive) return;
     setState(() => _immersive = on);
     SystemChrome.setEnabledSystemUIMode(
-        on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+      on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+    );
   }
 
   Widget _screen() {
@@ -282,20 +307,28 @@ class _BaseeraAppState extends State<BaseeraApp> {
               fontSize: 14,
             ),
             child: MediaQuery(
-              data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1)),
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(1)),
               child: child ?? const SizedBox.shrink(),
             ),
           ),
         ),
       ),
-      home: AppBackground(
-        t: t,
-        child: Builder(builder: (ctx) {
-          final firstRun = _guideSeen == false;
-          final gated = _guideSeen == true && _permOk == false;
-          final Widget body = _guideSeen == null
-              ? BaseeraSplash(t: t)
-              : firstRun
+      // Scaffold شفاف حوالين الشاشة كلها: من غيره مفيش مكان للـSnackBar، فكل رسالة
+      // «تم الحفظ» أو «تم النسخ» كانت بتتبعت ومحدش شايفها. المستخدم وافق على الفرق البسيط
+      // في درجة الخلفية مقابل إن التأكيدات ترجع.
+      home: Scaffold(
+        backgroundColor: Colors.transparent,
+        resizeToAvoidBottomInset: false,
+        body: AppBackground(
+          t: t,
+          child: Builder(
+            builder: (ctx) {
+              final firstRun = _guideSeen == false;
+              final gated = _guideSeen == true && _permOk == false;
+              final Widget body = _guideSeen == null
+                  ? BaseeraSplash(t: t)
+                  : firstRun
                   ? GuideScreen(
                       t: t,
                       onDone: () async {
@@ -315,83 +348,95 @@ class _BaseeraAppState extends State<BaseeraApp> {
                       },
                     )
                   : gated
-                      ? PermGate(t: t, onDone: () => setState(() => _permOk = true))
-                      : _screen();
-          return PopScope(
-            // Back on a sub-tab returns to الصلوات first; back there leaves the app.
-            // The guide and the permission gate are setup screens: back does not skip them.
-            canPop: _tab == 0 && !firstRun && !gated && !_immersive,
-            onPopInvokedWithResult: (didPop, _) {
-              if (didPop || firstRun || gated) return;
-              setState(() => _tab = 0);
-            },
-            child: Stack(
-            children: [
-              Positioned.fill(
-                child: AnimatedSwitcher(
-                  duration: reduceMotion(ctx) ? Duration.zero : const Duration(milliseconds: 240),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  transitionBuilder: (child, anim) => FadeTransition(
-                    opacity: anim,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0, 0.012),
-                        end: Offset.zero,
-                      ).animate(anim),
-                      child: child,
-                    ),
-                  ),
-                  child: KeyedSubtree(
-                    // Distinct keys per state: AnimatedSwitcher only swaps the child when
-                    // the key changes, so boot / guide / tab each get their own.
-                    key: ValueKey(_guideSeen == null
-                        ? 'boot'
-                        : _guideSeen == false
-                            ? 'guide'
-                            : gated
+                  ? PermGate(t: t, onDone: () => setState(() => _permOk = true))
+                  : _screen();
+              return PopScope(
+                // Back on a sub-tab returns to الصلوات first; back there leaves the app.
+                // The guide and the permission gate are setup screens: back does not skip them.
+                canPop: _tab == 0 && !firstRun && !gated && !_immersive,
+                onPopInvokedWithResult: (didPop, _) {
+                  if (didPop || firstRun || gated) return;
+                  setState(() => _tab = 0);
+                },
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: AnimatedSwitcher(
+                        duration: reduceMotion(ctx)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 240),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder: (child, anim) => FadeTransition(
+                          opacity: anim,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.012),
+                              end: Offset.zero,
+                            ).animate(anim),
+                            child: child,
+                          ),
+                        ),
+                        child: KeyedSubtree(
+                          // Distinct keys per state: AnimatedSwitcher only swaps the child when
+                          // the key changes, so boot / guide / tab each get their own.
+                          key: ValueKey(
+                            _guideSeen == null
+                                ? 'boot'
+                                : _guideSeen == false
+                                ? 'guide'
+                                : gated
                                 ? 'gate'
-                                : 'tab-$_tab'),
-                    child: body,
-                  ),
-                ),
-              ),
-              // A soft floor behind the dock: whatever scrolls under it fades out instead
-              // of showing through the bar or leaking past its bottom edge.
-              if (!firstRun && !gated && !_immersive)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: IgnorePointer(
-                    child: Container(
-                      height: ds.bar + 30 + MediaQuery.of(context).padding.bottom,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [t.bgBottom.withValues(alpha: 0), t.bgBottom],
-                          stops: const [0, 0.62],
+                                : 'tab-$_tab',
+                          ),
+                          child: body,
                         ),
                       ),
                     ),
-                  ),
+                    // A soft floor behind the dock: whatever scrolls under it fades out instead
+                    // of showing through the bar or leaking past its bottom edge.
+                    if (!firstRun && !gated && !_immersive)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: IgnorePointer(
+                          child: Container(
+                            height:
+                                ds.bar +
+                                30 +
+                                MediaQuery.of(context).padding.bottom,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  t.bgBottom.withValues(alpha: 0),
+                                  t.bgBottom,
+                                ],
+                                stops: const [0, 0.62],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (!firstRun && !gated && !_immersive)
+                      Dock(
+                        items: _tabs,
+                        index: _tab,
+                        t: t,
+                        onTap: (i) {
+                          setState(() => _tab = i);
+                          // Leaving the Quran tab always gives the shell its bars back.
+                          if (_immersive) _setImmersive(false);
+                        },
+                      ),
+                  ],
                 ),
-              if (!firstRun && !gated && !_immersive)
-                Dock(
-                  items: _tabs,
-                  index: _tab,
-                  t: t,
-                  onTap: (i) {
-                    setState(() => _tab = i);
-                    // Leaving the Quran tab always gives the shell its bars back.
-                    if (_immersive) _setImmersive(false);
-                  },
-                ),
-            ],
-            ),
-          );
-        }),
+              );
+            },
+          ),
+        ),
       ),
     );
   }

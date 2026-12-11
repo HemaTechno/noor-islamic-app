@@ -258,6 +258,10 @@ class MainActivity : AudioServiceActivity() {
                     // ريستارت)، بيتسلّح تاني. قبل كده كان بيتسلّح جوّه الشاشة بس.
                     "rearm" -> {
                         Island.rearmIfOn(this)
+                        try {
+                            Reminders.rearm(this)
+                        } catch (_: Throwable) {
+                        }
                         result.success(true)
                     }
                     else -> result.notImplemented()
@@ -303,6 +307,25 @@ class MainActivity : AudioServiceActivity() {
             }
         }
         // Everything the adhan needs to be allowed to fire, read back from the phone itself.
+        // تذكيرات الأذكار المتكررة والذكر الصوتي: دارت بتبعت الخطة كاملة، والنظام بيجدولها.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/reminders")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "plan" -> {
+                        Reminders.plan(this, call.argument<String>("plan") ?: "[]")
+                        result.success(true)
+                    }
+                    "rearm" -> {
+                        Reminders.rearm(this)
+                        result.success(true)
+                    }
+                    "stopSound" -> {
+                        DhikrSound.stop()
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/alarms")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
