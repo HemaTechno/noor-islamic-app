@@ -307,6 +307,25 @@ class MainActivity : AudioServiceActivity() {
             }
         }
         // Everything the adhan needs to be allowed to fire, read back from the phone itself.
+        // الجزيرة: كبسولة فوق الشاشة فيها الصلاة الجاية والوقت الفاضل، على أي أندرويد.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/capsule")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "start" -> {
+                        IslandCapsuleService.start(this)
+                        result.success(true)
+                    }
+                    "stop" -> {
+                        IslandCapsuleService.stop(this)
+                        result.success(true)
+                    }
+                    "refresh" -> {
+                        IslandCapsuleService.refresh(this)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         // تذكيرات الأذكار المتكررة والذكر الصوتي: دارت بتبعت الخطة كاملة، والنظام بيجدولها.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/reminders")
             .setMethodCallHandler { call, result ->

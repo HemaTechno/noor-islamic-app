@@ -547,6 +547,21 @@ private fun cardBitmap(
  * شايل نص التخطيط الافتراضي. بنرسم نفس التخطيط ونكتب العدّاد لوحده.
  */
 /** آخر مرة وقع فيها بناء ودجت: بنحفظها عشان تبان في شاشة التشخيص بدل ما تفضل مستخبية. */
+/** خلفية بسيطة غامقة بحواف مدوّرة: بتتحط لو رسم الخلفية الأساسية وقع، عشان النص
+ *  الأبيض مايفضلش قاعد على صورة الشاشة نفسها. */
+internal fun fallbackCard(ctx: Context): Bitmap {
+    val w = 480
+    val h = 256
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val radius = 26f * ctx.resources.displayMetrics.density / 2f
+    val path = Path()
+    path.addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), radius, radius, Path.Direction.CW)
+    c.clipPath(path)
+    c.drawColor(Color.parseColor("#F21A231E"))
+    return bmp
+}
+
 internal fun noteWidgetFailure(ctx: Context, where: String, e: Throwable) {
     try {
         val msg = "$where: ${e.javaClass.simpleName}: ${e.message.orEmpty().take(180)}"
@@ -560,6 +575,11 @@ internal fun noteWidgetFailure(ctx: Context, where: String, e: Throwable) {
 
 internal fun safeCard(ctx: Context, layout: Int, countId: Int): RemoteViews {
     val rv = RemoteViews(ctx.packageName, layout)
+    // حتى الكارت الاحتياطي له خلفية: النص الأبيض على صورة الشاشة مش مقروء.
+    try {
+        rv.setImageViewBitmap(R.id.w_bg, fallbackCard(ctx))
+    } catch (_: Throwable) {
+    }
     try {
         val d = WidgetData.read(ctx)
         val fresh = WidgetData.nextNow(d)

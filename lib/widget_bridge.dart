@@ -22,6 +22,30 @@ const widgetChannel = MethodChannel('com.hematechno.baseera/widget');
 
 String? _last;
 
+/// آخر محاولة كتابة لحمولة الودجت، وسبب فشلها لو فشلت. بتظهر في الإعدادات عشان
+/// الودجت مايفضلش فاضي من غير ما نعرف ليه.
+String widgetWriteNote = '';
+String widgetPayloadNote = '';
+
+/// بيلفّ نداء واحد: لو رمی بيسجّل اسمه ويرجّع null بدل ما يوقّع الكتابة كلها.
+T? _guard<T>(String what, T Function() f) {
+  try {
+    return f();
+  } catch (e) {
+    if (!widgetWriteNote.contains(what)) {
+      widgetWriteNote = widgetWriteNote.isEmpty ? what : '$widgetWriteNote · $what';
+    }
+    return null;
+  }
+}
+
+void _payloadNote(Map<String, dynamic> m) {
+  final times = m['times'];
+  final n = times is Map ? times.length : 0;
+  widgetPayloadNote =
+      'next=${m['next'] ?? '-'} · nextAt=${m['nextAt'] ?? '-'} · times=$n';
+}
+
 const _gregMonths = [
   'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
   'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
@@ -251,6 +275,7 @@ Future<void> pushWidgetData({
   int? wirdDone,
   int? wirdTarget,
 }) async {
+  widgetWriteNote = '';
   try {
     final mins = next.time.difference(clockNow()).inMinutes;
     final cfg = SettingsStore.current.widget;
@@ -316,8 +341,8 @@ Future<void> pushWidgetData({
       'ramadanDate': ramadanDateLabel(clockNow()),
       // The adhan alarms on the Android side, so the app plays the adhan itself at the level
       // chosen in the settings even with the app shut.
-      'adhan': adhanPlan(clockNow()),
-      'iqamaPlan': iqamaPlan(clockNow()),
+      'adhan': _guard('adhanPlan', () => adhanPlan(clockNow())),
+      'iqamaPlan': _guard('iqamaPlan', () => iqamaPlan(clockNow())),
       // The iqama minutes per prayer, so the native side can count down to the iqama itself
       // when the adhan alarm fires with the app shut.
       'iqama': {
@@ -337,6 +362,8 @@ Future<void> pushWidgetData({
     if (json == _last) return;
     _last = json;
     final merged = {...await _readBlob(), ...payload};
+    _payloadNote(merged);
+    widgetWriteNote = widgetWriteNote.isEmpty ? 'تم' : 'تم ناقص: $widgetWriteNote';
     await p.setString('widget-v1', jsonEncode(merged));
     await widgetChannel.invokeMethod<void>('refresh');
   } catch (_) {
@@ -350,58 +377,75 @@ Future<void> pushWidgetData({
 /// لوحدها. فلو التطبيق فتح على المصحف أو الأذكار أو الحديث — وده اللي بيحصل كل يوم —
 /// المنبهات تفضل على خطة قديمة، ولما الخطة تخلص مفيش أي حاجة بتتنبّه تاني.
 Future<void> refreshAlarmPlan() async {
+  widgetWriteNote = '';
   try {
     final p = await SharedPreferences.getInstance();
     final m = await _readBlob();
     final now = clockNow();
     final s = SettingsStore.current;
-    // اليوم نفسه بيتكتب من جديد كمان: قبل كده كان بيتكتب من شاشة الصلوات بس، فلو التطبيق
-    // اتفتح على تاب تاني بعد نص الليل، جداول اليوم تبقى بتاعة أمس، وودجت الصلاة مالوش
-    // «الصلاة القادمة» فيقع على الإقامة.
-    try {
-      final today = computeDay(Loc.lat, Loc.lon, now, s);
-      final tomorrow = computeDay(Loc.lat, Loc.lon, now.add(const Duration(days: 1)), s);
-      final next = nextPrayer(today, now, null, tomorrow);
-      m['timesMs'] = {
-        for (final k in fardKeys) k: {
-          'ms': today[k].millisecondsSinceEpoch,
-          'label': fmtTime(today[k]),
-        },
-      };
-      m['timesTomorrow'] = {
-        for (final k in fardKeys) k: {
-          'ms': tomorrow[k].millisecondsSinceEpoch,
-          'label': fmtTime(tomorrow[k]),
-        },
-      };
-      m['times'] = {for (final k in fardKeys) k: fmtTime(today[k])};
-      m['next'] = next.key;
-      m['nextTime'] = fmtTime(next.time);
-      m['nextAt'] = next.time.millisecondsSinceEpoch;
-      m['prevAt'] = next.previous.millisecondsSinceEpoch;
-      m['nextIn'] = next.time.difference(now).inMinutes.clamp(0, 100000);
-      m['greg'] = gregDay(now);
-      m['weekday'] = const [
-        'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'
-      ][now.weekday - 1];
-      m['hijri'] = hijriText(now, withYear: true);
-      m['hijriDays'] = hijriDaysTable(now);
-      m['hijriFlipMinute'] = today.maghrib.hour * 60 + today.maghrib.minute;
-      m['maghribAt'] = today.maghrib.millisecondsSinceEpoch;
-      m['sunriseAt'] = today.sunrise.millisecondsSinceEpoch;
-      m['ramadanIn'] = daysToRamadan(now);
-      m['ramadanDate'] = ramadanDateLabel(now);
-      m['at'] = now.millisecondsSinceEpoch;
-    } catch (_) {}
-    m['adhan'] = adhanPlan(now);
-    m['iqamaPlan'] = iqamaPlan(now);
+    // كل نداء لوحده: لو واحد رمی، الباقي بيتكتب برضه. قبل كده كان try واحد حوالين الكل،
+    // فأول استثناء كان بيمنع كتابة الحمولة خالص — والودجت يفضل على قيم التخطيط الافتراضي.
+    final today = _guard('computeDay(today)', () => computeDay(Loc.lat, Loc.lon, now, s));
+    final tomorrow = _guard(
+        'computeDay(tomorrow)', () => computeDay(Loc.lat, Loc.lon, now.add(const Duration(days: 1)), s));
+    if (today != null) {
+      m['times'] = _guard('times', () => {for (final k in fardKeys) k: fmtTime(today[k])});
+      m['timesMs'] = _guard('timesMs', () => {
+            for (final k in fardKeys)
+              k: {
+                'ms': today[k].millisecondsSinceEpoch,
+                'label': fmtTime(today[k]),
+              },
+          });
+      m['maghribAt'] = _guard('maghribAt', () => today.maghrib.millisecondsSinceEpoch);
+      m['sunriseAt'] = _guard('sunriseAt', () => today.sunrise.millisecondsSinceEpoch);
+      m['hijriFlipMinute'] =
+          _guard('hijriFlipMinute', () => today.maghrib.hour * 60 + today.maghrib.minute);
+    }
+    if (tomorrow != null) {
+      m['timesTomorrow'] = _guard('timesTomorrow', () => {
+            for (final k in fardKeys)
+              k: {
+                'ms': tomorrow[k].millisecondsSinceEpoch,
+                'label': fmtTime(tomorrow[k]),
+              },
+          });
+    }
+    if (today != null) {
+      final next = _guard('nextPrayer', () => nextPrayer(today, now, null, tomorrow));
+      if (next != null) {
+        m['next'] = next.key;
+        m['nextTime'] = _guard('nextTime', () => fmtTime(next.time));
+        m['nextAt'] = _guard('nextAt', () => next.time.millisecondsSinceEpoch);
+        m['prevAt'] = _guard('prevAt', () => next.previous.millisecondsSinceEpoch);
+        m['nextIn'] =
+            _guard('nextIn', () => next.time.difference(now).inMinutes.clamp(0, 100000));
+      }
+    }
+    m['greg'] = _guard('greg', () => gregDay(now));
+    m['weekday'] = _guard('weekday', () => const [
+          'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'
+        ][now.weekday - 1]);
+    m['hijri'] = _guard('hijri', () => hijriText(now, withYear: true));
+    m['hijriDays'] = _guard('hijriDays', () => hijriDaysTable(now));
+    m['ramadanIn'] = _guard('ramadanIn', () => daysToRamadan(now));
+    m['ramadanDate'] = _guard('ramadanDate', () => ramadanDateLabel(now));
+    m['at'] = now.millisecondsSinceEpoch;
+    final adhan = _guard('adhanPlan', () => adhanPlan(now));
+    if (adhan != null) m['adhan'] = adhan;
+    final iqamaPlanNow = _guard('iqamaPlan', () => iqamaPlan(now));
+    if (iqamaPlanNow != null) m['iqamaPlan'] = iqamaPlanNow;
     m['iqama'] = {
       if (SettingsStore.current.iqamaOn)
         for (final k in fardKeys) k: SettingsStore.current.iqamaMins[k] ?? 15,
     };
+    _payloadNote(m);
     await p.setString('widget-v1', jsonEncode(m));
+    widgetWriteNote = widgetWriteNote.isEmpty ? 'تم' : 'تم ناقص: $widgetWriteNote';
     await widgetChannel.invokeMethod<void>('refresh');
-  } catch (_) {}
+  } catch (e) {
+    widgetWriteNote = 'فشلت الكتابة: $e';
+  }
 }
 
 /// Asks the launcher to offer one of the widgets on the home screen.

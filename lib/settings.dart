@@ -271,6 +271,8 @@ class Settings {
 
   /// The dhikr pill over other apps, and how often it comes up.
   bool islandOn = false;
+  /// الجزيرة: كبسولة الصلاة الجاية فوق الشاشة (نافذة فوق التطبيقات).
+  bool capsule = false;
   int islandMin = 30;
   bool iqamaOn = true;
   Map<String, int> iqamaMins = {'fajr': 20, 'dhuhr': 15, 'asr': 15, 'maghrib': 10, 'isha': 15};
@@ -294,7 +296,7 @@ class Settings {
         'theme': theme, 'homeShape': homeShape, 'iconMode': iconMode,
         'customSounds': [for (final c in customSounds) c.toJson()],
         'method': method, 'madhab': madhab, 'adjust': adjust, 'alert': alert, 'sound': sound,
-        'preMin': preMin, 'adhanVol': adhanVol, 'adhanFade': adhanFade, 'iqamaSound': iqamaSound, 'iqamaTone': iqamaTone, 'islandOn': islandOn, 'islandMin': islandMin, 'iqamaOn': iqamaOn, 'iqamaMins': iqamaMins,
+        'preMin': preMin, 'adhanVol': adhanVol, 'adhanFade': adhanFade, 'iqamaSound': iqamaSound, 'iqamaTone': iqamaTone, 'islandOn': islandOn, 'capsule': capsule, 'islandMin': islandMin, 'iqamaOn': iqamaOn, 'iqamaMins': iqamaMins,
         'statusNotif': statusNotif, 'alertsOn': alertsOn, 'doneSound': doneSound, 'cityLang': cityLang,
         'lock': lock, 'lockMin': lockMin, 'lockSnooze': lockSnooze,
         'dhikrAudio': [for (final d in dhikrAudio) d.toJson()],
@@ -337,6 +339,7 @@ class Settings {
     s.iqamaSound = _b(j['iqamaSound'], d.iqamaSound);
     s.iqamaTone = _b(j['iqamaTone'], d.iqamaTone);
     s.islandOn = _b(j['islandOn'], d.islandOn);
+    s.capsule = _b(j['capsule'], d.capsule);
     s.islandMin = _i(j['islandMin'], d.islandMin);
     s.iqamaOn = _b(j['iqamaOn'], d.iqamaOn);
     if (j['iqamaMins'] is Map) {

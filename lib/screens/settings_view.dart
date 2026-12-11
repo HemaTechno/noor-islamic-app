@@ -16,6 +16,7 @@ import '../location.dart';
 import '../markaz.dart';
 import '../notifications.dart';
 import '../power.dart';
+import '../capsule.dart';
 import '../perm_sheet.dart';
 import 'guide.dart';
 import '../widget_ui.dart';
@@ -49,8 +50,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.13';
-const String appBuild = '285';
+const String appVersion = '0.9.15';
+const String appBuild = '287';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -721,6 +722,38 @@ class _SettingsViewState extends State<SettingsView> {
         t: t,
         child: Column(
           children: [
+            // الجزيرة: كبسولة بنرسمها إحنا فوق الشاشة على أي موبايل، مش حاجة خاصة بهواوي.
+            ToggleRow(
+              label: 'الجزيرة: الصلاة الجاية فوق الشاشة',
+              value: st.capsule,
+              t: t,
+              onChange: (v) async {
+                _commit((s) => s.capsule = v);
+                if (v) {
+                  // محتاجة «الظهور فوق التطبيقات»؛ بنطلبها مرة واحدة ومنها بنشغّلها.
+                  if (!await overlayAllowed()) {
+                    await requestOverlay();
+                  }
+                  if (await overlayAllowed()) {
+                    await capsuleStart();
+                  } else {
+                    _say('من غير إذن «الظهور فوق التطبيقات» الكبسولة مش هتظهر. الإذن في صفحة التطبيق.');
+                    _commit((s) => s.capsule = false);
+                  }
+                } else {
+                  await capsuleStop();
+                }
+              },
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'كبسولة صغيرة فوق الشاشة فيها الصلاة الجاية والوقت الفاضل عليها بأرقام عربية. '
+                    'بتتحدّث كل دقيقة، وبتختفي لو مفيش صلاة جاية.',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: t.muted, fontSize: 12, height: 1.6),
+              ),
+            ),
             ToggleRow(
               label: 'أذكار خفيفة فوق أي تطبيق',
               value: st.islandOn,
@@ -2272,13 +2305,25 @@ class _WidgetErrorLineState extends State<_WidgetErrorLine> {
 
   @override
   Widget build(BuildContext context) {
-    if (_msg.isEmpty) return const SizedBox.shrink();
+    // سطرين بيقولا كل حاجة عن الودجت: آخر فشل في بنائه، وآخر محاولة كتابة لحمولته
+    // واللي الحمولة شايفاه فعلًا (اسم الصلاة الجاية ووقتها وعدد الأوقات).
+    final lines = <String>[
+      if (_msg.isNotEmpty) 'آخر خطأ في الودجت: $_msg',
+      'كتابة بيانات الودجت: ${widgetWriteNote.isEmpty ? 'لسه ما اتكتبتش' : widgetWriteNote}',
+      'اللي في الحمولة: ${widgetPayloadNote.isEmpty ? 'فاضية' : widgetPayloadNote}',
+    ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
-      child: Text(
-        'آخر خطأ في الودجت: $_msg',
-        textDirection: TextDirection.ltr,
-        style: TextStyle(color: widget.t.muted, fontSize: 11),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final l in lines)
+            Text(
+              l,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(color: widget.t.muted, fontSize: 11, height: 1.7),
+            ),
+        ],
       ),
     );
   }

@@ -30,6 +30,7 @@ import 'splash.dart';
 import 'theme.dart';
 import 'util.dart';
 import 'widget_bridge.dart';
+import 'capsule.dart';
 import 'reminders_plan.dart';
 import 'widgets.dart';
 
@@ -233,6 +234,10 @@ class _BaseeraAppState extends State<BaseeraApp> {
       // تذكيرات الأذكار المتكررة والذكر الصوتي: كانت مفاتيح بتتحفظ ومحدش بيجدولها.
       try {
         await armReminders();
+      } catch (_) {}
+      // الجزيرة: لو مفتوحة، لازم ترجع تشتغل مع كل فتحة للتطبيق (الخدمة بتقف مع الريستارت).
+      try {
+        if (SettingsStore.current.capsule) await capsuleStart();
       } catch (_) {}
     } catch (_) {}
   }
