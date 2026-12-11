@@ -410,6 +410,9 @@ class MainActivity : AudioServiceActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.hematechno.baseera/widget")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "force" -> {
+                        result.success(Widgets.forceRefresh(this))
+                    }
                     "refresh" -> {
                         Widgets.refreshAll(this)
                         // The fresh payload carries the iqama plan, so the alarms are re-armed

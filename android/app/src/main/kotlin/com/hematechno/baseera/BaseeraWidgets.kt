@@ -1276,6 +1276,45 @@ object Widgets {
         return rv
     }
 
+    /** زر «حدّث الودجت»: بينادي updateAppWidget لكل مزوّد مرة واحدة من غير أي منبه ولا
+     *  isolate في الخلفية، وبيرجّع تقرير مكتوب (عدد الودجت اللي الانشر عنده + أول حقلين في
+     *  الحمولة) عشان نعرف بالظبط فين المشكلة. */
+    fun forceRefresh(ctx: Context): String {
+        val mgr = AppWidgetManager.getInstance(ctx)
+        val out = StringBuilder()
+        fun one(cls: Class<*>, build: () -> RemoteViews) {
+            try {
+                val ids = mgr.getAppWidgetIds(android.content.ComponentName(ctx, cls))
+                if (ids.isEmpty()) {
+                    out.append(cls.simpleName).append("=0 · ")
+                    return
+                }
+                mgr.updateAppWidget(ids, build())
+                out.append(cls.simpleName).append("=").append(ids.size).append("✓ · ")
+            } catch (e: Throwable) {
+                out.append(cls.simpleName).append("=فشل:").append(e.javaClass.simpleName).append(" · ")
+            }
+        }
+        val d = WidgetData.read(ctx)
+        val n = d?.optString("next", "") ?: "لا"
+        val at = d?.optLong("nextAt", 0L) ?: 0L
+        one(PrayerWidgetProvider::class.java) { buildPrayer(ctx) }
+        one(AllWidgetProvider::class.java) { buildAll(ctx) }
+        one(QuranWidgetProvider::class.java) { buildQuran(ctx) }
+        one(NowWidgetProvider::class.java) { buildNow(ctx) }
+        one(HeroWidgetProvider::class.java) { buildHero(ctx) }
+        one(NowTilesWidgetProvider::class.java) { buildNowTiles(ctx) }
+        val s = "next=$n · nextAt=$at · $out"
+        try {
+            ctx.getSharedPreferences("baseera_widget", Context.MODE_PRIVATE).edit()
+                .putString("last_force", s)
+                .putLong("last_force_at", System.currentTimeMillis())
+                .apply()
+        } catch (_: Throwable) {
+        }
+        return s
+    }
+
     fun refreshAll(ctx: Context) {
         // Every refresh carries a fresh payload: re-arm the adhan alarms from it.
         try {

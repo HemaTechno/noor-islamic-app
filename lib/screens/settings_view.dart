@@ -50,8 +50,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.17';
-const String appBuild = '289';
+const String appVersion = '0.9.18';
+const String appBuild = '290';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -2288,11 +2288,21 @@ class _WidgetErrorLine extends StatefulWidget {
 class _WidgetErrorLineState extends State<_WidgetErrorLine> {
   static const _ch = MethodChannel('com.hematechno.baseera/widget');
   String _msg = '';
+  String _force = '';
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  Future<void> _forceNow() async {
+    try {
+      final r = await _ch.invokeMethod<String>('force');
+      if (mounted) setState(() => _force = '${r ?? ''}');
+    } catch (e) {
+      if (mounted) setState(() => _force = 'فشل: $e');
+    }
   }
 
   Future<void> _load() async {
@@ -2311,12 +2321,20 @@ class _WidgetErrorLineState extends State<_WidgetErrorLine> {
       if (_msg.isNotEmpty) 'آخر خطأ في الودجت: $_msg',
       'كتابة بيانات الودجت: ${widgetWriteNote.isEmpty ? 'لسه ما اتكتبتش' : widgetWriteNote}',
       'اللي في الحمولة: ${widgetPayloadNote.isEmpty ? 'فاضية' : widgetPayloadNote}',
+      if (_force.isNotEmpty) 'آخر تحديث يدوي: $_force',
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: _forceNow,
+              child: const Text('حدّث الودجت دلوقتي'),
+            ),
+          ),
           for (final l in lines)
             Text(
               l,
