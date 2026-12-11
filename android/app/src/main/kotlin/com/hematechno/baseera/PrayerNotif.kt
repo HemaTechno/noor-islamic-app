@@ -105,9 +105,15 @@ object PrayerNotif {
             else if (at.isNotEmpty() && !ev.iqama) at
             else clockLabel(ev.at)
             val prayer = WidgetData.label(ev.key)
-            // The label says which of the two it is counting to, so the number is never bare.
-            val label = if (ev.iqama) "باقي على إقامة $prayer" else "الصلاة القادمة"
-            val name = if (ev.iqama) "الإقامة $timeLabel" else "$prayer · الساعة $timeLabel"
+            // The card reads as one sentence: «العصر بعد ٢٥ دقيقة» / «حان وقت العصر».
+            val mins = ((ev.at - System.currentTimeMillis()) / 60000L).toInt()
+            val what = if (ev.iqama) "الإقامة" else prayer
+            val label = "بصيرة"
+            val name = when {
+                mins <= 0 -> "حان وقت $what"
+                mins < 60 -> "$what بعد ${WidgetData.clockHm(mins * 60000L)}"
+                else -> "$what الساعة $timeLabel"
+            }
             rv.setTextViewText(R.id.ns_label, label)
             rv.setTextViewText(R.id.ns_name, name)
 
