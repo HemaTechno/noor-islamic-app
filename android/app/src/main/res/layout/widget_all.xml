@@ -92,16 +92,16 @@
              @font/tick_digits        the app's UI font, Arabic-Indic (the default)
              @font/tick_digits_amiri  Amiri's Arabic-Indic, the clearest of the two
              @font/ui_reg             Latin 0-9 -->
-        <TextView
+        <Chronometer
             android:id="@+id/w_now_count"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:fontFamily="@font/tick_digits"
+                        android:fontFamily="@font/tick_digits"
             android:gravity="center"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="—"
+            android:text="00:00"
             android:textColor="#F6F4EC"
             android:textSize="40sp"
             android:textStyle="bold" />
@@ -443,15 +443,6 @@
         android:orientation="vertical"
         android:padding="13dp"
         android:visibility="gone">
-
-        <!-- The player's banner: the surah's name on the app's green, with the reciter's
-             photo in it, drawn as one bitmap so a RemoteViews card can carry it. -->
-        <ImageView
-            android:id="@+id/w_q_banner"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:contentDescription="@null"
-            android:scaleType="fitXY" />
 
         <TextView
             android:id="@+id/w_q_surah"

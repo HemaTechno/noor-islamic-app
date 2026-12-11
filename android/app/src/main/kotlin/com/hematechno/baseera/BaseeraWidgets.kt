@@ -15,7 +15,6 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
-import android.graphics.Rect
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.RectF
@@ -33,6 +32,41 @@ import kotlin.math.sin
 
 /** The JSON blob the Dart side keeps in shared preferences (key widget-v1). */
 object WidgetData {
+    /** لحظة أذان صلاة معيّنة من جداول اليوم اللي التطبيق سايبها. */
+    fun adhanAt(d: JSONObject?, key: String): Long {
+        if (key.isEmpty()) return 0L
+        for (name in arrayOf("timesMs", "timesTomorrow")) {
+            val t = d?.optJSONObject(name) ?: continue
+            val ms = t.optJSONObject(key)?.optLong("ms", 0L) ?: 0L
+            if (ms > 0L) return ms
+        }
+        return 0L
+    }
+
+
+    fun clockHm(leftMs: Long): String {
+        val mins = (leftMs / 60000L).toInt()
+        if (mins <= 0) return "دلوقتي"
+        val h = mins / 60
+        val m = mins % 60
+        return if (h > 0) ar("$h:${m.toString().padStart(2, '0')}") else ar("$m دقيقة")
+    }
+
+    fun iqamaNext(d: JSONObject?, now: Long): Triple<String, Long, Boolean>? {
+        val plan = d?.optJSONArray("iqamaPlan") ?: return null
+        for (i in 0 until plan.length()) {
+            val o = plan.optJSONObject(i) ?: continue
+            val at = o.optLong("at", 0L)
+            if (at <= now) continue
+            val key = o.optString("key", "")
+            val adhan = adhanAt(d, key)
+            if (adhan <= 0L || adhan > now) return null
+            return Triple(key, at, true)
+        }
+        return null
+    }
+
+
     fun read(ctx: Context): JSONObject? {
         val sp = ctx.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
         val raw = sp.getString("flutter.widget-v1", null) ?: return null
@@ -82,45 +116,6 @@ object WidgetData {
     fun ar(s: String): String {
         val d = "٠١٢٣٤٥٦٧٨٩"
         return s.map { c -> if (c.isDigit()) d[c - '0'] else c }.joinToString("")
-    }
-
-    /** The countdown as the cards print it: "٠٥:٢٧" in Arabic digits, hours only when there
-     *  are hours, and "دلوقتي" once it is under a minute. */
-    fun clockHm(leftMs: Long): String {
-        val mins = (leftMs / 60000L).toInt()
-        if (mins <= 0) return "دلوقتي"
-        val h = mins / 60
-        val m = mins % 60
-        return if (h > 0) ar("$h:${m.toString().padStart(2, '0')}")
-        else ar("$m دقيقة")
-    }
-
-    /** The instant a prayer's adhan falls on, from the day tables the app left behind. */
-    fun adhanAt(d: JSONObject?, key: String): Long {
-        if (key.isEmpty()) return 0L
-        for (name in arrayOf("timesMs", "timesTomorrow")) {
-            val t = d?.optJSONObject(name) ?: continue
-            val ms = t.optJSONObject(key)?.optLong("ms", 0L) ?: 0L
-            if (ms > 0L) return ms
-        }
-        return 0L
-    }
-
-    /** The next iqama the card may count to: the first one still ahead whose own adhan has
-     *  already gone. At midnight the iqama plan's first entry is fajr's 5:30, and counting to
-     *  it before the 5:11 adhan is what made the card say «باقي على إقامة الفجر» at 12:02. */
-    fun iqamaNext(d: JSONObject?, now: Long): Triple<String, Long, Boolean>? {
-        val plan = d?.optJSONArray("iqamaPlan") ?: return null
-        for (i in 0 until plan.length()) {
-            val o = plan.optJSONObject(i) ?: continue
-            val at = o.optLong("at", 0L)
-            if (at <= now) continue
-            val key = o.optString("key", "")
-            val adhan = adhanAt(d, key)
-            if (adhan <= 0L || adhan > now) return null
-            return Triple(key, at, true)
-        }
-        return null
     }
 
     /** The hero countdown: "٠١:٠٩", always two digits each side. */
@@ -534,76 +529,21 @@ private fun cardBitmap(
 }
 
 /** Small vector icons, drawn here so no icon font or drawable has to be bundled. */
-/// The countdown, written by us in the app's own Arabic-Indic digits.
-///
-/// It used to be a system Chronometer so the launcher ticked it every second with the app shut,
-/// and that is exactly what brought the English numerals back: Chronometer builds its digits
-/// itself and prints 0-9 whatever the language is. The countdown is now a text we write, in
-/// Arabic digits, and a one-shot alarm on the next minute boundary redraws it. The price is a
-/// countdown in hours and minutes instead of seconds, and a refresh a minute while a card is on
-/// screen; the gain is the numerals he asked for.
-/**
- * شبكة أمان: لو بناء الودجت وقع لأي سبب (صورة، بيانات ناقصة، أي حاجة)، الودجت مايفضلش
- * شايل نص التخطيط الافتراضي. بنرسم نفس التخطيط ونكتب العدّاد لوحده.
- */
-/** آخر مرة وقع فيها بناء ودجت: بنحفظها عشان تبان في شاشة التشخيص بدل ما تفضل مستخبية. */
-/** خلفية بسيطة غامقة بحواف مدوّرة: بتتحط لو رسم الخلفية الأساسية وقع، عشان النص
- *  الأبيض مايفضلش قاعد على صورة الشاشة نفسها. */
-internal fun fallbackCard(ctx: Context): Bitmap {
-    val w = 480
-    val h = 256
-    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    val c = Canvas(bmp)
-    val radius = 26f * ctx.resources.displayMetrics.density / 2f
-    val path = Path()
-    path.addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), radius, radius, Path.Direction.CW)
-    c.clipPath(path)
-    c.drawColor(Color.parseColor("#F21A231E"))
-    return bmp
-}
-
-internal fun noteWidgetFailure(ctx: Context, where: String, e: Throwable) {
-    try {
-        val msg = "$where: ${e.javaClass.simpleName}: ${e.message.orEmpty().take(180)}"
-        ctx.getSharedPreferences("baseera_widget", Context.MODE_PRIVATE).edit()
-            .putString("last_error", msg)
-            .putLong("last_error_at", System.currentTimeMillis())
-            .apply()
-    } catch (_: Throwable) {
-    }
-}
-
-internal fun safeCard(ctx: Context, layout: Int, countId: Int): RemoteViews {
-    val rv = RemoteViews(ctx.packageName, layout)
-    // حتى الكارت الاحتياطي له خلفية: النص الأبيض على صورة الشاشة مش مقروء.
-    try {
-        rv.setImageViewBitmap(R.id.w_bg, fallbackCard(ctx))
-    } catch (_: Throwable) {
-    }
-    try {
-        val d = WidgetData.read(ctx)
-        val fresh = WidgetData.nextNow(d)
-        val at = fresh?.second ?: (d?.optLong("nextAt", 0L) ?: 0L)
-        val fallback = fresh?.third?.takeIf { it.isNotEmpty() }
-            ?: d?.optString("nextTime", "").orEmpty()
-        if (at > 0L) {
-            countDown(ctx, rv, countId, at, fallback)
-        } else {
-            rv.setTextViewText(countId, fallback.ifEmpty { "—" })
-        }
-    } catch (_: Throwable) {
-    }
-    return rv
-}
-
+/// The countdown is a Chronometer: the launcher redraws it every second on its own, in Latin
+/// digits, so the widget neither wakes the app nor refreshes itself to keep time.
 private fun countDown(ctx: Context, rv: RemoteViews, id: Int, atMs: Long, fallback: String) {
-    if (atMs > 0L) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && atMs > 0L) {
         val left = (atMs - System.currentTimeMillis()).coerceAtLeast(0L)
-        rv.setTextViewText(id, WidgetData.clockHm(left))
-        WidgetTick.armMinute(ctx)
+        rv.setChronometerCountDown(id, true)
+        // One format in every state: the hour field only when there is an hour, and every field
+        // that shows is two digits. The Chronometer drops the hour itself under an hour, but it
+        // prints «9:30:00» for single-digit hours, so the leading zero is added by the format.
+        val fmt = if (left >= 3_600_000L && left < 36_000_000L) "0%s" else "%s"
+        rv.setChronometer(id, android.os.SystemClock.elapsedRealtime() + left, fmt, true)
+        // The format has to change at the hour boundary, so the card is redrawn there too.
+        if (left > 3_600_000L) WidgetTick.armHour(ctx, atMs - 3_600_000L)
     } else {
-        // بلا وقت معروف مفيش «00:00»: بنكتب اللي في البيانات أو شرطة، مش صفر إنجليزي.
-        rv.setTextViewText(id, if (fallback.isEmpty()) "—" else fallback)
+        rv.setTextViewText(id, fallback)
     }
 }
 
@@ -611,116 +551,7 @@ private fun countDown(ctx: Context, rv: RemoteViews, id: Int, atMs: Long, fallba
 /// and kept, because the widget refreshes every couple of seconds while a surah plays.
 private val artCache = HashMap<String, Bitmap>()
 
-/// The reciter's photo, decoded out of the app's own assets and cut into a circle. Kept per
-/// path and size, because the widget rebuilds itself every minute while a surah plays.
-private val faceCache = HashMap<String, Bitmap?>()
-
-private fun reciterFace(ctx: Context, asset: String?, sizePx: Int): Bitmap? {
-    if (asset.isNullOrEmpty() || sizePx <= 0) return null
-    val key = "$asset|$sizePx"
-    if (faceCache.containsKey(key)) return faceCache[key]
-    val out = try {
-        ctx.assets.open("flutter_assets/$asset").use { ins ->
-            val src = android.graphics.BitmapFactory.decodeStream(ins)
-            if (src == null) null else {
-                val side = minOf(src.width, src.height).toFloat()
-                val sx = ((src.width - side) / 2f).toInt()
-                val sy = ((src.height - side) / 2f).toInt()
-                val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-                val c = Canvas(bmp)
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true }
-                val rect = RectF(0f, 0f, sizePx.toFloat(), sizePx.toFloat())
-                c.clipPath(Path().apply {
-                    addRoundRect(rect, sizePx / 2f, sizePx / 2f, Path.Direction.CW)
-                })
-                c.drawBitmap(
-                    src,
-                    Rect(sx, sy, sx + side.toInt(), sy + side.toInt()),
-                    rect,
-                    paint
-                )
-                bmp
-            }
-        }
-    } catch (_: Throwable) {
-        null
-    }
-    faceCache[key] = out
-    return out
-}
-
-/// The player's banner: the same shape the app's playing card wears, drawn here so a widget can
-/// show it with the app closed — the surah's name, the reciter under it, and his photo.
-private fun playerBanner(
-    ctx: Context,
-    title: String,
-    reciter: String,
-    asset: String?,
-    widthPx: Int,
-    heightPx: Int,
-    textColor: Int,
-    accent: Int
-): Bitmap {
-    val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
-    val c = Canvas(bmp)
-    val r = heightPx / 2.4f
-    val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = android.graphics.LinearGradient(
-            0f, 0f, 0f, heightPx.toFloat(),
-            intArrayOf(0xFF10403A.toInt(), 0xFF0A2523.toInt()),
-            null,
-            android.graphics.Shader.TileMode.CLAMP
-        )
-    }
-    c.drawRoundRect(RectF(0f, 0f, widthPx.toFloat(), heightPx.toFloat()), r, r, bg)
-    val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1.5f
-        color = (accent and 0x00FFFFFF) or 0x55000000
-    }
-    c.drawRoundRect(
-        RectF(0.75f, 0.75f, widthPx - 0.75f, heightPx - 0.75f), r, r, edge
-    )
-    val faceSize = (heightPx * 0.72f).toInt()
-    val pad = (heightPx - faceSize) / 2f
-    val face = reciterFace(ctx, asset, faceSize)
-    val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 2f
-        color = (accent and 0x00FFFFFF) or 0x99000000.toInt()
-    }
-    val faceRect = RectF(
-        widthPx - pad - faceSize,
-        pad,
-        widthPx - pad,
-        pad + faceSize
-    )
-    if (face != null) {
-        c.drawBitmap(face, null, faceRect, Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true })
-    } else {
-        c.drawCircle(faceRect.centerX(), faceRect.centerY(), faceSize / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF14312D.toInt() })
-    }
-    c.drawCircle(faceRect.centerX(), faceRect.centerY(), faceSize / 2f, ring)
-    val textRight = widthPx - pad - faceSize - (heightPx * 0.22f)
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = textColor
-        textSize = heightPx * 0.34f
-        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
-        textAlign = Paint.Align.RIGHT
-        isSubpixelText = true
-    }
-    val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = accent
-        textSize = heightPx * 0.22f
-        textAlign = Paint.Align.RIGHT
-        isSubpixelText = true
-    }
-    c.drawText(title, textRight, heightPx * 0.46f, titlePaint)
-    if (reciter.isNotEmpty()) c.drawText(reciter, textRight, heightPx * 0.76f, subPaint)
-    return bmp
-}
-
-private fun artBitmap(title: String, accent: Int, face: Bitmap? = null): Bitmap {
+private fun artBitmap(title: String, accent: Int): Bitmap {
     val key = "$title|$accent"
     artCache[key]?.let { return it }
     if (artCache.size > 8) artCache.clear()
@@ -912,13 +743,20 @@ object Widgets {
         if (!l.showDay) rv.setViewVisibility(R.id.w_next_label, View.GONE)
         val nextTimeText = fresh?.third?.takeIf { it.isNotEmpty() } ?: d?.optString("nextTime") ?: "--:--"
         rv.setTextViewText(R.id.w_next_time, nextTimeText)
-        // العدّاد نص بتاعنا مش ساعة النظام: العنصر بقى TextView، و`setChronometer` على
-        // TextView مش بيكتب حاجة — وده اللي كان بيسيب مكان العدّاد فاضي أو 00:00.
+        // The countdown ticks on the widget's own clock: the system redraws it every second
+        // without waking the app or refreshing the widget.
         val nextAt = fresh?.second ?: (d?.optLong("nextAt", 0L) ?: 0L)
-        if (nextAt > 0L) {
-            countDown(ctx, rv, R.id.w_next_in, nextAt, nextTimeText)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && nextAt > 0L) {
+            val left = (nextAt - System.currentTimeMillis()).coerceAtLeast(0L)
+            rv.setChronometerCountDown(R.id.w_next_in, true)
+            rv.setChronometer(
+                R.id.w_next_in,
+                android.os.SystemClock.elapsedRealtime() + left,
+                null,
+                true
+            )
         } else {
-            rv.setTextViewText(R.id.w_next_in, nextTimeText.takeIf { it.isNotEmpty() } ?: "—")
+            rv.setTextViewText(R.id.w_next_in, WidgetData.countdown(d?.optInt("nextIn", 0) ?: 0))
         }
         // One alarm at the prayer itself, so the widget turns to the next one even with the
         // app closed. The ticking in between costs nothing.
@@ -985,14 +823,21 @@ object Widgets {
             nextAt = fresh.second
             nextTime = fresh.third.takeIf { it.isNotEmpty() } ?: clockLabel(fresh.second)
         }
-        // The nearest iqama still ahead whose adhan has already gone. Before that adhan the
-        // card counts to the adhan itself, not to an iqama that is still hours away.
-        val iq = WidgetData.iqamaNext(d, nowMs)
-        if (iq != null && (nextAt == 0L || iq.second < nextAt)) {
-            nextKey = iq.first
-            nextAt = iq.second
-            nextTime = clockLabel(iq.second)
-            forIqama = true
+        // The nearest iqama still ahead, from the app's own plan, which is sorted by time.
+        val plan = d?.optJSONArray("iqamaPlan")
+        if (plan != null) {
+            for (i in 0 until plan.length()) {
+                val o = plan.optJSONObject(i) ?: continue
+                val at = o.optLong("at", 0L)
+                if (at <= nowMs) continue
+                if (nextAt == 0L || at < nextAt) {
+                    nextKey = o.optString("key", "")
+                    nextAt = at
+                    nextTime = clockLabel(at)
+                    forIqama = true
+                }
+                break
+            }
         }
         if (nextAt == 0L) {
             nextKey = d?.optString("next", "") ?: ""
@@ -1018,13 +863,7 @@ object Widgets {
             }
         )
         rv.setTextColor(R.id.w_now_label, muted)
-        countDown(
-            ctx,
-            rv,
-            R.id.w_now_count,
-            nextAt,
-            d?.optString("nextTime")?.takeIf { it.isNotEmpty() } ?: "—"
-        )
+        countDown(ctx, rv, R.id.w_now_count, nextAt, WidgetData.clockLatin(mins))
         rv.setTextColor(R.id.w_now_count, text)
         rv.setTextViewText(
             R.id.w_now_adhan,
@@ -1144,25 +983,10 @@ object Widgets {
         // ④ the Qur'an player
         val q = d?.optJSONObject("quran")
         val playing = q?.optBoolean("playing", false) ?: false
-        val qTitle = q?.optString("title")?.takeIf { it.isNotEmpty() } ?: "تلاوة القرآن"
-        val qReciter = q?.optString("reciter")?.takeIf { it.isNotEmpty() } ?: ""
-        // The banner carries the name and the reciter, with his photo in it: the same header the
-        // app's playing card wears, so the widget is not a bare line of text.
-        rv.setImageViewBitmap(
-            R.id.w_q_banner,
-            playerBanner(
-                ctx,
-                qTitle,
-                qReciter,
-                q?.optString("photo"),
-                (220 * ctx.resources.displayMetrics.density).toInt(),
-                (48 * ctx.resources.displayMetrics.density).toInt(),
-                text,
-                accent
-            )
-        )
-        rv.setViewVisibility(R.id.w_q_surah, View.GONE)
-        rv.setViewVisibility(R.id.w_q_reciter, View.GONE)
+        rv.setTextViewText(R.id.w_q_surah, q?.optString("title", "سورة الكهف") ?: "سورة الكهف")
+        rv.setTextViewText(R.id.w_q_reciter, q?.optString("reciter", "") ?: "")
+        rv.setTextColor(R.id.w_q_surah, text)
+        rv.setTextColor(R.id.w_q_reciter, muted)
         // The bar and its two times: the card says where the recitation is, not only what plays.
         val qProg = (q?.optInt("progress", 0) ?: 0).coerceIn(0, 100)
         rv.setProgressBar(R.id.w_q_bar, 100, qProg, false)
@@ -1218,7 +1042,7 @@ object Widgets {
             rv,
             R.id.w_now_count,
             freshNow?.second ?: (d?.optLong("nextAt", 0L) ?: 0L),
-            d?.optString("nextTime")?.takeIf { it.isNotEmpty() } ?: "—"
+            WidgetData.clockLatin(mins)
         )
         val nextTimeText = freshNow?.third?.takeIf { it.isNotEmpty() }
             ?: d?.optString("nextTime") ?: "--:--"
@@ -1355,7 +1179,7 @@ object Widgets {
             rv,
             R.id.w_t_count,
             WidgetData.nextNow(d)?.second ?: (d?.optLong("nextAt", 0L) ?: 0L),
-            d?.optString("nextTime")?.takeIf { it.isNotEmpty() } ?: "—"
+            WidgetData.clockLatin(mins)
         )
         rv.setTextColor(R.id.w_t_count, text)
         rv.setTextViewText(R.id.w_t_city, d?.optString("city", "").orEmpty())
@@ -1427,8 +1251,7 @@ object Widgets {
         val accent = parseColor(l.accentHex, Color.parseColor("#D9B36A"))
         val title = q?.optString("title")?.takeIf { it.isNotEmpty() } ?: "تلاوة القرآن"
         val reciter = q?.optString("reciter")?.takeIf { it.isNotEmpty() } ?: "اختار سورة من التطبيق"
-        val face = reciterFace(ctx, q?.optString("photo"), 96)
-        rv.setImageViewBitmap(R.id.w_q_art, artBitmap(title, accent, face))
+        rv.setImageViewBitmap(R.id.w_q_art, artBitmap(title, accent))
         rv.setTextViewText(R.id.w_q_title, title)
         rv.setTextViewText(R.id.w_q_reciter, reciter)
         rv.setProgressBar(R.id.w_q_progress, 100, q?.optInt("progress", 0) ?: 0, false)
@@ -1453,36 +1276,25 @@ object Widgets {
         return rv
     }
 
-    fun refreshAll(ctx: Context, rearmAdhan: Boolean = true) {
-        // The adhan alarms are re-armed from the same payload — except on the once-a-minute
-        // tick, which is only there to move the countdown.
-        if (rearmAdhan) try {
+    fun refreshAll(ctx: Context) {
+        // Every refresh carries a fresh payload: re-arm the adhan alarms from it.
+        try {
             AdhanAlarm.arm(ctx)
         } catch (_: Throwable) {
         }
         val mgr = AppWidgetManager.getInstance(ctx)
-        // كل ودجت في try لوحده: لو واحد فيهم وقع، الباقي لازم يتحدّث برضه.
-        fun put(cls: Class<*>, layout: Int, countId: Int, build: () -> RemoteViews) {
-            try {
-                val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls))
-                if (ids.isEmpty()) return
-                val rv = try {
-                    build()
-                } catch (e: Throwable) {
-                    // الودجت مايفضلش على نص التخطيط الافتراضي لو البناء وقع.
-                    noteWidgetFailure(ctx, cls.simpleName.orEmpty(), e)
-                    safeCard(ctx, layout, countId)
-                }
-                mgr.updateAppWidget(ids, rv)
-            } catch (_: Throwable) {
-            }
-        }
-        put(PrayerWidgetProvider::class.java, R.layout.widget_prayer, R.id.w_next_in) { buildPrayer(ctx) }
-        put(AllWidgetProvider::class.java, R.layout.widget_all, R.id.w_now_count) { buildAll(ctx) }
-        put(QuranWidgetProvider::class.java, R.layout.widget_quran, R.id.w_q_title) { buildQuran(ctx) }
-        put(NowWidgetProvider::class.java, R.layout.widget_now, R.id.w_now_count) { buildNow(ctx) }
-        put(HeroWidgetProvider::class.java, R.layout.widget_hero, R.id.w_hero_clock) { buildHero(ctx) }
-        put(NowTilesWidgetProvider::class.java, R.layout.widget_now_tiles, R.id.w_now_count) { buildNowTiles(ctx) }
+        val p = mgr.getAppWidgetIds(ComponentName(ctx, PrayerWidgetProvider::class.java))
+        if (p.isNotEmpty()) mgr.updateAppWidget(p, buildPrayer(ctx))
+        val a = mgr.getAppWidgetIds(ComponentName(ctx, AllWidgetProvider::class.java))
+        if (a.isNotEmpty()) mgr.updateAppWidget(a, buildAll(ctx))
+        val q = mgr.getAppWidgetIds(ComponentName(ctx, QuranWidgetProvider::class.java))
+        if (q.isNotEmpty()) mgr.updateAppWidget(q, buildQuran(ctx))
+        val n = mgr.getAppWidgetIds(ComponentName(ctx, NowWidgetProvider::class.java))
+        if (n.isNotEmpty()) mgr.updateAppWidget(n, buildNow(ctx))
+        val hero = mgr.getAppWidgetIds(ComponentName(ctx, HeroWidgetProvider::class.java))
+        if (hero.isNotEmpty()) mgr.updateAppWidget(hero, buildHero(ctx))
+        val t = mgr.getAppWidgetIds(ComponentName(ctx, NowTilesWidgetProvider::class.java))
+        if (t.isNotEmpty()) mgr.updateAppWidget(t, buildNowTiles(ctx))
         // The standing notification is part of the same state: keep it in step.
         try {
             PrayerNotif.updateStatus(ctx)
@@ -1504,80 +1316,38 @@ class PageReceiver : android.content.BroadcastReceiver() {
 
 class PrayerWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-        // نفس شبكة الأمان: لو البناء وقع، الرقم بيظهر برضه بدل نص التخطيط الافتراضي.
-        val rv = try {
-            Widgets.buildPrayer(context)
-        } catch (e: Throwable) {
-            noteWidgetFailure(context, "PrayerWidgetProvider", e)
-            safeCard(context, R.layout.widget_prayer, R.id.w_next_in)
-        }
-        mgr.updateAppWidget(ids, rv)
+        mgr.updateAppWidget(ids, Widgets.buildPrayer(context))
     }
 }
 
 class QuranWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-        // نفس شبكة الأمان: لو البناء وقع، الرقم بيظهر برضه بدل نص التخطيط الافتراضي.
-        val rv = try {
-            Widgets.buildQuran(context)
-        } catch (e: Throwable) {
-            noteWidgetFailure(context, "QuranWidgetProvider", e)
-            safeCard(context, R.layout.widget_quran, R.id.w_q_title)
-        }
-        mgr.updateAppWidget(ids, rv)
+        mgr.updateAppWidget(ids, Widgets.buildQuran(context))
     }
 }
 
 class AllWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-        // نفس شبكة الأمان: لو البناء وقع، الرقم بيظهر برضه بدل نص التخطيط الافتراضي.
-        val rv = try {
-            Widgets.buildAll(context)
-        } catch (e: Throwable) {
-            noteWidgetFailure(context, "AllWidgetProvider", e)
-            safeCard(context, R.layout.widget_all, R.id.w_now_count)
-        }
-        mgr.updateAppWidget(ids, rv)
+        mgr.updateAppWidget(ids, Widgets.buildAll(context))
     }
 }
 
 
 class HeroWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-        // نفس شبكة الأمان: لو البناء وقع، الرقم بيظهر برضه بدل نص التخطيط الافتراضي.
-        val rv = try {
-            Widgets.buildHero(context)
-        } catch (e: Throwable) {
-            noteWidgetFailure(context, "HeroWidgetProvider", e)
-            safeCard(context, R.layout.widget_hero, R.id.w_hero_clock)
-        }
-        mgr.updateAppWidget(ids, rv)
+        mgr.updateAppWidget(ids, Widgets.buildHero(context))
     }
 }
 
 class NowWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-        // نفس شبكة الأمان: لو البناء وقع، الرقم بيظهر برضه بدل نص التخطيط الافتراضي.
-        val rv = try {
-            Widgets.buildNow(context)
-        } catch (e: Throwable) {
-            noteWidgetFailure(context, "NowWidgetProvider", e)
-            safeCard(context, R.layout.widget_now, R.id.w_now_count)
-        }
-        mgr.updateAppWidget(ids, rv)
+        mgr.updateAppWidget(ids, Widgets.buildNow(context))
     }
 }
 
 class NowTilesWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-        // نفس شبكة الأمان: لو البناء وقع، الرقم بيظهر برضه بدل نص التخطيط الافتراضي.
-        val rv = try {
-            Widgets.buildNowTiles(context)
-        } catch (e: Throwable) {
-            noteWidgetFailure(context, "NowTilesWidgetProvider", e)
-            safeCard(context, R.layout.widget_now_tiles, R.id.w_now_count)
-        }
-        mgr.updateAppWidget(ids, rv)
+        mgr.updateAppWidget(ids, Widgets.buildNowTiles(context))
     }
 }
 
@@ -1585,11 +1355,31 @@ class NowTilesWidgetProvider : AppWidgetProvider() {
 /// Keeps the widget alive on its own: one alarm at the next prayer, then it rebuilds itself
 /// from the day's instants the app left behind. No app process, no polling.
 object WidgetTick {
+
+    /** إعادة رسم على حدود كل دقيقة: العدّاد النصي محتاجها، والمنبه الدقيق مش مستخدم هنا
+     *  لأي حاجة تانية. */
+    fun armMinute(ctx: Context) {
+        try {
+            val mgr = ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+            val pi = PendingIntent.getBroadcast(
+                ctx,
+                7104,
+                Intent(ctx, WidgetTickReceiver::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val next = (System.currentTimeMillis() / 60_000L + 1L) * 60_000L + 900L
+            try {
+                mgr.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, next, pi)
+            } catch (_: SecurityException) {
+                mgr.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, next, pi)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     private const val REQ = 7101
     private const val REQ_QUARTER = 7102
     private const val REQ_HOUR = 7103
-    private const val REQ_MIN = 7104
-    const val ACTION_MINUTE = "com.hematechno.baseera.MINUTE"
 
     /** The arc only moves when the widget is redrawn, so a cheap quarter-hour refresh keeps it
      *  honest between prayers. Inexact and not a wakeup: it costs nothing on battery. */
@@ -1631,27 +1421,6 @@ object WidgetTick {
         }
     }
 
-    /** One shot on the next minute boundary: the countdown is our own text now, so it only
-     *  moves when we redraw it. Each fire arms the next one, and it stops when no card shows a
-     *  countdown any more. */
-    fun armMinute(ctx: Context) {
-        val mgr = ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
-        val i = Intent(ctx, WidgetTickReceiver::class.java).setAction(ACTION_MINUTE)
-        val pi = PendingIntent.getBroadcast(
-            ctx,
-            REQ_MIN,
-            i,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val next = (System.currentTimeMillis() / 60_000L + 1L) * 60_000L + 900L
-        try {
-            mgr.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, next, pi)
-        } catch (_: SecurityException) {
-            mgr.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, next, pi)
-        } catch (_: Throwable) {
-        }
-    }
-
     fun arm(ctx: Context, at: Long) {
         val whenAt = at + 1_500
         if (whenAt <= System.currentTimeMillis()) return
@@ -1672,11 +1441,8 @@ object WidgetTick {
 
 class WidgetTickReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent?) {
-        // The minute tick is only there to move the countdown: re-arming the whole adhan plan
-        // once a minute would be a lot of alarms for a number on a card.
-        val minute = intent?.action == WidgetTick.ACTION_MINUTE
         try {
-            Widgets.refreshAll(ctx, rearmAdhan = !minute)
+            Widgets.refreshAll(ctx)
         } catch (_: Throwable) {
         }
         // A reboot or an app update wipes pending alarms: re-arm from the stored day.
