@@ -31,6 +31,8 @@ class Voice(private val activity: Activity) {
     var onLevel: ((Float) -> Unit)? = null
     private var lastLevel = 0L
     private var pending: MethodChannel.Result? = null
+    /// جرّبنا النسخة الأونلاين بعد ما الأوفلاين قال إن حزمة العربي ناقصة؟
+    private var triedOnline = false
     private val main = Handler(Looper.getMainLooper())
     private var done = false
 
@@ -70,7 +72,8 @@ class Voice(private val activity: Activity) {
         }
         pending = result
         done = false
-        main.post { start() }
+        triedOnline = false
+        main.post { start(offline = true) }
     }
 
     private fun finish(map: Map<String, Any?>) {
@@ -86,7 +89,7 @@ class Voice(private val activity: Activity) {
         r?.success(map)
     }
 
-    private fun start() {
+    private fun start(offline: Boolean = true) {
         val engine = try {
             SpeechRecognizer.createSpeechRecognizer(activity)
         } catch (e: Throwable) {
@@ -100,7 +103,9 @@ class Voice(private val activity: Activity) {
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
             )
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            // الأول أوفلاين (الصوت مايطلعش من التليفون). لو حزمة العربي مش متنزّلة،
+            // بنعيد المحاولة أونلاين مرة واحدة بدل ما الزرار يفضل ميت.
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, offline)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             // وقت أطول للكلام: الأمر «شغّل سورة الكهف» مش كلمة واحدة.
@@ -130,7 +135,19 @@ class Voice(private val activity: Activity) {
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onError(error: Int) {
-                finish(mapOf("error" to codeFor(error)))
+                val code = codeFor(error)
+                // حزمة العربي مش متنزّلة؟ نجرب أونلاين مرة واحدة قبل ما نقول إنه فشل.
+                if (code == "no_pack" && !triedOnline) {
+                    triedOnline = true
+                    try {
+                        engine.destroy()
+                    } catch (_: Throwable) {
+                    }
+                    sr = null
+                    main.postDelayed({ start(offline = false) }, 200)
+                    return
+                }
+                finish(mapOf("error" to code))
             }
 
             override fun onResults(results: Bundle?) {
@@ -141,7 +158,7 @@ class Voice(private val activity: Activity) {
                 if (text.isEmpty()) {
                     finish(mapOf("error" to "nothing"))
                 } else {
-                    finish(mapOf("text" to text, "all" to list))
+                    finish(mapOf("text" to text, "all" to list, "online" to !offline))
                 }
             }
         })

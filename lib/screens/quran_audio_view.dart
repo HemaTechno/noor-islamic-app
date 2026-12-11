@@ -849,11 +849,20 @@ class _QuranAudioViewState extends State<QuranAudioView> {
                 stops: const [0, 0.12, 0.26, 1],
               ),
               border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.18))),
-              image: const DecorationImage(
-                image: AssetImage('assets/banner_mosque.jpg'),
-                fit: BoxFit.cover,
-                opacity: 0.16,
-              ),
+              // نفس صورة القارئ اللي في الكارت، معتّمة ورا الشريط. الشريط رفيع (~٩٠px)
+              // فالبلور مش هيبان فيه، والمعالجة اللي بتقرا هي نفس الصورة بنفس مكانها.
+              image: photo == null
+                  ? null
+                  : DecorationImage(
+                      image: AssetImage(photo),
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topCenter,
+                      opacity: 0.34,
+                      colorFilter: ColorFilter.mode(
+                        t.tabBg.withValues(alpha: 0.45),
+                        BlendMode.srcOver,
+                      ),
+                    ),
             ),
             padding: const EdgeInsets.fromLTRB(12, 19, 12, 7),
         child: Column(
