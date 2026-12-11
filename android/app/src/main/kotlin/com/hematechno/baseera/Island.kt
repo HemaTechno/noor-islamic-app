@@ -24,7 +24,7 @@ object Island {
     fun show(ctx: Context, text: String, index: Int) {
         val mgr = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val ch = NotificationChannel(CHANNEL, "أذكار خفيفة", NotificationManager.IMPORTANCE_HIGH)
+            val ch = NotificationChannel(CHANNEL, "أذكار", NotificationManager.IMPORTANCE_HIGH)
             ch.setSound(null, null)
             ch.enableVibration(false)
             ch.setShowBadge(false)

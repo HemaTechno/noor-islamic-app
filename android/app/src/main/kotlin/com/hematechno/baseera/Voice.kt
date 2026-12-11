@@ -90,8 +90,18 @@ class Voice(private val activity: Activity) {
     }
 
     private fun start(offline: Boolean = true) {
+        // محرّك الجهاز لو موجود (الصوت مايطلعش)، وإلا المحرّك العادي — والشاشة مفتوحة
+        // وده بإذنه هو، فمفيش حاجة بتتسمع في الخلفية.
         val engine = try {
-            SpeechRecognizer.createSpeechRecognizer(activity)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                try {
+                    SpeechRecognizer.createOnDeviceSpeechRecognizer(activity)
+                } catch (_: Throwable) {
+                    SpeechRecognizer.createSpeechRecognizer(activity)
+                }
+            } else {
+                SpeechRecognizer.createSpeechRecognizer(activity)
+            }
         } catch (e: Throwable) {
             finish(mapOf("error" to "unavailable"))
             return

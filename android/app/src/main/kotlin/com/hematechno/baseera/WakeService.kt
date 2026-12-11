@@ -27,6 +27,7 @@ import androidx.core.app.NotificationCompat
  */
 class WakeService : Service() {
     private var sr: SpeechRecognizer? = null
+    private val THRESHOLD = 62
     private var running = true
     private val main = Handler(Looper.getMainLooper())
 
@@ -68,61 +69,31 @@ class WakeService : Service() {
         ) {
             return
         }
-        try {
-            sr?.destroy()
-        } catch (_: Throwable) {
-        }
-        // على الجهاز فقط: الصوت مايطلعش من التليفون. المحرّك الافتراضي ممكن يبعت الصوت
-        // لسيرفرات جوجل، فمش بنستخدمه هنا خالص.
-        sr = try {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                markUnavailable("التليفون ده أقدم من أندرويد ١٢، ومفيش فيه تعرّف عربي على الجهاز")
-                return
-            }
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-        } catch (e: Throwable) {
-            markUnavailable("مفيش تعرّف عربي على الجهاز نفسه (${e.javaClass.simpleName})")
+        val tpl = KeywordSpot.load(this)
+        if (tpl == null) {
+            markUnavailable("محتاج تسجّل «يا بصيرة» بصوتك من الإعدادات الأول")
             return
         }
-        sr?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-            override fun onError(error: Int) {
-                // ١٢ = اللغة مش متاحة، ١٥ = اللغة مش مدعومة: مفيش حزمة عربي على الجهاز.
-                if (error == 12 || error == 15) {
-                    markUnavailable("حزمة العربي على الجهاز مش متنزّلة")
-                    return
+        // بناخد نافذة ٢.٥ ثانية ونقارنها بالكلمة المسجّلة. كله على التليفون.
+        Thread {
+            while (running) {
+                val live = KeywordSpot.record(this, 2.5)
+                if (!running) return@Thread
+                if (live != null && live.size > 8) {
+                    val sc = KeywordSpot.score(tpl, live)
+                    if (sc >= THRESHOLD) {
+                        woke()
+                        return@Thread
+                    }
                 }
-                restart(1500)
+                try {
+                    Thread.sleep(120)
+                } catch (_: Throwable) {
+                    return@Thread
+                }
             }
-
-            override fun onResults(results: Bundle?) {
-                if (check(results)) return
-                restart(800)
-            }
-
-            override fun onPartialResults(partialResults: Bundle?) {
-                check(partialResults)
-            }
-        })
-        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        }
-        try {
-            sr?.startListening(i)
-        } catch (_: Throwable) {
-            restart(3000)
-            return
-        }
-        // نافذة قصيرة: من غيرها المحرّك بيفضل ساكت للأبد.
-        main.postDelayed({ if (running) restart(300) }, 12_000)
+        }.start()
+        main.postDelayed({ if (running) listen() }, 500)
     }
 
     /** بيرجع true لو سمع الكلمة واتصرف. */
@@ -185,7 +156,7 @@ class WakeService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             mgr.getNotificationChannel(CHANNEL) == null
         ) {
-            val ch = NotificationChannel(CHANNEL, "يا بصيرة", NotificationManager.IMPORTANCE_MIN)
+            val ch = NotificationChannel(CHANNEL, "بصيرة", NotificationManager.IMPORTANCE_MIN)
             ch.setShowBadge(false)
             ch.setSound(null, null)
             mgr.createNotificationChannel(ch)
@@ -198,7 +169,7 @@ class WakeService : Service() {
             .setSmallIcon(R.drawable.ic_notification)
             .setLargeIcon(android.graphics.BitmapFactory.decodeResource(resources, R.drawable.logo))
             .setContentTitle("بصيرة معاك ❤️")
-            .setContentText("بسمع «يا بصيرة» — من الإعدادات تقدر تقفّلني")
+            .setContentText("قول «يا بصيرة» في أي وقت")
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -252,11 +223,17 @@ class WakeService : Service() {
 
         fun status(ctx: Context): String {
             val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val hasVoice = KeywordSpot.hasTemplate(ctx)
             if (!sp.getBoolean("on", false)) {
                 val r = sp.getString("reason", null)
-                return if (sp.getString("state", "") == "unavailable" && r != null) "غير متاح: $r" else "مقفول"
+                return when {
+                    sp.getString("state", "") == "unavailable" && r != null -> "مقفول — $r"
+                    !hasVoice -> "مقفول — سجّل «يا بصيرة» الأول"
+                    else -> "مقفول"
+                }
             }
-            return "شغال — بيسمع «يا بصيرة» على الجهاز"
+            if (!hasVoice) return "محتاج تسجيل صوتك الأول"
+            return "شغال — بيسمع «يا بصيرة» على التليفون"
         }
 
         fun isOn(ctx: Context): Boolean =

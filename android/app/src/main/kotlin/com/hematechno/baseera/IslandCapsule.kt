@@ -334,11 +334,18 @@ class IslandCapsuleService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             mgr.getNotificationChannel(CHANNEL) == null
         ) {
-            val ch = NotificationChannel(CHANNEL, "الجزيرة", NotificationManager.IMPORTANCE_MIN)
+            val ch = NotificationChannel(CHANNEL, "بصيرة", NotificationManager.IMPORTANCE_MIN)
             ch.setShowBadge(false)
             ch.setSound(null, null)
             mgr.createNotificationChannel(ch)
         }
+    }
+
+    /** جملة قصيرة طبيعية للإشعار: «العصر بعد ٢٥ دقيقة» أو «حان وقت الظهر». */
+    private fun sentence(): String {
+        val pair = label() ?: return "الصلاة الجاية هتظهر فوق الشاشة"
+        val time = pair.second
+        return if (time == "دلوقتي") "حان وقت ${pair.first}" else "${pair.first} بعد $time"
     }
 
     private fun buildNotification(): android.app.Notification {
@@ -349,8 +356,8 @@ class IslandCapsuleService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("بصيرة · الجزيرة")
-            .setContentText("الصلاة الجاية والوقت الفاضل عليها فوق الشاشة")
+            .setContentTitle("بصيرة")
+            .setContentText(sentence())
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setOngoing(true)
             .setContentIntent(open)
