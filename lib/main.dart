@@ -237,7 +237,9 @@ class _BaseeraAppState extends State<BaseeraApp> {
       } catch (_) {}
       // الجزيرة: لو مفتوحة، لازم ترجع تشتغل مع كل فتحة للتطبيق (الخدمة بتقف مع الريستارت).
       try {
-        if (SettingsStore.current.capsule) await capsuleStart();
+        if (SettingsStore.current.capsule) {
+          await capsuleStart(tint: SettingsStore.current.capsuleTint);
+        }
       } catch (_) {}
     } catch (_) {}
   }

@@ -18,6 +18,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
@@ -38,10 +39,15 @@ class IslandCapsuleService : Service() {
 
     private val tick = object : Runnable {
         override fun run() {
-            if (screenOn) draw()
-            handler?.postDelayed(this, 30_000L)
+            if (screenOn && view != null) {
+                draw()
+                handler?.postDelayed(this, 1_000L)
+            }
         }
     }
+
+    /** تنزيل الكبسولة بعد ما تقعد شوية، زي بانر النظام. */
+    private val retract = Runnable { hideAnimated() }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent?) {
@@ -64,8 +70,8 @@ class IslandCapsuleService : Service() {
             })
         } catch (_: Throwable) {
         }
-        draw()
-        handler?.postDelayed(tick, 30_000L)
+        show()
+        armNext()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -77,7 +83,7 @@ class IslandCapsuleService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        draw()
+        show()
         return START_STICKY
     }
 
@@ -107,8 +113,17 @@ class IslandCapsuleService : Service() {
         if (at <= 0L) return null
         val left = at - System.currentTimeMillis()
         if (left <= -60_000L) return null
-        val time = if (left <= 60_000L) "دلوقتي" else WidgetData.clockHm(left)
+        val time = if (left <= 60_000L) "دلوقتي" else secondsText(left)
         return name to time
+    }
+
+    /** تحت الساعة: دقايق:ثواني. فوقها: ساعات ودقايق (الثواني مش مفيدة هناك). */
+    private fun secondsText(leftMs: Long): String {
+        val h = leftMs / 3_600_000L
+        val m = (leftMs % 3_600_000L) / 60_000L
+        val s = (leftMs % 60_000L) / 1000L
+        return if (h > 0L) WidgetData.ar("$h س $m د")
+        else WidgetData.ar("$m:${s.toString().padStart(2, '0')}")
     }
 
     private fun draw() {
@@ -144,6 +159,70 @@ class IslandCapsuleService : Service() {
         val (name, time) = pair
         (v.getChildAt(0) as? TextView)?.text = name
         (v.getChildAt(1) as? TextView)?.text = time
+        applyTint(v)
+    }
+
+    /** بتنزل من فوق (مكان النوتش) وتكبر شوية، وتقعد ٨ ثواني وتنزل لوحدها. */
+    private fun show() {
+        if (!canDraw()) return
+        if (label() == null) {
+            hideAnimated()
+            return
+        }
+        draw()
+        val v = view ?: return
+        v.animate().cancel()
+        v.translationY = -dp(72).toFloat()
+        v.alpha = 0f
+        v.scaleX = 0.90f
+        v.scaleY = 0.90f
+        v.animate()
+            .translationY(0f).alpha(1f).scaleX(1f).scaleY(1f)
+            .setDuration(IN_MS)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+        handler?.removeCallbacks(tick)
+        handler?.removeCallbacks(retract)
+        handler?.postDelayed(tick, 1_000L)
+        handler?.postDelayed(retract, HOLD_MS)
+        armNext()
+    }
+
+    /** لون الكبسولة من الإعدادات. */
+    private fun applyTint(v: LinearLayout) {
+        val t = TINTS.getOrElse(tintIndex()) { TINTS[0] }
+        (v.background as? GradientDrawable)?.let {
+            it.setColor(Color.parseColor(t.bg))
+            it.setStroke(dp(1), Color.parseColor(t.stroke))
+        }
+        (v.getChildAt(1) as? TextView)?.setTextColor(Color.parseColor(t.fg))
+    }
+
+    private fun tintIndex(): Int =
+        getSharedPreferences("baseera_capsule", Context.MODE_PRIVATE).getInt("tint", 0)
+
+    // ——— منبه دقيق كل ربع ساعة، بيعيد تسليح نفسه بعد كل ظهور ———
+    private fun alarmPending(): PendingIntent = PendingIntent.getBroadcast(
+        this,
+        7013,
+        Intent(this, CapsuleTickReceiver::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    private fun armNext() {
+        try {
+            val mgr = getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+            val pi = alarmPending()
+            mgr.cancel(pi)
+            val period = EVERY_MS
+            val next = (System.currentTimeMillis() / period + 1) * period
+            try {
+                mgr.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, next, pi)
+            } catch (_: SecurityException) {
+                mgr.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, next, pi)
+            }
+        } catch (_: Throwable) {
+        }
     }
 
     private fun build(): LinearLayout {
@@ -179,6 +258,20 @@ class IslandCapsuleService : Service() {
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         })
         return root
+    }
+
+    /** تنزيل بأنيميشن لفوق وبعدين شيل النافذة. */
+    private fun hideAnimated() {
+        val v = view ?: return
+        handler?.removeCallbacks(tick)
+        handler?.removeCallbacks(retract)
+        v.animate().cancel()
+        v.animate()
+            .translationY(-dp(72).toFloat()).alpha(0f)
+            .setDuration(OUT_MS)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction { hide() }
+            .start()
     }
 
     private fun hide() {
@@ -220,13 +313,32 @@ class IslandCapsuleService : Service() {
             .build()
     }
 
+    data class Tint(val bg: String, val stroke: String, val fg: String)
+
     companion object {
+        /** كل ربع ساعة. */
+        const val EVERY_MS = 15L * 60L * 1000L
+        const val HOLD_MS = 8_000L
+        const val IN_MS = 280L
+        const val OUT_MS = 220L
+
+        /** نفس الترتيب والقيم في lib/capsule.dart — لو غيّرت هنا غيّر هناك. */
+        val TINTS = listOf(
+            Tint("#E61A231E", "#59D9B36A", "#D9B36A"),
+            Tint("#E6122318", "#5959D98A", "#8FE0AE"),
+            Tint("#E6101A24", "#595A9BD9", "#8FC2FF"),
+            Tint("#E6181224", "#599B7FE0", "#C2A8FF"),
+            Tint("#E61C1C1C", "#59FFFFFF", "#F2F2F2")
+        )
+
         const val CHANNEL = "baseera_capsule"
         const val NOTIF_ID = 7801
         const val ACTION_STOP = "com.hematechno.baseera.CAPSULE_STOP"
 
-        fun start(ctx: Context) {
+        fun start(ctx: Context, tint: Int = 0) {
             try {
+                ctx.getSharedPreferences("baseera_capsule", Context.MODE_PRIVATE).edit()
+                    .putInt("tint", tint).apply()
                 val i = Intent(ctx, IslandCapsuleService::class.java)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                     ctx.startForegroundService(i) else ctx.startService(i)
@@ -244,10 +356,32 @@ class IslandCapsuleService : Service() {
             }
         }
 
+        /** بينزّلها دلوقتي — اللي بينده منبه الربع ساعة. */
+        fun showNow(ctx: Context) {
+            try {
+                val i = Intent(ctx, IslandCapsuleService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                    ctx.startForegroundService(i) else ctx.startService(i)
+            } catch (_: Throwable) {
+            }
+        }
+
         fun refresh(ctx: Context) {
             if (ctx.getSharedPreferences("baseera_capsule", Context.MODE_PRIVATE)
                     .getBoolean("on", false)
             ) start(ctx)
+        }
+    }
+}
+
+/** منبه الربع ساعة: بينده الخدمة تنزّل الكبسولة. */
+class CapsuleTickReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent?) {
+        try {
+            val on = ctx.getSharedPreferences("baseera_capsule", Context.MODE_PRIVATE)
+                .getBoolean("on", false)
+            if (on) IslandCapsuleService.showNow(ctx)
+        } catch (_: Throwable) {
         }
     }
 }

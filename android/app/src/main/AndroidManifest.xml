@@ -140,6 +140,7 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_hero_info" />
         </receiver>
+        <receiver android:name=".CapsuleTickReceiver" android:exported="false" />
         <receiver
             android:name=".BaseeraWidget"
             android:exported="true"

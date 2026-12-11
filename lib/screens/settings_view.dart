@@ -50,8 +50,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.18';
-const String appBuild = '290';
+const String appVersion = '0.9.19';
+const String appBuild = '291';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -735,7 +735,7 @@ class _SettingsViewState extends State<SettingsView> {
                     await requestOverlay();
                   }
                   if (await overlayAllowed()) {
-                    await capsuleStart();
+                    await capsuleStart(tint: SettingsStore.current.capsuleTint);
                   } else {
                     _say('من غير إذن «الظهور فوق التطبيقات» الكبسولة مش هتظهر. الإذن في صفحة التطبيق.');
                     _commit((s) => s.capsule = false);
@@ -748,12 +748,57 @@ class _SettingsViewState extends State<SettingsView> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                'كبسولة صغيرة فوق الشاشة فيها الصلاة الجاية والوقت الفاضل عليها بأرقام عربية. '
-                    'بتتحدّث كل دقيقة، وبتختفي لو مفيش صلاة جاية.',
+                'كبسولة بتنزل من عند النوتش كل ربع ساعة، فيها الصلاة الجاية والوقت الفاضل عليها '
+                    'بالثواني، وبتنزل لوحدها بعد ٨ ثواني. محتاجة «الظهور فوق التطبيقات».',
                 textAlign: TextAlign.right,
                 style: TextStyle(color: t.muted, fontSize: 12, height: 1.6),
               ),
             ),
+            if (st.capsule)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Text('لون الكبسولة',
+                        style: TextStyle(color: t.muted, fontSize: 12)),
+                    const SizedBox(width: 10),
+                    for (var i = 0; i < capsuleTints.length; i++) ...[
+                      GestureDetector(
+                        onTap: () async {
+                          _commit((s) => s.capsuleTint = i);
+                          await capsuleSetTint(i);
+                        },
+                        child: Container(
+                          width: 26,
+                          height: 26,
+                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: capsuleTints[i].withValues(alpha: 0.22),
+                            border: Border.all(
+                              color: st.capsuleTint == i
+                                  ? capsuleTints[i]
+                                  : t.glassBorder,
+                              width: st.capsuleTint == i ? 2 : 1,
+                            ),
+                          ),
+                          child: Center(
+                            child: Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: capsuleTints[i],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ToggleRow(
               label: 'أذكار خفيفة فوق أي تطبيق',
               value: st.islandOn,

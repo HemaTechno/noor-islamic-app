@@ -312,11 +312,15 @@ class MainActivity : AudioServiceActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "start" -> {
-                        IslandCapsuleService.start(this)
+                        IslandCapsuleService.start(this, call.argument<Int>("tint") ?: 0)
                         result.success(true)
                     }
                     "stop" -> {
                         IslandCapsuleService.stop(this)
+                        result.success(true)
+                    }
+                    "tint" -> {
+                        IslandCapsuleService.start(this, call.argument<Int>("tint") ?: 0)
                         result.success(true)
                     }
                     "refresh" -> {
