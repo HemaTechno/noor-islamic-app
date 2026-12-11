@@ -483,6 +483,7 @@ class MainActivity : AudioServiceActivity() {
                         result.success(true)
                     }
                     "isOn" -> result.success(WakeService.isOn(this))
+                    "status" -> result.success(WakeService.status(this))
                     "reply" -> result.success(WakeService.replyText(this))
                     "setReply" -> {
                         WakeService.setReply(this, call.argument<String>("text") ?: "")

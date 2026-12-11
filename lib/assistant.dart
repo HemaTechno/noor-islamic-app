@@ -28,6 +28,14 @@ Future<void> wakeSet(bool on) async {
   } catch (_) {}
 }
 
+Future<String> wakeStatus() async {
+  try {
+    return await _wake.invokeMethod<String>('status') ?? '';
+  } catch (_) {
+    return '';
+  }
+}
+
 Future<bool> wakeIsOn() async {
   try {
     return await _wake.invokeMethod<bool>('isOn') ?? false;

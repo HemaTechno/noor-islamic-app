@@ -51,8 +51,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.23';
-const String appBuild = '295';
+const String appVersion = '0.9.24';
+const String appBuild = '296';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -743,10 +743,12 @@ class _SettingsViewState extends State<SettingsView> {
                 await wakeSet(v);
               },
             ),
+            _WakeStatusRow(t: t),
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
                 'لما يكون شغال، التطبيق بيسمع «يا بصيرة» في الخلفية ويفتح لما تسمعها. '
+                    'التعرّف بيحصل على التليفون نفسه — الصوت مش بيطلع منه. '
                     'ده بياكل بطارية، فاقفله وقت ما تحب.',
                 textAlign: TextAlign.right,
                 style: TextStyle(color: t.muted, fontSize: 12, height: 1.6),
@@ -2603,6 +2605,46 @@ class _VoiceEnrollRowState extends State<_VoiceEnrollRow> {
             textAlign: TextAlign.right,
             style: TextStyle(color: t.muted, fontSize: 11, height: 1.6),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// حالة السامع: شغال / مقفول / غير متاح وليه.
+class _WakeStatusRow extends StatefulWidget {
+  final AppTheme t;
+  const _WakeStatusRow({required this.t});
+  @override
+  State<_WakeStatusRow> createState() => _WakeStatusRowState();
+}
+
+class _WakeStatusRowState extends State<_WakeStatusRow> {
+  String _s = '';
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final v = await wakeStatus();
+    if (mounted) setState(() => _s = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text('الحالة: ${_s.isEmpty ? '…' : _s}',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: widget.t.muted, fontSize: 12, height: 1.6)),
+          ),
+          TextButton(onPressed: _load, child: Text('تحديث', style: TextStyle(color: widget.t.gold))),
         ],
       ),
     );

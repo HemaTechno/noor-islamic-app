@@ -72,10 +72,16 @@ class WakeService : Service() {
             sr?.destroy()
         } catch (_: Throwable) {
         }
+        // على الجهاز فقط: الصوت مايطلعش من التليفون. المحرّك الافتراضي ممكن يبعت الصوت
+        // لسيرفرات جوجل، فمش بنستخدمه هنا خالص.
         sr = try {
-            SpeechRecognizer.createSpeechRecognizer(this)
-        } catch (_: Throwable) {
-            restart(5000)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                markUnavailable("التليفون ده أقدم من أندرويد ١٢، ومفيش فيه تعرّف عربي على الجهاز")
+                return
+            }
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+        } catch (e: Throwable) {
+            markUnavailable("مفيش تعرّف عربي على الجهاز نفسه (${e.javaClass.simpleName})")
             return
         }
         sr?.setRecognitionListener(object : RecognitionListener {
@@ -86,8 +92,12 @@ class WakeService : Service() {
             override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onError(error: Int) {
-                // صمت أو خطأ: نعيد بعد ثانيتين. مفيش حزمة عربي = نستنى أطول شوية.
-                restart(if (error == 12 || error == 15) 8000 else 1500)
+                // ١٢ = اللغة مش متاحة، ١٥ = اللغة مش مدعومة: مفيش حزمة عربي على الجهاز.
+                if (error == 12 || error == 15) {
+                    markUnavailable("حزمة العربي على الجهاز مش متنزّلة")
+                    return
+                }
+                restart(1500)
             }
 
             override fun onResults(results: Bundle?) {
@@ -150,6 +160,26 @@ class WakeService : Service() {
         main.postDelayed({ listen() }, delayMs)
     }
 
+    /** وقّف واقفل، وسجّل السبب عشان الإعدادات تقوله بصراحة. */
+    private fun markUnavailable(reason: String) {
+        running = false
+        try {
+            getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean("on", false)
+                .putString("state", "unavailable")
+                .putString("reason", reason)
+                .apply()
+        } catch (_: Throwable) {
+        }
+        try {
+            main.removeCallbacksAndMessages(null)
+            sr?.destroy()
+            sr = null
+            stopSelf()
+        } catch (_: Throwable) {
+        }
+    }
+
     private fun notif(): android.app.Notification {
         val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -188,7 +218,10 @@ class WakeService : Service() {
         fun start(ctx: Context) {
             try {
                 ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    .putBoolean("on", true).apply()
+                    .putBoolean("on", true)
+                    .putString("state", "on")
+                    .remove("reason")
+                    .apply()
                 val i = Intent(ctx, WakeService::class.java)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                     ctx.startForegroundService(i) else ctx.startService(i)
@@ -215,6 +248,15 @@ class WakeService : Service() {
         fun setReply(ctx: Context, text: String) {
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putString("reply", text.trim()).apply()
+        }
+
+        fun status(ctx: Context): String {
+            val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (!sp.getBoolean("on", false)) {
+                val r = sp.getString("reason", null)
+                return if (sp.getString("state", "") == "unavailable" && r != null) "غير متاح: $r" else "مقفول"
+            }
+            return "شغال — بيسمع «يا بصيرة» على الجهاز"
         }
 
         fun isOn(ctx: Context): Boolean =
