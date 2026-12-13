@@ -490,23 +490,38 @@ class MainActivity : AudioServiceActivity() {
                         result.success(true)
                     }
                     "enroll" -> {
-                        // البصمة اللي السامع بيستخدمها: مقارنة زمنية على نطاقات التردد.
-                        val tpl = KeywordSpot.record(this)
-                        if (tpl == null) result.success(-1) else {
-                            KeywordSpot.save(this, tpl)
-                            // ونفس التسجيل يدّي بصمة مبسطة لزرار «اختبر».
-                            val bands = tpl[0].size
-                            val v = DoubleArray(bands + 1)
-                            for (f in tpl) for (b in 0 until bands) v[b] += f[b]
-                            for (b in 0 until bands) v[b] /= tpl.size.toDouble()
-                            VoicePrint.save(this, v)
-                            result.success(100)
+                        // التسجيل ٢.٥ ثانية: على خيط خلفي، وإلا الشاشة بتقف لحد ما يخلص.
+                        Thread {
+                            val tpl = try {
+                                KeywordSpot.record(this)
+                            } catch (_: Throwable) {
+                                null
+                            }
+                            if (tpl == null) {
+                                result.success(-1)
+                            } else {
+                                KeywordSpot.save(this, tpl)
+                                // ونفس التسجيل يدّي بصمة مبسطة لزرار «اختبر».
+                                try {
+                                    val bands = tpl[0].size
+                                    val v = DoubleArray(bands + 1)
+                                    for (f in tpl) for (b in 0 until bands) v[b] += f[b]
+                                    for (b in 0 until bands) v[b] /= tpl.size.toDouble()
+                                    VoicePrint.save(this, v)
+                                } catch (_: Throwable) {
+                                }
+                                result.success(100)
+                            }
+                        }.start()
+                    }
+                    "testVoice" -> Thread {
+                        val p = try {
+                            VoicePrint.record(this)
+                        } catch (_: Throwable) {
+                            null
                         }
-                    }
-                    "testVoice" -> {
-                        val p = VoicePrint.record(this)
                         result.success(if (p == null) -1 else VoicePrint.score(this, p))
-                    }
+                    }.start()
                     "hasPrint" -> result.success(VoicePrint.hasPrint(this))
                     else -> result.notImplemented()
                 }

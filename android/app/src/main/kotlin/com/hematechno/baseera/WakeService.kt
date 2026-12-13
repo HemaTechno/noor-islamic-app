@@ -28,7 +28,11 @@ import androidx.core.app.NotificationCompat
 class WakeService : Service() {
     private var sr: SpeechRecognizer? = null
     private val THRESHOLD = 62
-    private var running = true
+    @Volatile private var running = true
+    // خيط واحد بس هو اللي بيسجّل. قبل كده listen() كانت بتعيد نفسها كل نص ثانية
+    // وكل نداء بيفتح خيط جديد بيسجّل للأبد — عشرات الـAudioRecord بتتخانق على المايك
+    // والجهاز يتشنّج. ده كان سبب التهنيج.
+    @Volatile private var worker: Thread? = null
     private val main = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -52,6 +56,7 @@ class WakeService : Service() {
 
     override fun onDestroy() {
         running = false
+        worker = null
         main.removeCallbacksAndMessages(null)
         try {
             sr?.destroy()
@@ -74,17 +79,33 @@ class WakeService : Service() {
             markUnavailable("محتاج تسجّل «يا بصيرة» بصوتك من الإعدادات الأول")
             return
         }
-        // بناخد نافذة ٢.٥ ثانية ونقارنها بالكلمة المسجّلة. كله على التليفون.
-        Thread {
+        if (worker?.isAlive == true) return
+        worker = Thread {
+            var misses = 0
             while (running) {
                 val live = KeywordSpot.record(this, 2.5)
                 if (!running) return@Thread
-                if (live != null && live.size > 8) {
-                    val sc = KeywordSpot.score(tpl, live)
-                    if (sc >= THRESHOLD) {
-                        woke()
+                if (live == null || live.size <= 8) {
+                    // المايك مشغول بحاجة تانية أو الصوت مقطوع: نستنى، مش نلف في حلقة سريعة.
+                    misses++
+                    if (misses >= 8) {
+                        // مش بنفضل نتعارك على المايك للأبد: بنقفل ونقول السبب.
+                        main.post {
+                            markUnavailable("المايك مشغول بحاجة تانية — قفل السامع وافتحه تاني")
+                        }
                         return@Thread
                     }
+                    try {
+                        Thread.sleep(if (misses > 2) 900L else 300L)
+                    } catch (_: Throwable) {
+                        return@Thread
+                    }
+                    continue
+                }
+                misses = 0
+                if (KeywordSpot.score(tpl, live) >= THRESHOLD) {
+                    woke()
+                    return@Thread
                 }
                 try {
                     Thread.sleep(120)
@@ -92,8 +113,11 @@ class WakeService : Service() {
                     return@Thread
                 }
             }
-        }.start()
-        main.postDelayed({ if (running) listen() }, 500)
+        }.apply {
+            name = "baseera-wake"
+            isDaemon = true
+            start()
+        }
     }
 
     /** بيرجع true لو سمع الكلمة واتصرف. */
@@ -128,7 +152,10 @@ class WakeService : Service() {
     private fun restart(delayMs: Long) {
         if (!running) return
         main.removeCallbacksAndMessages(null)
-        main.postDelayed({ listen() }, delayMs)
+        main.postDelayed({
+            worker = null
+            listen()
+        }, delayMs)
     }
 
     /** وقّف واقفل، وسجّل السبب عشان الإعدادات تقوله بصراحة. */
