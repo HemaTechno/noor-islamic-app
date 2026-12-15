@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- آيات شاشة الأذان: نصّها مأخوذ حرفيًا من assets/quran.json اللي في التطبيق. -->
+    <string name="adhan_ayah_1">وَٱسْتَعِينُوا۟ بِٱلصَّبْرِ وَٱلصَّلَوٰةِ ۚ وَإِنَّهَا لَكَبِيرَةٌ إِلَّا عَلَى ٱلْخَٰشِعِينَ</string>
+    <string name="adhan_ayah_ref_1">سورة البقرة · آية 45</string>
+    <string name="adhan_ayah_2">يَٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُوا۟ ٱسْتَعِينُوا۟ بِٱلصَّبْرِ وَٱلصَّلَوٰةِ ۚ إِنَّ ٱللَّهَ مَعَ ٱلصَّٰبِرِينَ</string>
+    <string name="adhan_ayah_ref_2">سورة البقرة · آية 153</string>
+    <string name="adhan_ayah_3">إِنَّنِىٓ أَنَا ٱللَّهُ لَآ إِلَٰهَ إِلَّآ أَنَا۠ فَٱعْبُدْنِى وَأَقِمِ ٱلصَّلَوٰةَ لِذِكْرِىٓ</string>
+    <string name="adhan_ayah_ref_3">سورة طه · آية 14</string>
+    <string name="adhan_ayah_4">قَدْ أَفْلَحَ مَن تَزَكَّىٰ</string>
+    <string name="adhan_ayah_ref_4">سورة الأعلى · آية 14</string>
+</resources>

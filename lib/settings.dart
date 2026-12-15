@@ -389,6 +389,17 @@ class SettingsStore {
 
   static void addListener(void Function(Settings) l) => _listeners.add(l);
 
+  /// الترحيل من النسخة القديمة لسه بيجري. لحد ما يخلص ممنوع نحفظ:
+  /// الحفظ في اللحظة دي بيكتب الإعدادات القديمة اللي في الذاكرة فوق اللي الترحيل كتبه،
+  /// وده كان ممكن يضيّع بياناته.
+  static bool migrationPending = false;
+
+  static void notifyAll() {
+    for (final l in List.of(_listeners)) {
+      l(current);
+    }
+  }
+
   static Future<void> load() async {
     final sp = await SharedPreferences.getInstance();
     String? raw;
@@ -414,6 +425,7 @@ class SettingsStore {
   }
 
   static Future<void> save() async {
+    if (migrationPending) return;
     final sp = await SharedPreferences.getInstance();
     final json = jsonEncode(current.toJson());
     try {

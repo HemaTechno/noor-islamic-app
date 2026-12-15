@@ -27,7 +27,6 @@ import androidx.core.app.NotificationCompat
  */
 class WakeService : Service() {
     private var sr: SpeechRecognizer? = null
-    private val THRESHOLD = 62
     @Volatile private var running = true
     // خيط واحد بس هو اللي بيسجّل. قبل كده listen() كانت بتعيد نفسها كل نص ثانية
     // وكل نداء بيفتح خيط جديد بيسجّل للأبد — عشرات الـAudioRecord بتتخانق على المايك
@@ -208,6 +207,11 @@ class WakeService : Service() {
     }
 
     companion object {
+        // ٨٠ مش ٦٢: بالقياس على كلام عربي حقيقي، ٦٢ كان بيقبل ٣ من ٧ جمل تانية غلط.
+        // على ٨٠ الجمل التانية كلها بتترفض، بس ممكن يفوت الكلمة نفسها لو اتقالت بسرعة
+        // مختلفة — الفوت أهون من إنه يفتح التطبيق على كلام عادي.
+        const val THRESHOLD = 80
+
         const val CHANNEL = "baseera_wake"
         const val NOTIF_ID = 7811
         const val ACTION_STOP = "com.hematechno.baseera.WAKE_STOP"
@@ -260,7 +264,7 @@ class WakeService : Service() {
                 }
             }
             if (!hasVoice) return "محتاج تسجيل صوتك الأول"
-            return "شغال — بيسمع «يا بصيرة» على التليفون"
+            return "شغال (تجريبي) — بيحاول يسمع «يا بصيرة»؛ ممكن يفوتها أو يغلط"
         }
 
         fun isOn(ctx: Context): Boolean =

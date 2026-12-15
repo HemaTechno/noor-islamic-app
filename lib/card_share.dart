@@ -19,14 +19,39 @@ Future<Uint8List?> captureCard(GlobalKey key, Color background, {double pixelRat
   final boundary = key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
   if (boundary == null) return null;
   final image = await boundary.toImage(pixelRatio: pixelRatio);
+  final size = Size(image.width.toDouble(), image.height.toDouble());
+  // شريط صغير تحت الصورة فيه حساب التطبيق: أي صورة تتحفظ من التطبيق بيبان عليها.
+  final band = (size.width * 0.055).clamp(34.0, 90.0);
+  final out = Size(size.width, size.height + band);
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
-  final size = Size(image.width.toDouble(), image.height.toDouble());
-  canvas.drawRect(Offset.zero & size, Paint()..color = background);
+  canvas.drawRect(Offset.zero & out, Paint()..color = background);
   canvas.drawImage(image, Offset.zero, Paint());
-  final flat = await recorder.endRecording().toImage(image.width, image.height);
+  paintHandle(canvas, out, band);
+  final flat = await recorder.endRecording().toImage(out.width.round(), out.height.round());
   final data = await flat.toByteData(format: ui.ImageByteFormat.png);
   return data?.buffer.asUint8List();
+}
+
+/// حساب التطبيق اللي بيتكتب تحت أي صورة تتحفظ من التطبيق.
+const String appHandle = '@basira.media';
+
+/// بيرسم شريط الهاندل تحت الصورة. منفصل عشان يتختبر لوحده من غير ودجت.
+void paintHandle(Canvas canvas, Size out, double band) {
+  final tp = TextPainter(
+    text: TextSpan(
+      text: appHandle,
+      style: TextStyle(
+        color: const Color(0xFFD9B36A),
+        fontSize: band * 0.46,
+        fontFamily: 'Roboto',
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.6,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  tp.paint(canvas, Offset((out.width - tp.width) / 2, out.height - band + (band - tp.height) / 2));
 }
 
 /// Puts the picture in the phone's gallery.

@@ -214,10 +214,14 @@ object PrayerNotif {
                     m.createNotificationChannel(ch)
                 }
             }
+            // شاشة الأذان النيتف، مش التطبيق: التليفون المقفول كان بيفتح التطبيق كله.
             val full = PendingIntent.getActivity(
                 ctx,
                 830,
-                Intent(ctx, MainActivity::class.java).putExtra("adhanOpen", 1),
+                Intent(ctx, AdhanAlarmActivity::class.java)
+                    .putExtra("prayer", prayer)
+                    .putExtra("kind", "adhan")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val title = if (prayer.isEmpty() || prayer == "test") "الأذان" else "حان الآن وقت صلاة ${WidgetData.label(prayer)}"
@@ -251,7 +255,10 @@ object PrayerNotif {
             val full = PendingIntent.getActivity(
                 ctx,
                 831,
-                Intent(ctx, MainActivity::class.java).putExtra("iqamaOpen", 1),
+                Intent(ctx, AdhanAlarmActivity::class.java)
+                    .putExtra("prayer", prayer)
+                    .putExtra("kind", "iqama")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val stop = PendingIntent.getService(

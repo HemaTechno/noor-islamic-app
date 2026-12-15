@@ -8,10 +8,10 @@
     android:layout_height="match_parent">
 
     <ImageView
+        android:id="@+id/w_card"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_margin="2dp"
-        android:background="@drawable/roofa_card"
         android:contentDescription="@null" />
 
     <LinearLayout
@@ -61,18 +61,14 @@
                 android:background="@drawable/roofa_fade"
                 android:contentDescription="@null" />
 
-            <TextView
+            <ImageView
                 android:id="@+id/w_day"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom|center_horizontal"
-                android:fontFamily="@font/day_face"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:scaleX="1.12"
-                android:textColor="#FFFFFF"
-                android:textSize="38sp" />
+                android:adjustViewBounds="true"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter" />
         </FrameLayout>
 
         <LinearLayout

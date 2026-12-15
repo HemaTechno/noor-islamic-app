@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -8,6 +9,7 @@ import 'package:hijri/hijri_calendar.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'card_share.dart';
 import 'icons.dart';
 import 'prayer.dart';
 import 'theme.dart';
@@ -51,19 +53,40 @@ class CardShareButton extends StatefulWidget {
 class _CardShareButtonState extends State<CardShareButton> {
   bool _busy = false;
 
+  /// حفظ مباشر في معرض الصور، من غير شيت مشاركة.
+  Future<void> _save() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final bytes = await captureCard(widget.boundaryKey, widget.t.card);
+      if (bytes == null) return;
+      final ok = await saveImageToGallery(
+        bytes,
+        '${widget.filePrefix}-${clockNow().millisecondsSinceEpoch}',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text(ok ? 'اتحفظت في معرض الصور' : 'مقدرتش أحفظ الصورة'),
+        ),
+      );
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _share() async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final boundary =
-          widget.boundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-      if (boundary == null) return;
-      final image = await boundary.toImage(pixelRatio: 3);
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (bytes == null) return;
+      // من نفس مسار الحفظ: الصورة اللي بتتشارك بتحمل شريط @basira.media زي اللي بتتحفظ.
+      final png = await captureCard(widget.boundaryKey, widget.t.card);
+      if (png == null) return;
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/${widget.filePrefix}-${clockNow().millisecondsSinceEpoch}.png');
-      await file.writeAsBytes(bytes.buffer.asUint8List());
+      await file.writeAsBytes(png);
       await SharePlus.instance.share(ShareParams(
         files: [XFile(file.path)],
         text: widget.text,
@@ -78,27 +101,34 @@ class _CardShareButtonState extends State<CardShareButton> {
   @override
   Widget build(BuildContext context) {
     final t = widget.t;
+    Widget pill(String icon, String label, VoidCallback onTap) => GestureDetector(
+          onTap: _busy ? null : onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            decoration: BoxDecoration(
+              color: t.glass,
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: t.glassBorder),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppIcon(icon, size: 16, color: t.gold),
+                const SizedBox(width: 8),
+                Text(_busy ? '…' : label, style: TextStyle(color: t.text, fontSize: 13.5)),
+              ],
+            ),
+          ),
+        );
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: GestureDetector(
-        onTap: _share,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-          decoration: BoxDecoration(
-            color: t.glass,
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: t.glassBorder),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppIcon('share', size: 16, color: t.gold),
-              const SizedBox(width: 10),
-              Text(_busy ? 'بجهّز الصورة…' : 'شارك الكارت',
-                  style: TextStyle(color: t.text, fontSize: 13.5)),
-            ],
-          ),
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          pill('download', 'حفظ الصورة', _save),
+          const SizedBox(width: 8),
+          pill('share', 'شارك', _share),
+        ],
       ),
     );
   }

@@ -148,7 +148,13 @@ class AdhanService : Service() {
             }
             ACTION_VOLUME -> {
                 target = (intent.getIntExtra("pct", 80).coerceIn(0, 100)) / 100f
-                mp?.let { if (it.isPlaying) it.setVolume(target, target) }
+                mp?.let {
+                    if (it.isPlaying) {
+                        it.setVolume(target, target)
+                        // المعزّز كمان يتغيّر مع الشريط، وإلا الجهارة تفضل على القيمة القديمة.
+                        boost(it.audioSessionId, target)
+                    }
+                }
                 return START_NOT_STICKY
             }
         }
@@ -187,6 +193,7 @@ class AdhanService : Service() {
         )
         val fade = fadeOn(this)
         if (fade) p.setVolume(0f, 0f) else p.setVolume(target, target)
+        // target نفسه محسوب من AdhanGain.playerVolume، فمستوى المستخدم هو الأساس.
         p.setOnCompletionListener {
             silence()
             stopSelf()
@@ -199,6 +206,10 @@ class AdhanService : Service() {
         try {
             p.start()
             sounding = true
+            // لو الجهاز مش بيدعم المعزّز، بنسيب مستوى المستخدم زي ما هو (target) —
+            // ممنوع نرفعه لأقصى حاجة، لأن اللي ظابط الصوت على ٣٠٪ مش عايز ١٠٠٪.
+            boost(p.audioSessionId, target)
+            watchVolume()
         } catch (_: Throwable) {
             silence()
             stopSelf()
@@ -220,7 +231,62 @@ class AdhanService : Service() {
         }, PREVIEW_MS)
     }
 
+    /**
+     * زرار الصوت بيكتم الأذان حتى لو شاشة الأذان مش ظاهرة (التطبيق في الخلفية أو الشاشة اتقفلت).
+     * بنراقب تغيّر مستوى صوت المنبه/الوسائط: أول تغيير والأذان شغال = وقّف.
+     */
+    private var volWatcher: android.database.ContentObserver? = null
+
+    private fun watchVolume() {
+        if (volWatcher != null) return
+        val obs = object : android.database.ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean, uri: android.net.Uri?) {
+                val path = uri?.path ?: ""
+                if (!path.contains("volume_alarm") && !path.contains("volume_music")) return
+                if (sounding) {
+                    silence()
+                    stopSelf()
+                }
+            }
+        }
+        try {
+            contentResolver.registerContentObserver(
+                android.provider.Settings.System.CONTENT_URI, true, obs
+            )
+            volWatcher = obs
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** معزّز صوت: بيرفع الأذان والإقامة جوّه التطبيق من غير ما نلمس مستوى صوت الموبايل. */
+    private var enhancer: android.media.audiofx.LoudnessEnhancer? = null
+
+    /** بيرجع true لو المعزّز اشتغل فعلًا. */
+    private fun boost(session: Int, level: Float): Boolean {
+        if (session == 0) return false
+        return try {
+            val le = enhancer ?: android.media.audiofx.LoudnessEnhancer(session).also { enhancer = it }
+            // ١٠ ديشبل أقصى حاجة، وبتقل مع مستوى الإعداد (٨٠٪ = ٨ ديشبل).
+            le.setTargetGain(AdhanGain.targetGainMb(level))
+            le.enabled = true
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     private fun silence() {
+        try {
+            enhancer?.enabled = false
+            enhancer?.release()
+        } catch (_: Throwable) {
+        }
+        enhancer = null
+        try {
+            volWatcher?.let { contentResolver.unregisterContentObserver(it) }
+        } catch (_: Throwable) {
+        }
+        volWatcher = null
         sounding = false
         handler.removeCallbacksAndMessages(null)
         mp?.let {

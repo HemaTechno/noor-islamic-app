@@ -1,5 +1,6 @@
 package com.hematechno.baseera
 
+import android.app.WallpaperManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -1327,9 +1328,15 @@ object Widgets {
         hijriLine(d).orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
         rv.setTextViewText(R.id.w_top, parts.joinToString("  ·  "))
 
-        val days = arrayOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
+        // كلمات الأيام محروقة PNG: أبيض + تشكيل رمادي + كشيدة معتدلة (RemoteViews مش بيدعم طبقتين)
+        val dayArt = intArrayOf(
+            R.drawable.roofa_day_ahad, R.drawable.roofa_day_ithnayn, R.drawable.roofa_day_thalatha,
+            R.drawable.roofa_day_arbia, R.drawable.roofa_day_khamis, R.drawable.roofa_day_juma,
+            R.drawable.roofa_day_sabt
+        )
         val dow = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
-        rv.setTextViewText(R.id.w_day, days[(dow - 1).coerceIn(0, 6)])
+        rv.setImageViewResource(R.id.w_day, dayArt[(dow - 1).coerceIn(0, 6)])
+        rv.setImageViewBitmap(R.id.w_card, roofaCardBitmap(ctx))
 
         val keys = arrayOf("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")
         val names = intArrayOf(R.id.w_name1, R.id.w_name2, R.id.w_name3, R.id.w_name4, R.id.w_name5, R.id.w_name6)
@@ -1402,6 +1409,45 @@ class PrayerWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
         mgr.updateAppWidget(ids, Widgets.buildPrayer(context))
     }
+}
+
+
+/** سكریم البطاقة بيتكيّف مع سطوع ورق الحائط: فاتح = طبقة أقوى، غامق = طبقة خفيفة فتبان النقشة. */
+private fun roofaCardBitmap(ctx: Context, w: Int = 480, h: Int = 256): Bitmap {
+    var lum = 40.0
+    try {
+        val wp = WallpaperManager.getInstance(ctx).drawable
+        if (wp != null) {
+            val small = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+            val cv = Canvas(small)
+            cv.drawBitmap(wp, null, android.graphics.Rect(0, 0, 8, 8), Paint().apply { isFilterBitmap = true })
+            var sum = 0.0
+            for (y in 0 until 8) for (x in 0 until 8) {
+                val c = small.getPixel(x, y)
+                sum += 0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)
+            }
+            lum = (sum / 64.0).coerceIn(1.0, 255.0)
+            small.recycle()
+        }
+    } catch (e: Throwable) { }
+    val alpha = (1.0 - 56.0 / lum).coerceIn(0.28, 0.78)
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val r = 26f * w / 320f
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    p.shader = android.graphics.LinearGradient(
+        0f, 0f, 0f, h.toFloat(),
+        Color.argb((alpha * 255).toInt(), 4, 6, 9),
+        Color.argb((alpha * 0.82 * 255).toInt(), 4, 6, 9),
+        android.graphics.Shader.TileMode.CLAMP
+    )
+    c.drawRoundRect(android.graphics.RectF(1f, 1f, w - 1f, h - 1f), r, r, p)
+    val s = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = w / 320f * 1.5f
+        color = Color.argb(95, 255, 255, 255)
+    }
+    c.drawRoundRect(android.graphics.RectF(1f, 1f, w - 1f, h - 1f), r, r, s)
+    return bmp
 }
 
 class RoofaWidgetProvider : AppWidgetProvider() {

@@ -33,7 +33,9 @@ object KeywordSpot {
     private val freqs = IntArray(BANDS) { 120 + it * 280 } // ١٢٠Hz → ٣.٨ك
 
     /** نطاقات الطاقة لكل إطار، مطبّعة (٠-١). */
-    fun frames(pcm: ShortArray, len: Int): Array<DoubleArray> {
+    fun frames(pcm: ShortArray, lenIn: Int): Array<DoubleArray> {
+        // لو الرقم أكبر من اللي في البافر، نقصّه بدل ما نقرا بره الحدود.
+        val len = min(lenIn, pcm.size)
         val count = max(0, (len - FRAME) / HOP + 1)
         val out = Array(count) { DoubleArray(BANDS) }
         for (f in 0 until count) {
@@ -155,11 +157,19 @@ object KeywordSpot {
         }
     }
 
-    /** ٠-١٠٠: قد إيه النافذة قريبة من الكلمة المسجّلة. أعلى = أقرب. */
+    /**
+     * ٠-١٠٠: قد إيه النافذة قريبة من الكلمة المسجّلة. أعلى = أقرب.
+     *
+     * المقياس ده اتظبط على قياسات فعلية (اختبارات JVM على نغمات وضوضاء):
+     * نفس التسجيل ٠٫٠٠٠، نفس النغمة بسرعة مختلفة ٠٫٠٢٧، نغمة تانية ٠٫٠٥،
+     * ضوضاء ٠٫٠٧. قبل كده كان المقام ٠٫٥٥ فكانت كل حاجة بتطلع ١٠٠ (يعني
+     * الكاشف كان هيصحى على أي صوت). دلوقتي ٠٫٠٦ هي المدى الفعلي.
+     */
+    const val DIST_FULL = 0.06
+
     fun score(tpl: Array<DoubleArray>, live: Array<DoubleArray>): Int {
         val d = distance(tpl, live)
-        // المسافة العملية بين ٠.٢ و٠.٩؛ بنقلبها لنسبة.
-        val s = ((0.85 - d) / 0.55 * 100.0).coerceIn(0.0, 100.0)
-        return s.toInt()
+        val s = (1.0 - d / DIST_FULL) * 100.0
+        return s.coerceIn(0.0, 100.0).toInt()
     }
 }

@@ -31,8 +31,7 @@ class Voice(private val activity: Activity) {
     var onLevel: ((Float) -> Unit)? = null
     private var lastLevel = 0L
     private var pending: MethodChannel.Result? = null
-    /// جرّبنا النسخة الأونلاين بعد ما الأوفلاين قال إن حزمة العربي ناقصة؟
-    private var triedOnline = false
+
     private val main = Handler(Looper.getMainLooper())
     private var done = false
 
@@ -72,8 +71,7 @@ class Voice(private val activity: Activity) {
         }
         pending = result
         done = false
-        triedOnline = false
-        main.post { start(offline = true) }
+        main.post { start() }
     }
 
     private fun finish(map: Map<String, Any?>) {
@@ -89,21 +87,18 @@ class Voice(private val activity: Activity) {
         r?.success(map)
     }
 
-    private fun start(offline: Boolean = true) {
-        // محرّك الجهاز لو موجود (الصوت مايطلعش)، وإلا المحرّك العادي — والشاشة مفتوحة
-        // وده بإذنه هو، فمفيش حاجة بتتسمع في الخلفية.
+    private fun start() {
+        // محرّك الجهاز بس. المحرّك العادي ممكن يبعت الصوت لجوجل، والقاعدة إن صوت
+        // المستخدم مايطلعش من التليفون — فلو مفيش محرّك أوفلاين بنقولها صريحة
+        // بدل ما نستخدم مسار شبكة من غير ما نقول.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            finish(mapOf("error" to "no_offline"))
+            return
+        }
         val engine = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                try {
-                    SpeechRecognizer.createOnDeviceSpeechRecognizer(activity)
-                } catch (_: Throwable) {
-                    SpeechRecognizer.createSpeechRecognizer(activity)
-                }
-            } else {
-                SpeechRecognizer.createSpeechRecognizer(activity)
-            }
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(activity)
         } catch (e: Throwable) {
-            finish(mapOf("error" to "unavailable"))
+            finish(mapOf("error" to "no_offline"))
             return
         }
         sr = engine
@@ -115,7 +110,7 @@ class Voice(private val activity: Activity) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
             // الأول أوفلاين (الصوت مايطلعش من التليفون). لو حزمة العربي مش متنزّلة،
             // بنعيد المحاولة أونلاين مرة واحدة بدل ما الزرار يفضل ميت.
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, offline)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             // وقت أطول للكلام: الأمر «شغّل سورة الكهف» مش كلمة واحدة.
@@ -145,19 +140,8 @@ class Voice(private val activity: Activity) {
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onError(error: Int) {
-                val code = codeFor(error)
-                // حزمة العربي مش متنزّلة؟ نجرب أونلاين مرة واحدة قبل ما نقول إنه فشل.
-                if (code == "no_pack" && !triedOnline) {
-                    triedOnline = true
-                    try {
-                        engine.destroy()
-                    } catch (_: Throwable) {
-                    }
-                    sr = null
-                    main.postDelayed({ start(offline = false) }, 200)
-                    return
-                }
-                finish(mapOf("error" to code))
+                // مفيش أي إعادة محاولة على الشبكة: الخطأ بيتقال زي ما هو.
+                finish(mapOf("error" to codeFor(error)))
             }
 
             override fun onResults(results: Bundle?) {
@@ -168,7 +152,7 @@ class Voice(private val activity: Activity) {
                 if (text.isEmpty()) {
                     finish(mapOf("error" to "nothing"))
                 } else {
-                    finish(mapOf("text" to text, "all" to list, "online" to !offline))
+                    finish(mapOf("text" to text, "all" to list, "online" to false))
                 }
             }
         })

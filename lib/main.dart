@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_icon.dart';
+import 'boot.dart';
 import 'location.dart';
 import 'rn_migrate.dart';
 import 'player.dart';
@@ -46,33 +47,39 @@ Future<void> main() async {
   // Nothing here may take the app down: a storage or plugin failure still opens the app.
   // First run over the old React Native app: bring his settings, wird and favourites across.
   try {
-    if (await isFreshInstall()) {
-      final moved = await migrateFromRn();
-      if (moved > 0) debugPrint('migrated $moved entries from the old app');
+    if (await isFreshInstall().timeout(bootLimit, onTimeout: () => false)) {
+      // الترحيل بيسبق قراءة الإعدادات. لو خد أكتر من السقف بنكمّل فتح التطبيق،
+      // بس بنقفل الحفظ لحد ما يخلص، وبعدها بنعيد القراءة — من غير كده الترحيل
+      // المتأخر كان ممكن يكتب فوق إعدادات الذاكرة، أو حفظ من الشاشة يكتب فوقه.
+      SettingsStore.migrationPending = true;
+      final job = migrateFromRn();
+      final moved = await job.timeout(bootLimit, onTimeout: () => -1);
+      if (moved >= 0) {
+        SettingsStore.migrationPending = false;
+        if (moved > 0) debugPrint('migrated $moved entries from the old app');
+      } else {
+        job.then((n) async {
+          SettingsStore.migrationPending = false;
+          await SettingsStore.load();
+          SettingsStore.notifyAll();
+          if (n > 0) debugPrint('migrated late $n entries');
+        }).catchError((Object e) {
+          SettingsStore.migrationPending = false;
+          debugPrint('migrate late: $e');
+        });
+      }
     }
   } catch (e) {
     debugPrint('migrate: $e');
   }
-  try {
-    await SettingsStore.load();
-  } catch (e) {
-    debugPrint('settings: $e');
-  }
-  try {
-    await Loc.load();
-  } catch (e) {
-    debugPrint('loc: $e');
-  }
-  try {
-    await initQuranPlayer();
-  } catch (e) {
-    debugPrint('player: $e');
-  }
-  try {
-    await Notify.init();
-  } catch (e) {
-    debugPrint('notify: $e');
-  }
+  // الأربعة دول مستقلين عن بعض: بيشتغلوا مع بعض، كل واحد بسقفه، فأسوأ حالة
+  // أربع ثواني مش عشرين.
+  await bootSteps([
+    SettingsStore.load,
+    Loc.load,
+    initQuranPlayer,
+    Notify.init,
+  ]);
   ErrorWidget.builder = (d) => _Crash(message: d.exceptionAsString());
   runApp(const BaseeraApp());
 }

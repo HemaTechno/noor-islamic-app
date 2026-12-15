@@ -39,11 +39,29 @@ class _VoiceSheetState<T> extends State<VoiceSheet<T>> {
   bool _busy = true;
   String? _error;
   String? _heard;
+  final _typed = TextEditingController();
+  bool _typing = false;
 
   @override
   void initState() {
     super.initState();
     _run();
+  }
+
+  /// لو المايك مش شغال على التليفون، يكتب الأمر بإيده ويوصل لنفس النتيجة.
+  /// ده مش بديل عن التعرّف، بس بيخلي الشاشة مفيدة بدل ما تفضل ميتة.
+  void _submitTyped(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) return;
+    final target = widget.parse(text);
+    if (target == null) {
+      setState(() {
+        _heard = text;
+        _error = 'understood';
+      });
+      return;
+    }
+    Navigator.of(context).pop(target);
   }
 
   Future<void> _run() async {
@@ -83,6 +101,9 @@ class _VoiceSheetState<T> extends State<VoiceSheet<T>> {
         return 'مسمعتش حاجة. قرّب المايك وجرّب تاني.';
       case 'unavailable':
         return 'التعرّف على الكلام مش متاح على التليفون ده.\n(كود: unavailable)';
+      case 'no_offline':
+        return 'مفيش تعرّف كلام أوفلاين على التليفون ده، والتطبيق مش بيرفع صوتك لأي سيرفر.\n'
+            'اكتب الأمر تحت بدل ما تقوله.';
       case 'busy':
         return 'المايك مشغول. جرّب تاني بعد لحظة.';
       case 'understood':
@@ -92,6 +113,12 @@ class _VoiceSheetState<T> extends State<VoiceSheet<T>> {
       default:
         return 'حصلت مشكلة في المايك. جرّب تاني.\n(كود: $_error)';
     }
+  }
+
+  @override
+  void dispose() {
+    _typed.dispose();
+    super.dispose();
   }
 
   @override
@@ -157,6 +184,41 @@ class _VoiceSheetState<T> extends State<VoiceSheet<T>> {
             Text(widget.hint,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.6)),
+            const SizedBox(height: 10),
+            if (_typing)
+              Container(
+                decoration: BoxDecoration(
+                  color: t.glass,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: t.glassBorder),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: TextField(
+                  controller: _typed,
+                  autofocus: true,
+                  textAlign: TextAlign.right,
+                  textInputAction: TextInputAction.go,
+                  style: TextStyle(color: t.text, fontSize: 14),
+                  decoration: InputDecoration(
+                    border: InputBorder.none,
+                    hintText: 'اكتب اسم السورة أو رقم الصفحة',
+                    hintStyle: TextStyle(color: t.muted, fontSize: 13),
+                  ),
+                  onSubmitted: _submitTyped,
+                ),
+              )
+            else
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _typing = true),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text('المايك مش شغال؟ اكتب الأمر بدل ما تقوله',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          color: t.gold, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                ),
+              ),
             if (!_busy) ...[
               const SizedBox(height: 14),
               Row(

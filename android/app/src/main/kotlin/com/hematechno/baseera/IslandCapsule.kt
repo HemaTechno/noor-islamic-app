@@ -96,7 +96,8 @@ class IslandCapsuleService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_DHIKR -> {
-                prefs.edit().putBoolean("on", true).apply()
+                // الذكر مابيشغّلش كبسولة الصلاة: قبل كده كان بيكتب "on" = true، فأول ذكر
+                // كان بيفتح كبسولة الصلاة للأبد حتى لو المستخدم قافلها.
                 onDhikr(intent.getStringExtra("text") ?: "")
                 return START_STICKY
             }
@@ -381,7 +382,13 @@ class IslandCapsuleService : Service() {
             .translationY(-dp(72).toFloat()).alpha(0f)
             .setDuration(OUT_MS)
             .setInterpolator(DecelerateInterpolator())
-            .withEndAction { hide() }
+            .withEndAction {
+                hide()
+                // لو الكبسولة نفسها مقفولة، الخدمة تقف بعد ما الذكر ينزل.
+                val on = getSharedPreferences("baseera_capsule", Context.MODE_PRIVATE)
+                    .getBoolean("on", false)
+                if (!on) stopSelf()
+            }
             .start()
     }
 
