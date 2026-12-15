@@ -182,14 +182,16 @@ class QuranPlayer extends BaseAudioHandler {
   Future<void> playTracks({
     required String album,
     required String artist,
-    required List<({String id, String title, String url})> tracks,
+    required List<({String id, String title, String url, String? path})> tracks,
     int startIndex = 0,
   }) async {
     if (tracks.isEmpty) return;
     final items = <MediaItem>[];
     final sources = <AudioSource>[];
     for (final t in tracks) {
-      sources.add(AudioSource.uri(Uri.parse(t.url)));
+      // لو المقطع متزلّل بنشغّله من التليفون، وإلا بنبثّه.
+      final local = t.path;
+      sources.add(local != null ? AudioSource.file(local) : AudioSource.uri(Uri.parse(t.url)));
       items.add(MediaItem(
         id: t.id,
         album: album,

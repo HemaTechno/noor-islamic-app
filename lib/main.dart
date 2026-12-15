@@ -13,6 +13,8 @@ import 'player.dart';
 import 'notifications.dart';
 import 'adhan_sound.dart';
 import 'island.dart';
+import 'assistant.dart';
+import 'capsule.dart';
 import 'tafsir.dart';
 import 'power.dart';
 import 'perm_sheet.dart';
@@ -31,7 +33,6 @@ import 'splash.dart';
 import 'theme.dart';
 import 'util.dart';
 import 'widget_bridge.dart';
-import 'capsule.dart';
 import 'reminders_plan.dart';
 import 'widgets.dart';
 
@@ -189,6 +190,18 @@ class _BaseeraAppState extends State<BaseeraApp> {
         if (mounted) setState(() => _permOk = n && e && p);
       } catch (_) {}
     }
+    // المساعد الصوتي «يا بصيرة» والجزيرة (كبسولة الصلاة فوق الشاشة) اتشالوا من التطبيق:
+    // نقفلهم مرة واحدة لو كانوا مفتوحين من نسخة قديمة، ونوقف خدماتهم.
+    try {
+      final s = SettingsStore.current;
+      if (s.wakeOn || s.capsule) {
+        s.wakeOn = false;
+        s.capsule = false;
+        SettingsStore.save();
+      }
+      await wakeSet(false);
+      await capsuleStop();
+    } catch (_) {}
     // The dhikr pill lives in a native alarm, so it has to be armed again on every launch.
     try {
       if (SettingsStore.current.islandOn) {
