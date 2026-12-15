@@ -14,6 +14,7 @@ import 'prayer.dart';
 import 'util.dart';
 import 'settings.dart' hide fardKeys;
 import './clock.dart';
+import 'ayah_of_day.dart';
 
 /// The home-screen widgets are native RemoteViews: they cannot run Dart, so the app keeps one
 /// JSON blob in shared preferences (key `widget-v1`) and asks the launcher to redraw after it
