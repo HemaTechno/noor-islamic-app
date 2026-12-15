@@ -75,8 +75,6 @@ class WidgetCfg {
   bool roofaCard;
   int roofaRadius;
   String roofaInk;      // auto | white | dark
-  /// صحاب الاستريك: كل عنصر «الاسم|أيام-أفضل».
-  List<String> streakFriends;
 
   WidgetCfg({
     this.bg = '#0F1D3A',
@@ -112,9 +110,7 @@ class WidgetCfg {
     this.roofaCard = false,
     this.roofaRadius = 26,
     this.roofaInk = 'auto',
-    List<String>? streakFriends,
-  }) : streakFriends = streakFriends ?? <String>[],
-       rowOn = rowOn ?? {'fajr': true, 'dhuhr': true, 'asr': true, 'maghrib': true, 'isha': true};
+  }) : rowOn = rowOn ?? {'fajr': true, 'dhuhr': true, 'asr': true, 'maghrib': true, 'isha': true};
 
   Map<String, dynamic> toJson() => {
         'bg': bg, 'alpha': alpha, 'radius': radius, 'text': text, 'accent': accent,
@@ -126,7 +122,7 @@ class WidgetCfg {
         'markBg': markBg, 'markRadius': markRadius, 'showDay': showDay, 'rowOn': rowOn,
         'roofaDay': roofaDay, 'roofaPrayer': roofaPrayer, 'roofaTop': roofaTop,
         'roofaAccent': roofaAccent, 'roofaCard': roofaCard, 'roofaRadius': roofaRadius,
-        'roofaInk': roofaInk, 'streakFriends': streakFriends,
+        'roofaInk': roofaInk,
       };
 
   factory WidgetCfg.fromJson(Map<String, dynamic> j) {
@@ -164,9 +160,6 @@ class WidgetCfg {
       roofaCard: _b(j['roofaCard'], d.roofaCard),
       roofaRadius: _i(j['roofaRadius'], d.roofaRadius),
       roofaInk: _s(j['roofaInk'], d.roofaInk),
-      streakFriends: (j['streakFriends'] is List)
-          ? [for (final e in (j['streakFriends'] as List)) '$e']
-          : <String>[],
       rowOn: j['rowOn'] is Map
           ? {
               for (final k in fardKeys)
@@ -309,6 +302,8 @@ class Settings {
   int capsuleTint = 0;
   /// «يا بصيرة» اللي بيسمع في الخلفية.
   bool wakeOn = false;
+  /// صحاب الاستريك: كل عنصر «الاسم|أيام-أفضل».
+  List<String> streakFriends = [];
   int islandMin = 30;
   bool iqamaOn = true;
   Map<String, int> iqamaMins = {'fajr': 20, 'dhuhr': 15, 'asr': 15, 'maghrib': 10, 'isha': 15};
@@ -332,7 +327,7 @@ class Settings {
         'theme': theme, 'homeShape': homeShape, 'iconMode': iconMode,
         'customSounds': [for (final c in customSounds) c.toJson()],
         'method': method, 'madhab': madhab, 'adjust': adjust, 'alert': alert, 'sound': sound,
-        'preMin': preMin, 'adhanVol': adhanVol, 'adhanFade': adhanFade, 'iqamaSound': iqamaSound, 'iqamaTone': iqamaTone, 'islandOn': islandOn, 'capsule': capsule, 'capsuleTint': capsuleTint, 'wakeOn': wakeOn, 'islandMin': islandMin, 'iqamaOn': iqamaOn, 'iqamaMins': iqamaMins,
+        'preMin': preMin, 'adhanVol': adhanVol, 'adhanFade': adhanFade, 'iqamaSound': iqamaSound, 'iqamaTone': iqamaTone, 'islandOn': islandOn, 'capsule': capsule, 'capsuleTint': capsuleTint, 'wakeOn': wakeOn, 'streakFriends': streakFriends, 'islandMin': islandMin, 'iqamaOn': iqamaOn, 'iqamaMins': iqamaMins,
         'statusNotif': statusNotif, 'alertsOn': alertsOn, 'doneSound': doneSound, 'cityLang': cityLang,
         'lock': lock, 'lockMin': lockMin, 'lockSnooze': lockSnooze,
         'dhikrAudio': [for (final d in dhikrAudio) d.toJson()],
@@ -378,6 +373,9 @@ class Settings {
     s.capsule = _b(j['capsule'], d.capsule);
     s.capsuleTint = _i(j['capsuleTint'], d.capsuleTint);
     s.wakeOn = _b(j['wakeOn'], d.wakeOn);
+    s.streakFriends = (j['streakFriends'] is List)
+        ? [for (final e in (j['streakFriends'] as List)) '$e']
+        : <String>[];
     s.islandMin = _i(j['islandMin'], d.islandMin);
     s.iqamaOn = _b(j['iqamaOn'], d.iqamaOn);
     if (j['iqamaMins'] is Map) {
