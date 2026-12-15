@@ -40,7 +40,8 @@ const _tabs = <({String id, String label, String icon})>[
   (id: 'widget', label: 'الويدجت', icon: 'grid'),
   (id: 'alerts', label: 'الأذان', icon: 'volume'),
   (id: 'times', label: 'المواقيت', icon: 'clock'),
-  (id: 'more', label: 'معلومات', icon: 'info'),
+  (id: 'adhkar', label: 'الأذكار', icon: 'sparkles'),
+  (id: 'more', label: 'التشغيل', icon: 'lock'),
 ];
 
 const _adhans = <({String id, String label})>[
@@ -51,8 +52,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.28';
-const String appBuild = '300';
+const String appVersion = '0.9.35';
+const String appBuild = '307';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -202,7 +203,7 @@ class _SettingsViewState extends State<SettingsView> {
             20,
             topPad(context) + ds.bar + 34,
             20,
-            150,
+            210,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -227,6 +228,7 @@ class _SettingsViewState extends State<SettingsView> {
                 'alerts' => _alerts(t),
                 'widget' => _widget(t),
                 'times' => _times(t),
+                'adhkar' => _adhkar(t),
                 'more' => _more(t),
                 _ => _look(t),
               },
@@ -339,6 +341,27 @@ class _SettingsViewState extends State<SettingsView> {
           ],
         ),
       ),
+      Section('شكل الشاشة الرئيسية', icon: 'grid', t: t),
+      Glass(
+        t: t,
+        child: Column(
+          children: [
+            for (final sh in homeShapes)
+              _radioRow(
+                t,
+                st.homeShape == sh.id,
+                sh.name,
+                sh.sub,
+                () => _commit((s) => s.homeShape = sh.id),
+              ),
+            Text(
+              'الشكل بيتغيّر على طول، واللون اللي فوق بيفضل زي ما هو. الاختيار بيتحفظ مع باقي إعداداتك.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 12, height: 1.7),
+            ),
+          ],
+        ),
+      ),
       Section('أيقونة التطبيق', icon: 'sparkles', t: t),
       Glass(
         t: t,
@@ -377,27 +400,6 @@ class _SettingsViewState extends State<SettingsView> {
           ],
         ),
       ),
-      Section('شكل الشاشة الرئيسية', icon: 'grid', t: t),
-      Glass(
-        t: t,
-        child: Column(
-          children: [
-            for (final sh in homeShapes)
-              _radioRow(
-                t,
-                st.homeShape == sh.id,
-                sh.name,
-                sh.sub,
-                () => _commit((s) => s.homeShape = sh.id),
-              ),
-            Text(
-              'الشكل بيتغيّر على طول، واللون اللي فوق بيفضل زي ما هو. الاختيار بيتحفظ مع باقي إعداداتك.',
-              textAlign: TextAlign.right,
-              style: TextStyle(color: t.muted, fontSize: 12, height: 1.7),
-            ),
-          ],
-        ),
-      ),
     ];
   }
 
@@ -405,86 +407,6 @@ class _SettingsViewState extends State<SettingsView> {
   List<Widget> _alerts(AppTheme t) {
     final st = SettingsStore.current;
     return [
-      Section('الأذونات', icon: 'lock', t: t),
-      Glass(
-        t: t,
-        onTap: () => Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => AlarmDoctorScreen(t: t))),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
-          child: Row(
-            children: [
-              Container(
-                width: 26,
-                height: 26,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: t.gold.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: AppIcon('clock', size: 14, color: t.gold),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'تشخيص الأذان',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        color: t.text,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'المنبهات المسجّلة في النظام ووقتها، وحالة كل إذن، وتجربة أذان بعد دقيقتين',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        color: t.muted,
-                        fontSize: 11.5,
-                        height: 1.6,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              AppIcon('chevL', size: 15, color: t.muted),
-            ],
-          ),
-        ),
-      ),
-      Glass(
-        t: t,
-        child: Column(
-          children: [
-            _permRow(
-              t,
-              'إشعارات الموبايل',
-              'من غيرها مفيش أذان ولا إقامة ولا إشعار للتلاوة، حتى لو الصوت نفسه شغال.',
-              _notifOk,
-              () => Notify.askPermission(),
-            ),
-            _permRow(
-              t,
-              'منبهات دقيقة',
-              'من غيرها أندرويد بيأخر إشعار الأذان دقيقة أو دقيقتين عشان البطارية.',
-              _exactOk,
-              () => Notify.askExact(),
-            ),
-            _permRow(
-              t,
-              'الشغل في الخلفية',
-              'عشان الأذان والتلاوة ما يتقطعوش لما الشاشة تقفل أو التطبيق يتقفل.',
-              _powerOk,
-              () => requestPowerExemption(),
-            ),
-          ],
-        ),
-      ),
       Section('التنبيهات والأذان', icon: 'volume', t: t),
       Glass(
         t: t,
@@ -509,7 +431,8 @@ class _SettingsViewState extends State<SettingsView> {
               onChange: (v) => _commit((s) => s.statusNotif = v),
             ),
             ToggleRow(
-              label: 'تذكير كل ٥ دقائق لحد ما تسجّل الصلاة',
+              // الكود بيذكّر كل ١٥ دقيقة (قرار ٦ ديسمبر)، والنص كان لسه بيقول ٥.
+              label: 'تذكير كل ١٥ دقيقة لحد ما تسجّل الصلاة',
               value: st.nudge,
               t: t,
               onChange: (v) => _commit((s) => s.nudge = v),
@@ -545,70 +468,6 @@ class _SettingsViewState extends State<SettingsView> {
                 onChange: (v) => _commit((s) => s.lockMin = v),
               ),
           ],
-        ),
-      ),
-      Section('التشغيل في الخلفية', icon: 'settings', t: t),
-      Glass(
-        t: t,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(6, 12, 6, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'خلي التلاوة تكمّل والشاشة مقفولة',
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  color: t.text,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _powerOk == true
-                    ? 'بصيرة مستثناة من توفير الطاقة، فالتلاوة مش هتتقطع لما الشاشة تقفل.'
-                    : 'لو الموبايل وفّر الطاقة، ممكن يوقف التلاوة لما الشاشة تقفل. اسمح لبصيرة تشتغل في الخلفية.',
-                textAlign: TextAlign.right,
-                style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.6),
-              ),
-              if (_powerOk != true)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () async {
-                        await requestPowerExemption();
-                        final ok = await powerUnrestricted();
-                        if (mounted) setState(() => _powerOk = ok);
-                      },
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        backgroundColor: t.gold.withValues(alpha: 0.12),
-                      ),
-                      child: Text(
-                        'اسمح لبصيرة',
-                        style: TextStyle(
-                          color: t.gold,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 8),
-              Text(
-                'على هواوي كمان: الإعدادات › البطارية › تشغيل التطبيقات في الخلفية، وخلي «بصيرة» مسموح.',
-                textAlign: TextAlign.right,
-                style: TextStyle(color: t.muted, fontSize: 11, height: 1.6),
-              ),
-            ],
-          ),
         ),
       ),
       Section('صوت الأذان', icon: 'volume', t: t),
@@ -718,6 +577,45 @@ class _SettingsViewState extends State<SettingsView> {
           ],
         ),
       ),
+      Section('تنبيه كل صلاة', icon: 'bell', t: t),
+      Glass(
+        t: t,
+        child: Column(
+          children: [
+            for (final k in fardKeys)
+              ToggleRow(
+                label: prayerNames[k]!,
+                value: st.alert[k] ?? true,
+                t: t,
+                onChange: (v) => _commit((s) => s.alert[k] = v),
+              ),
+            AppStepper(
+              label: 'تنبيه قبل الأذان بـ(دقيقة، 0 = إيقاف)',
+              value: st.preMin,
+              min: 0,
+              max: 60,
+              step: 5,
+              t: t,
+              onChange: (v) => _commit((s) => s.preMin = v),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'ده تنبيه قبل الأذان. أما لو الأذان جاء وما علّمتش الصلاة، التطبيق يذكّرك كل '
+                '١٥ دقيقة لمدة ساعتين، وبيقف أول ما تعلّم عليها.',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: t.muted, fontSize: 11, height: 1.6),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _adhkar(AppTheme t) {
+    final st = SettingsStore.current;
+    return [
       Section('المساعد الصوتي', icon: 'mic', t: t),
       Glass(
         t: t,
@@ -747,9 +645,10 @@ class _SettingsViewState extends State<SettingsView> {
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
-                'لما يكون شغال، التطبيق بيسمع «يا بصيرة» في الخلفية ويفتح لما تسمعها. '
-                    'التعرّف بيحصل على التليفون نفسه — الصوت مش بيطلع منه. '
-                    'ده بياكل بطارية، فاقفله وقت ما تحب.',
+                'لما يكون شغال، التطبيق بيحاول يلقط «يا بصيرة» اللي سجلتها انت، ويفتح لما يلاقيها. '
+                    'ده مطابقة لشكل الكلمة اللي سجلتها، مش تعرّف كلام: بيقارن إيقاع الصوت وتوزيع طاقته، '
+                    'فممكن يفوتها لو اتقالت بسرعة مختلفة، وممكن يغلط لو الصوت شبهها. '
+                    'كله على التليفون، والصوت مش بيطلع منه. وده بياكل بطارية، فاقفله وقت ما تحب.',
                 textAlign: TextAlign.right,
                 style: TextStyle(color: t.muted, fontSize: 12, height: 1.6),
               ),
@@ -781,14 +680,14 @@ class _SettingsViewState extends State<SettingsView> {
           ],
         ),
       ),
-      Section('الأذكار فوق الشاشة', icon: 'sparkles', t: t),
+      Section('الجزيرة فوق الشاشة', icon: 'sparkles', t: t),
       Glass(
         t: t,
         child: Column(
           children: [
             // الجزيرة: كبسولة بنرسمها إحنا فوق الشاشة على أي موبايل، مش حاجة خاصة بهواوي.
             ToggleRow(
-              label: 'الجزيرة: الصلاة الجاية فوق الشاشة',
+              label: 'كبسولة الصلاة: الصلاة الجاية فوق الشاشة',
               value: st.capsule,
               t: t,
               onChange: (v) async {
@@ -864,7 +763,7 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
               ),
             ToggleRow(
-              label: 'أذكار خفيفة فوق أي تطبيق',
+              label: 'شريط الأذكار: ذكر فوق أي تطبيق',
               value: st.islandOn,
               t: t,
               onChange: (v) async {
@@ -894,34 +793,11 @@ class _SettingsViewState extends State<SettingsView> {
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
                 'شريط صغير بيطلع فوق أي تطبيق و بينبّهك بذكر، بيتبدّل بين «صلي على محمد» و «استغفر الله». '
-                'بيشتغل و التطبيق مقفول، و بيحتاج إذن الإشعارات بس.',
+                'بيشتغل و التطبيق مقفول. عشان يطلع فوق التطبيقات محتاج إذن «الظهور فوق التطبيقات»؛ '
+                'ولو الإذن مش مفتوح بيطلع كإشعار عادي بدل الشريط.',
                 textAlign: TextAlign.right,
                 style: TextStyle(color: t.muted, fontSize: 11, height: 1.6),
               ),
-            ),
-          ],
-        ),
-      ),
-      Section('تنبيه كل صلاة', icon: 'bell', t: t),
-      Glass(
-        t: t,
-        child: Column(
-          children: [
-            for (final k in fardKeys)
-              ToggleRow(
-                label: prayerNames[k]!,
-                value: st.alert[k] ?? true,
-                t: t,
-                onChange: (v) => _commit((s) => s.alert[k] = v),
-              ),
-            AppStepper(
-              label: 'تذكير قبل الصلاة (دقيقة، 0 = إيقاف)',
-              value: st.preMin,
-              min: 0,
-              max: 60,
-              step: 5,
-              t: t,
-              onChange: (v) => _commit((s) => s.preMin = v),
             ),
           ],
         ),
@@ -1796,6 +1672,150 @@ class _SettingsViewState extends State<SettingsView> {
 
   List<Widget> _more(AppTheme t) {
     return [
+      Section('الأذونات', icon: 'lock', t: t),
+      Glass(
+        t: t,
+        onTap: () => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => AlarmDoctorScreen(t: t))),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: t.gold.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: AppIcon('clock', size: 14, color: t.gold),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'تشخيص الأذان',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        color: t.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'المنبهات المسجّلة في النظام ووقتها، وحالة كل إذن، وتجربة أذان بعد دقيقتين',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        color: t.muted,
+                        fontSize: 11.5,
+                        height: 1.6,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              AppIcon('chevL', size: 15, color: t.muted),
+            ],
+          ),
+        ),
+      ),
+      Glass(
+        t: t,
+        child: Column(
+          children: [
+            _permRow(
+              t,
+              'إشعارات الموبايل',
+              'من غيرها مفيش أذان ولا إقامة ولا إشعار للتلاوة، حتى لو الصوت نفسه شغال.',
+              _notifOk,
+              () => Notify.askPermission(),
+            ),
+            _permRow(
+              t,
+              'منبهات دقيقة',
+              'من غيرها أندرويد بيأخر إشعار الأذان دقيقة أو دقيقتين عشان البطارية.',
+              _exactOk,
+              () => Notify.askExact(),
+            ),
+            _permRow(
+              t,
+              'الشغل في الخلفية',
+              'عشان الأذان والتلاوة ما يتقطعوش لما الشاشة تقفل أو التطبيق يتقفل.',
+              _powerOk,
+              () => requestPowerExemption(),
+            ),
+          ],
+        ),
+      ),
+      Section('التشغيل في الخلفية', icon: 'settings', t: t),
+      Glass(
+        t: t,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(6, 12, 6, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'خلي التلاوة تكمّل والشاشة مقفولة',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  color: t.text,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _powerOk == true
+                    ? 'بصيرة مستثناة من توفير الطاقة، فالتلاوة مش هتتقطع لما الشاشة تقفل.'
+                    : 'لو الموبايل وفّر الطاقة، ممكن يوقف التلاوة لما الشاشة تقفل. اسمح لبصيرة تشتغل في الخلفية.',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.6),
+              ),
+              if (_powerOk != true)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () async {
+                        await requestPowerExemption();
+                        final ok = await powerUnrestricted();
+                        if (mounted) setState(() => _powerOk = ok);
+                      },
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        backgroundColor: t.gold.withValues(alpha: 0.12),
+                      ),
+                      child: Text(
+                        'اسمح لبصيرة',
+                        style: TextStyle(
+                          color: t.gold,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Text(
+                'على هواوي كمان: الإعدادات › البطارية › تشغيل التطبيقات في الخلفية، وخلي «بصيرة» مسموح.',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: t.muted, fontSize: 11, height: 1.6),
+              ),
+            ],
+          ),
+        ),
+      ),
       Section('المرشد والصلاحيات', icon: 'info', t: t),
       Glass(
         t: t,

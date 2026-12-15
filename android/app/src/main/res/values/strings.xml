@@ -13,4 +13,6 @@
     <string name="icon_adha">Basira — Eid al-Adha</string>
     <string name="widget_hero_desc">ساعة ويوم ومواقيت، حبر على ورق الحائط من غير كارت</string>
     <string name="widget_hero_label">بصيرة · هيرو</string>
+    <string name="widget_roofa_desc">بطاقة زجاجية، ساعة كبيرة بتتلاشى، اسم اليوم بخط الرقعة، ومواقيت اليوم الستة</string>
+    <string name="widget_roofa_label">بصيرة · البطاقة</string>
 </resources>

@@ -1316,6 +1316,41 @@ object Widgets {
         return s
     }
 
+
+    /** ودجت بصيرة الكبير: الساعة TextClock في الليّاوت نفسه، وإحنا بنحط اليوم والمواقيت.
+     *  مفيش صورة بتترسم كل دقيقة، فمفيش تهنيج زي الودجت اللي المستخدم بعته. */
+    fun buildRoofa(ctx: Context): RemoteViews {
+        val d = WidgetData.read(ctx)
+        val rv = RemoteViews(ctx.packageName, R.layout.widget_roofa)
+        val parts = ArrayList<String>()
+        d?.optString("greg", "").orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+        hijriLine(d).orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+        rv.setTextViewText(R.id.w_top, parts.joinToString("  ·  "))
+
+        val days = arrayOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
+        val dow = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
+        rv.setTextViewText(R.id.w_day, days[(dow - 1).coerceIn(0, 6)])
+
+        val keys = arrayOf("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")
+        val names = intArrayOf(R.id.w_name1, R.id.w_name2, R.id.w_name3, R.id.w_name4, R.id.w_name5, R.id.w_name6)
+        val times = intArrayOf(R.id.w_time1, R.id.w_time2, R.id.w_time3, R.id.w_time4, R.id.w_time5, R.id.w_time6)
+        val fresh = WidgetData.nextNow(d)
+        val nextKey = fresh?.first ?: d?.optString("next").orEmpty()
+        val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
+        val tm = d?.optJSONObject("timesMs")
+        for (i in keys.indices) {
+            rv.setTextViewText(names[i], WidgetData.labels[keys[i]] ?: "")
+            val ms = tm?.optJSONObject(keys[i])?.optLong("ms", 0L) ?: 0L
+            rv.setTextViewText(times[i], if (ms > 0L) hm.format(java.util.Date(ms)) else "--:--")
+            val isNext = keys[i] == nextKey
+            rv.setInt(times[i], "setBackgroundResource", if (isNext) R.drawable.roofa_pill else R.drawable.roofa_flat)
+        }
+        val nextAt = fresh?.second ?: 0L
+        if (nextAt > 0L) WidgetTick.arm(ctx, nextAt)
+        rv.setOnClickPendingIntent(R.id.w_root, openApp(ctx))
+        return rv
+    }
+
     fun refreshAll(ctx: Context) {
         // Every refresh carries a fresh payload: re-arm the adhan alarms from it.
         try {
@@ -1342,6 +1377,8 @@ object Widgets {
         if (hero.isNotEmpty()) mgr.updateAppWidget(hero, buildHero(ctx))
         val t = mgr.getAppWidgetIds(ComponentName(ctx, NowTilesWidgetProvider::class.java))
         if (t.isNotEmpty()) mgr.updateAppWidget(t, buildNowTiles(ctx))
+        val rf = mgr.getAppWidgetIds(ComponentName(ctx, RoofaWidgetProvider::class.java))
+        if (rf.isNotEmpty()) mgr.updateAppWidget(rf, buildRoofa(ctx))
         // The standing notification is part of the same state: keep it in step.
         try {
             PrayerNotif.updateStatus(ctx)
@@ -1364,6 +1401,12 @@ class PageReceiver : android.content.BroadcastReceiver() {
 class PrayerWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
         mgr.updateAppWidget(ids, Widgets.buildPrayer(context))
+    }
+}
+
+class RoofaWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
+        mgr.updateAppWidget(ids, Widgets.buildRoofa(context))
     }
 }
 
