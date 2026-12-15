@@ -1328,15 +1328,29 @@ object Widgets {
         hijriLine(d).orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
         rv.setTextViewText(R.id.w_top, parts.joinToString("  ·  "))
 
-        // كلمات الأيام محروقة PNG: أبيض + تشكيل رمادي + كشيدة معتدلة (RemoteViews مش بيدعم طبقتين)
-        val dayArt = intArrayOf(
+        // كلمات الأيام محروقة PNG (تشكيل رمادي + كشيدة معتدلة)، ونسختين: حبر فاتح وحبر غامق
+        val dayLight = intArrayOf(
             R.drawable.roofa_day_ahad, R.drawable.roofa_day_ithnayn, R.drawable.roofa_day_thalatha,
             R.drawable.roofa_day_arbia, R.drawable.roofa_day_khamis, R.drawable.roofa_day_juma,
             R.drawable.roofa_day_sabt
         )
+        val dayDark = intArrayOf(
+            R.drawable.roofa_day_ahad_dark, R.drawable.roofa_day_ithnayn_dark, R.drawable.roofa_day_thalatha_dark,
+            R.drawable.roofa_day_arbia_dark, R.drawable.roofa_day_khamis_dark, R.drawable.roofa_day_juma_dark,
+            R.drawable.roofa_day_sabt_dark
+        )
         val dow = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
-        rv.setImageViewResource(R.id.w_day, dayArt[(dow - 1).coerceIn(0, 6)])
-        rv.setImageViewBitmap(R.id.w_card, roofaCardBitmap(ctx))
+        val i = (dow - 1).coerceIn(0, 6)
+        val lum = wallpaperLuminance(ctx)
+        val lightBg = lum > 128.0
+        // الحبر بيتكيّف: على خلفية فاتحة حبر غامق، وعلى غامقة حبر فاتح. مفيش كارت ولا إطار.
+        val ink = if (lightBg) Color.rgb(24, 28, 34) else Color.WHITE
+        val clockInk = if (lightBg) Color.rgb(58, 64, 70) else Color.rgb(196, 202, 206)
+        val subInk = if (lightBg) Color.rgb(34, 39, 46) else Color.WHITE
+        val topInk = if (lightBg) Color.rgb(52, 58, 64) else Color.WHITE
+        rv.setImageViewResource(R.id.w_day, if (lightBg) dayDark[i] else dayLight[i])
+        rv.setTextColor(R.id.w_top, topInk)
+        rv.setTextColor(R.id.w_clock, clockInk)
 
         val keys = arrayOf("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")
         val names = intArrayOf(R.id.w_name1, R.id.w_name2, R.id.w_name3, R.id.w_name4, R.id.w_name5, R.id.w_name6)
@@ -1347,8 +1361,10 @@ object Widgets {
         val tm = d?.optJSONObject("timesMs")
         for (i in keys.indices) {
             rv.setTextViewText(names[i], WidgetData.labels[keys[i]] ?: "")
+            rv.setTextColor(names[i], subInk)
             val ms = tm?.optJSONObject(keys[i])?.optLong("ms", 0L) ?: 0L
             rv.setTextViewText(times[i], if (ms > 0L) hm.format(java.util.Date(ms)) else "--:--")
+            if (keys[i] != nextKey) rv.setTextColor(times[i], subInk)
             val isNext = keys[i] == nextKey
             rv.setInt(times[i], "setBackgroundResource", if (isNext) R.drawable.roofa_pill else R.drawable.roofa_flat)
         }
@@ -1448,6 +1464,22 @@ private fun roofaCardBitmap(ctx: Context, w: Int = 480, h: Int = 256): Bitmap {
     }
     c.drawRoundRect(android.graphics.RectF(1f, 1f, w - 1f, h - 1f), r, r, s)
     return bmp
+}
+
+/** متوسط سطوع ورق الحائط (٠–٢٥٥) عشان الحبر يختار لونه. */
+private fun wallpaperLuminance(ctx: Context): Double {
+    return try {
+        val wp = WallpaperManager.getInstance(ctx).drawable ?: return 40.0
+        val small = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        Canvas(small).drawBitmap(wp, null, android.graphics.Rect(0, 0, 8, 8), Paint().apply { isFilterBitmap = true })
+        var sum = 0.0
+        for (y in 0 until 8) for (x in 0 until 8) {
+            val px = small.getPixel(x, y)
+            sum += 0.299 * Color.red(px) + 0.587 * Color.green(px) + 0.114 * Color.blue(px)
+        }
+        small.recycle()
+        (sum / 64.0).coerceIn(1.0, 255.0)
+    } catch (e: Throwable) { 40.0 }
 }
 
 class RoofaWidgetProvider : AppWidgetProvider() {
