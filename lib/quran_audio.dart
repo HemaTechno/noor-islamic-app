@@ -32,6 +32,8 @@ const reciters = <Reciter>[
   Reciter('mq.hudhaify', 'علي الحذيفي', 'https://cdn.mp3quran.net/audio/ali-hudhaifi/r1/'),
   Reciter('mq.luhaidan', 'محمد اللحيدان', 'https://cdn.mp3quran.net/audio/muhammad-luhaidan/r1/'),
   Reciter('mq.abkar', 'إدريس أبكر', 'https://cdn.mp3quran.net/audio/idrees-abkar/r1/'),
+  // على أرشيف الإنترنت: ملفاته 001.mp3 … 114.mp3، والروابط اتأكدت (206/audio-mpeg).
+  Reciter('ar.alaaaql', 'علاء عقل', 'https://archive.org/download/AlaaAql/'),
 ];
 
 Reciter reciterById(String id) => reciters.firstWhere((r) => r.id == id, orElse: () => reciters.first);

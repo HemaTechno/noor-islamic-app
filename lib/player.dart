@@ -177,6 +177,33 @@ class QuranPlayer extends BaseAudioHandler {
     unawaited(_p.play());
   }
 
+  /// قائمة مقاطع جاهزة (زي الرقية): بتتبني من عناوين وروابط، وبتشتغل على نفس المشغل
+  /// ونفس الإشعار، فمفيش مشغل تاني بيتخانق مع التلاوة.
+  Future<void> playTracks({
+    required String album,
+    required String artist,
+    required List<({String id, String title, String url})> tracks,
+    int startIndex = 0,
+  }) async {
+    if (tracks.isEmpty) return;
+    final items = <MediaItem>[];
+    final sources = <AudioSource>[];
+    for (final t in tracks) {
+      sources.add(AudioSource.uri(Uri.parse(t.url)));
+      items.add(MediaItem(
+        id: t.id,
+        album: album,
+        title: t.title,
+        artist: artist,
+        duration: null,
+      ));
+    }
+    queue.add(items);
+    mediaItem.add(items[startIndex]);
+    await _p.setAudioSources(sources, initialIndex: startIndex, initialPosition: Duration.zero);
+    unawaited(_p.play());
+  }
+
   /// صورة القارئ كمسار ملف: الإشعار وصفحة القفل بيقروا منها الصورة اللي بتظهر جنب اسم السورة.
   /// اللي مفيش له صورة مرخّصة بيفضل من غير صورة، ومش بنحط صورة من عندنا.
   Future<Uri?> _artFor(String reciterId) async {
