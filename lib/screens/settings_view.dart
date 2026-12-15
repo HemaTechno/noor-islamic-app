@@ -50,8 +50,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.47';
-const String appBuild = '319';
+const String appVersion = '0.9.48';
+const String appBuild = '320';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -255,7 +255,9 @@ class _SettingsViewState extends State<SettingsView> {
           runSpacing: 10,
           alignment: WrapAlignment.center,
           children: [
-            for (final th in themes)
+            for (final th in [
+              for (final x in themes) themedTheme(x.id, st.themeEdits),
+            ])
               GestureDetector(
                 onTap: () => _commit((s) => s.theme = th.id),
                 child: Container(
@@ -325,12 +327,26 @@ class _SettingsViewState extends State<SettingsView> {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        th.name,
-                        style: TextStyle(color: t.text, fontSize: 11.5),
-                        maxLines: 1,
-                        overflow: TextOverflow.visible,
-                        softWrap: false,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              th.name,
+                              style: TextStyle(color: t.text, fontSize: 11.5),
+                              maxLines: 1,
+                              overflow: TextOverflow.visible,
+                              softWrap: false,
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: () => _editTheme(th, t),
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 4),
+                              child: AppIcon('palette', size: 12, color: t.gold),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -910,14 +926,24 @@ class _SettingsViewState extends State<SettingsView> {
 
   // ── الويدجت ───────────────────────────────────────────────────────────────
   WidgetCfg? _wd;
+  /// الويدجت اللي بنعدّل ستايله دلوقتي: all | now | roofa | ayah
+  String _wSel = 'all';
   bool _wdDirty = false;
   bool _wMore = false;
   bool _photoBusy = false;
   int? _wTemp;
   int _wCode = 0;
 
-  WidgetCfg get _w =>
-      _wd ??= WidgetCfg.fromJson(SettingsStore.current.widget.toJson());
+  WidgetCfg get _w => _wd ??= WidgetCfg.fromJson(
+    SettingsStore.current.widgetStyleFor(_wSel).toJson(),
+  );
+
+  static const _wNames = {
+    'all': 'الشاملة',
+    'now': 'المشغّل',
+    'roofa': 'البطاقة',
+    'ayah': 'آية اليوم',
+  };
 
   void _editW(void Function(WidgetCfg c) f) {
     HapticFeedback.selectionClick();
@@ -928,11 +954,11 @@ class _SettingsViewState extends State<SettingsView> {
   }
 
   void _saveW() {
-    SettingsStore.current.widget = _w;
+    SettingsStore.current.setWidgetStyle(_wSel, _w);
     SettingsStore.save();
     pushWidgetStyle();
     setState(() => _wdDirty = false);
-    _say('الويدجت اتحدّث على الشاشة الرئيسية');
+    _say('ويدجت ${_wNames[_wSel]} اتحدّث على الشاشة الرئيسية');
   }
 
   Future<void> _loadWeather() async {
@@ -1145,6 +1171,96 @@ class _SettingsViewState extends State<SettingsView> {
       const SizedBox(height: 12),
       Glass(
         t: t,
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'بتظبّط أنهي ويدجت؟',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                color: t.text,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'كل ويدجت بقى ليه ألوانه وزواياه وخطه لوحده. اللي تختاره هنا هو اللي بيتغيّر في الإعدادات اللي تحته، ومش بيأثر على التلاتة التانيين.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.6),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final id in const ['all', 'now', 'roofa', 'ayah'])
+                  GestureDetector(
+                    onTap: () {
+                      if (id == _wSel) return;
+                      HapticFeedback.selectionClick();
+                      if (_wdDirty) _saveW();
+                      setState(() {
+                        _wSel = id;
+                        _wd = null;
+                        _wdDirty = false;
+                      });
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: id == _wSel
+                            ? t.gold.withValues(alpha: 0.20)
+                            : t.card,
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(
+                          color: id == _wSel
+                              ? t.gold
+                              : t.muted.withValues(alpha: 0.22),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (id == _wSel) ...[
+                            AppIcon('check', size: 13, color: t.gold),
+                            const SizedBox(width: 6),
+                          ],
+                          Text(
+                            _wNames[id] ?? id,
+                            style: TextStyle(
+                              color: id == _wSel ? t.text : t.muted,
+                              fontSize: 13,
+                              fontWeight: id == _wSel
+                                  ? FontWeight.w700
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            if (_wdDirty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'فيه تعديلات لسه متحفظتش على ويدجت ${_wNames[_wSel]}.',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: t.muted, fontSize: 11.5),
+                ),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      Glass(
+        t: t,
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1252,6 +1368,7 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
               ],
             ),
+            if (_wSel == 'all') ...[
             _label(t, 'اللي يظهر في السطر'),
             ToggleRow(
               label: 'المدينة',
@@ -1277,6 +1394,8 @@ class _SettingsViewState extends State<SettingsView> {
               onChange: (v) => _editW((x) => x.showWeather = v),
               t: t,
             ),
+            ],
+            if (_wSel == 'all' || _wSel == 'roofa') ...[
             const SizedBox(height: 18),
             _label(t, 'بطاقة بصيرة — معاينة حيّة'),
             ClipRRect(
@@ -1337,6 +1456,7 @@ class _SettingsViewState extends State<SettingsView> {
                 value: w.roofaRadius / 100,
                 onChanged: (v) => _editW((x) => x.roofaRadius = (v * 100).round()),
               ),
+            ],
             ],
             const SizedBox(height: 6),
             Text(
@@ -1479,6 +1599,7 @@ class _SettingsViewState extends State<SettingsView> {
                 value: (w.radius / 48).clamp(0.0, 1.0),
                 onChanged: (v) => _editW((x) => x.radius = (v * 48).round()),
               ),
+              if (_wSel != 'ayah') ...[
               _label(t, 'شكل الأيقونات'),
               Wrap(
                 spacing: 8,
@@ -1535,6 +1656,7 @@ class _SettingsViewState extends State<SettingsView> {
                   style: TextStyle(color: t.muted, fontSize: 11),
                 ),
               ),
+              ],
               _label(t, 'لغة اسم المدينة'),
               Wrap(
                 spacing: 8,
@@ -1563,6 +1685,7 @@ class _SettingsViewState extends State<SettingsView> {
                   ),
                 ],
               ),
+              if (_wSel == 'all') ...[
               _label(t, 'بطاقة المواقيت'),
               ToggleRow(
                 label: 'الأيقونات',
@@ -1651,16 +1774,130 @@ class _SettingsViewState extends State<SettingsView> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  'لون الخلفية والخط والتمييز والشفافية من فوق بتنطبق على كل الكروت. لو الشفافية صفر، الكارت مش بيرسم أي خلفية والكلام بيبقى أبيض بظل.',
+                  'لون الخلفية والخط والتمييز والشفافية فوق بيخصوا ويدجت ${_wNames[_wSel]} بس. لو الشفافية صفر، الكارت مش بيرسم أي خلفية والكلام بيبقى أبيض بظل.',
                   textAlign: TextAlign.right,
                   style: TextStyle(color: t.muted, fontSize: 11),
                 ),
               ),
+              ],
             ],
           ],
         ),
       ),
     ];
+  }
+
+  /// تعديل ثيم واحد: أكسنت وذهبي وخلفية وخط، ومحفوظ على الثيم ده لوحده.
+  void _editTheme(AppTheme base, AppTheme t) {
+    final st = SettingsStore.current;
+    final cur = Map<String, String>.from(st.themeEdits[base.id] ?? {});
+    String hexOf(Color c) =>
+        '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: t.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          void put(String k, String? v) {
+            if (v == null) {
+              cur.remove(k);
+            } else {
+              cur[k] = v;
+            }
+            st.themeEdits[base.id] = Map<String, String>.from(cur);
+            SettingsStore.save();
+            setS(() {});
+          }
+
+          final live = themedTheme(base.id, st.themeEdits);
+          Widget block(
+            String label,
+            String key,
+            List<String> colors,
+            String now,
+          ) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _label(t, label),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final c in colors)
+                    _swatch(
+                      t,
+                      c,
+                      c.toUpperCase() == now.toUpperCase(),
+                      () => put(key, c),
+                    ),
+                ],
+              ),
+            ],
+          );
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'تعديل ثيم ${base.name}',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      color: t.text,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'التعديل بيخص الثيم ده لوحده وبيتحفظ بعد ما تقفل التطبيق. باقي الثيمات زي ما هي.',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.6),
+                  ),
+                  const SizedBox(height: 10),
+                  block('لون الأكسنت', 'primary', widgetAccentColors, hexOf(live.primary)),
+                  block('الذهبي', 'gold', widgetAccentColors, hexOf(live.gold)),
+                  block('الخلفية', 'bg', widgetBgColors, hexOf(live.bgMid)),
+                  block('لون الخط', 'text', widgetTextColors, hexOf(live.text)),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Chip2(
+                          'رجّع الأصلي',
+                          t: t,
+                          on: false,
+                          onTap: () {
+                            st.themeEdits.remove(base.id);
+                            SettingsStore.save();
+                            setS(() {});
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Chip2(
+                          'تمام',
+                          t: t,
+                          on: true,
+                          onTap: () => Navigator.of(ctx).pop(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Widget _swatch(AppTheme t, String hex, bool on, VoidCallback onTap) {

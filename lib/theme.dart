@@ -196,6 +196,46 @@ final themes = <AppTheme>[
 
 AppTheme themeById(String id) => themes.firstWhere((t) => t.id == id, orElse: () => themes.first);
 
+/// الثيم بعد تعديلات الشخص: الأكسنت والذهبي والخلفية والخط. أي مفتاح مش موجود
+/// بيرجع للون الثيم الأصلي، فالتعديل بيبقى على اللي الشخص غيّره بس.
+AppTheme themedTheme(String id, Map<String, Map<String, String>> edits) {
+  final base = themeById(id);
+  final e = edits[id];
+  if (e == null || e.isEmpty) return base;
+  Color pick(String k, Color fallback) {
+    final v = e[k];
+    if (v == null || v.isEmpty) return fallback;
+    try {
+      return _hex(v);
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  final mid = pick('bg', base.bgMid);
+  return AppTheme(
+    id: base.id,
+    name: base.name,
+    light: base.light,
+    bgTop: pick('bgTop', base.bgTop),
+    bgMid: mid,
+    bgBottom: pick('bgBottom', base.bgBottom),
+    primary: pick('primary', base.primary),
+    gold: pick('gold', base.gold),
+    text: pick('text', base.text),
+    muted: base.muted,
+    glass: base.glass,
+    glassStrong: base.glassStrong,
+    glassBorder: base.glassBorder,
+    glassEdge: base.glassEdge,
+    card: base.light ? const Color(0xFFFFFFFF) : mid.withValues(alpha: 0.78),
+    tabBg: pick('tabBg', base.tabBg),
+    orb1: base.orb1,
+    orb2: base.orb2,
+    orb3: base.orb3,
+  );
+}
+
 /// One design system: spacing / radius tokens shared by every screen.
 class ds {
   static const double radius = 24;

@@ -239,11 +239,11 @@ private fun arcPercent(d: JSONObject?): Int {
 }
 
 /** Puts the interval arc on a ring ProgressBar, in the theme's own gold where Android allows it. */
-private fun arc(rv: RemoteViews, id: Int, d: JSONObject?) {
+private fun arc(rv: RemoteViews, id: Int, d: JSONObject?, wid: String = "all") {
     rv.setProgressBar(id, 100, arcPercent(d), false)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         try {
-            val accent = parseColor(d?.optJSONObject("style")?.optString("accent"), 0xFFD9B36A.toInt())
+            val accent = parseColor(styleOf(d, wid)?.optString("accent"), 0xFFD9B36A.toInt())
             rv.setColorStateList(id, "setProgressTintList", android.content.res.ColorStateList.valueOf(accent))
             rv.setColorStateList(
                 id,
@@ -255,9 +255,13 @@ private fun arc(rv: RemoteViews, id: Int, d: JSONObject?) {
     }
 }
 
+/** ستايل الويدجت ده بالذات، ولو مفيش بيرجع للستايل العام. */
+private fun styleOf(d: JSONObject?, wid: String): JSONObject? =
+    d?.optJSONObject("styles")?.optJSONObject(wid) ?: d?.optJSONObject("style")
+
 /** Everything the widget tab can change, read once per redraw. */
-private class Look(d: JSONObject?) {
-    private val st = d?.optJSONObject("style")
+private class Look(d: JSONObject?, wid: String = "all") {
+    private val st = styleOf(d, wid)
 
     val bgHex: String = st?.optString("bg", "#0F1D3A") ?: "#0F1D3A"
     val alpha: Int = st?.optInt("alpha", 235) ?: 235
@@ -791,7 +795,7 @@ object Widgets {
 
     fun buildAll(ctx: Context): RemoteViews {
         val d = WidgetData.read(ctx)
-        val l = Look(d)
+        val l = Look(d, "all")
         val rv = RemoteViews(ctx.packageName, R.layout.widget_all)
         val photo = l.photo
         val hasPhoto = photo != null && File(photo).exists()
@@ -1058,7 +1062,7 @@ object Widgets {
             rv.setTextViewText(R.id.w_now_times, parts.joinToString(" · "))
         }
 
-        arc(rv, R.id.w_now_ring, d)
+        arc(rv, R.id.w_now_ring, d, "now")
 
         val q = d?.optJSONObject("quran")
         val playing = q?.optBoolean("playing", false) ?: false
@@ -1166,7 +1170,7 @@ object Widgets {
     /** The tiles style: the same data as [buildNow], drawn as joined tiles with a player rail. */
     fun buildNowTiles(ctx: Context): RemoteViews {
         val d = WidgetData.read(ctx)
-        val l = Look(d)
+        val l = Look(d, "now")
         val rv = RemoteViews(ctx.packageName, R.layout.widget_now_tiles)
         val accent = parseColor(l.accentHex, Color.parseColor("#D9B36A"))
         val text = Color.parseColor("#F6F1E7")
@@ -1184,7 +1188,7 @@ object Widgets {
         )
         rv.setTextColor(R.id.w_t_count, text)
         rv.setTextViewText(R.id.w_t_city, d?.optString("city", "").orEmpty())
-        arc(rv, R.id.w_t_ring, d)
+        arc(rv, R.id.w_t_ring, d, "now")
 
         val q = d?.optJSONObject("quran")
         val names = listOf(
@@ -1323,7 +1327,7 @@ object Widgets {
     fun buildRoofa(ctx: Context): RemoteViews {
         val d = WidgetData.read(ctx)
         val rv = RemoteViews(ctx.packageName, R.layout.widget_roofa)
-        val st = d?.optJSONObject("style")
+        val st = styleOf(d, "roofa")
         val topStyle = st?.optString("roofaTop") ?: "both"
         val parts = ArrayList<String>()
         if (topStyle == "both" || topStyle == "greg") {
@@ -1433,6 +1437,22 @@ object Widgets {
         val a = d?.optJSONObject("ayahOfDay")
         rv.setTextViewText(R.id.a_text, a?.optString("text").orEmpty())
         rv.setTextViewText(R.id.a_ref, a?.optString("ref").orEmpty())
+        // ستايل الآية بيطبّق بس لو الشخص ظبطه بنفسه؛ غير كده تسيب شكل الليّاوت
+        // المعتمد زي ما هو (الخلفية المتدرجة والموجة).
+        val st = styleOf(d, "ayah")
+        val custom = st?.optBoolean("custom", false) ?: false
+        if (custom) {
+            val l = Look(d, "ayah")
+            val (bmp, photoDrawn) = cardBitmap(ctx, l, l.bgHex, l.radius, 480, 256)
+            rv.setImageViewBitmap(R.id.a_bg, bmp)
+            rv.setViewVisibility(R.id.a_bg, View.VISIBLE)
+            rv.setTextColor(R.id.a_text, textColor(l, photoDrawn))
+            val acc = parseColor(l.accentHex, Color.parseColor("#D9B36A"))
+            rv.setTextColor(R.id.a_label, acc)
+            rv.setTextColor(R.id.a_ref, acc)
+        } else {
+            rv.setViewVisibility(R.id.a_bg, View.GONE)
+        }
         rv.setOnClickPendingIntent(R.id.a_root, openApp(ctx))
         return rv
     }

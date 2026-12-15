@@ -60,6 +60,23 @@ String _arNum(int v) {
   return '$v'.split('').map((c) => int.tryParse(c) == null ? c : digits[int.parse(c)]).join();
 }
 
+/// كل ويدجت من الأربعة ليه ستايله: المفتاح هو اللي بيتحفظ في اللوحة، والقيمة
+/// نفس بلوك الستايل. Kotlin بيقرأ ستايل الويدجت بتاعه هو الأول.
+const widgetStyleIds = ['all', 'now', 'roofa', 'ayah'];
+
+Map<String, Object?> widgetStylesJson() {
+  final st = SettingsStore.current;
+  return {
+    for (final id in widgetStyleIds)
+      id: {
+        ...widgetStyleJson(st.widgetStyleFor(id)),
+        // custom = الشخص ظبط الويدجت ده بنفسه، فالكوتلن تطبّق الستايل؛
+        // غير كده تسيب شكلها المعتمد.
+        'custom': id == 'all' || st.widgetStyles.containsKey(id),
+      },
+  };
+}
+
 /// The whole style block: every widget-tab choice travels with the data so Kotlin can draw it.
 Map<String, Object?> widgetStyleJson(WidgetCfg c) => {
       'bg': c.bg,
@@ -374,6 +391,7 @@ Future<void> pushWidgetData({
       },
       if (wirdTarget != null && wirdTarget > 0) 'wird': '${wirdDone ?? 0} / $wirdTarget',
       'style': widgetStyleJson(cfg),
+      'styles': widgetStylesJson(),
       'at': clockNow().millisecondsSinceEpoch,
     };
     if (weather != null) {
@@ -528,6 +546,7 @@ Future<void> pushWidgetStyle() async {
     final p = await SharedPreferences.getInstance();
     final m = await _readBlob();
     m['style'] = widgetStyleJson(cfg);
+    m['styles'] = widgetStylesJson();
     m['city'] = cityLabel();
     await p.setString('widget-v1', jsonEncode(m));
     await widgetChannel.invokeMethod<void>('refresh');

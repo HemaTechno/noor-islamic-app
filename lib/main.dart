@@ -137,7 +137,10 @@ class _BaseeraAppState extends State<BaseeraApp> {
   // before the guide opens on a fresh install.
   bool? _guideSeen;
   bool? _permOk;
-  late AppTheme _t = themeById(SettingsStore.current.theme);
+  late AppTheme _t = themedTheme(
+    SettingsStore.current.theme,
+    SettingsStore.current.themeEdits,
+  );
 
   @override
   void initState() {
@@ -166,8 +169,12 @@ class _BaseeraAppState extends State<BaseeraApp> {
   }
 
   void _applyTheme() {
-    final next = themeById(SettingsStore.current.theme);
-    if (next.id != _t.id && mounted) setState(() => _t = next);
+    final next = themedTheme(
+      SettingsStore.current.theme,
+      SettingsStore.current.themeEdits,
+    );
+    // تعديل ألوان الثيم بيخلي الـ id زي ما هو، فالمقارنة بالكائنات مش بالـ id.
+    if (mounted) setState(() => _t = next);
   }
 
   Future<void> _boot() async {

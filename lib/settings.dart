@@ -320,8 +320,38 @@ class Settings {
   ];
   bool nudge = true;
   bool dndBypass = true;
+  /// تعديلات الشخص على ثيم معيّن: مفتاح الثيم ثم {primary|gold|bg|text: #hex}.
+  Map<String, Map<String, String>> themeEdits = {};
   WidgetCfg widget = WidgetCfg();
+  /// ستايل مستقل لكل ويدجت: «all» (الشاملة) هو [widget] نفسه، والتلات التانية
+  /// بيبدأوا ناسخين منه، ولحد ما الشخص يعدّل ويدجت لوحده بيفضل شايف الستايل العام.
+  Map<String, WidgetCfg> widgetStyles = {};
   Reminders reminders = Reminders();
+
+  /// ستايل ويدجت معيّن من غير ما ينشئ حاجة. ويدجت الآية له شكل افتراضي
+  /// قريب من تصميمه المعتمد (أسود مزرق، ذهبي) لحد ما الشخص يعدّله.
+  WidgetCfg widgetStyleFor(String id) {
+    if (id == 'all') return widget;
+    final own = widgetStyles[id];
+    if (own != null) return own;
+    if (id == 'ayah') {
+      return WidgetCfg.fromJson(widget.toJson())
+        ..bg = '#0C1216'
+        ..alpha = 204
+        ..radius = 22
+        ..accent = '#D9B36A'
+        ..text = '#F4F2EA';
+    }
+    return widget;
+  }
+
+  void setWidgetStyle(String id, WidgetCfg c) {
+    if (id == 'all') {
+      widget = c;
+    } else {
+      widgetStyles[id] = c;
+    }
+  }
 
   Map<String, dynamic> toJson() => {
         'theme': theme, 'homeShape': homeShape, 'iconMode': iconMode,
@@ -332,7 +362,12 @@ class Settings {
         'lock': lock, 'lockMin': lockMin, 'lockSnooze': lockSnooze,
         'dhikrAudio': [for (final d in dhikrAudio) d.toJson()],
         'nudge': nudge, 'dndBypass': dndBypass,
-        'widget': widget.toJson(), 'reminders': reminders.toJson(),
+        'themeEdits': {
+          for (final e in themeEdits.entries) e.key: Map<String, String>.from(e.value),
+        },
+        'widget': widget.toJson(),
+        'widgetStyles': {for (final e in widgetStyles.entries) e.key: e.value.toJson()},
+        'reminders': reminders.toJson(),
       };
 
   static Settings fromJson(Map<String, dynamic> j) {
@@ -401,7 +436,25 @@ class Settings {
     }
     s.nudge = _b(j['nudge'], d.nudge);
     s.dndBypass = _b(j['dndBypass'], d.dndBypass);
+    if (j['themeEdits'] is Map) {
+      for (final e in (j['themeEdits'] as Map).entries) {
+        if (e.value is Map) {
+          s.themeEdits['${e.key}'] = {
+            for (final kv in (e.value as Map).entries)
+              '${kv.key}': '${kv.value}',
+          };
+        }
+      }
+    }
     if (j['widget'] is Map) s.widget = WidgetCfg.fromJson(Map<String, dynamic>.from(j['widget'] as Map));
+    if (j['widgetStyles'] is Map) {
+      for (final e in (j['widgetStyles'] as Map).entries) {
+        if (e.value is Map) {
+          s.widgetStyles['${e.key}'] =
+              WidgetCfg.fromJson(Map<String, dynamic>.from(e.value as Map));
+        }
+      }
+    }
     if (j['reminders'] is Map) s.reminders = Reminders.fromJson(Map<String, dynamic>.from(j['reminders'] as Map));
     return s;
   }
