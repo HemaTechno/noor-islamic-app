@@ -1345,7 +1345,8 @@ object Widgets {
         val lightBg = lum > 128.0
         // الحبر بيتكيّف: على خلفية فاتحة حبر غامق، وعلى غامقة حبر فاتح. مفيش كارت ولا إطار.
         val ink = if (lightBg) Color.rgb(24, 28, 34) else Color.WHITE
-        val clockInk = if (lightBg) Color.rgb(58, 64, 70) else Color.rgb(196, 202, 206)
+        // الساعة باهتة شوية زي المعتمد: شفافية ثابتة، لأن التدرّج في RemoteViews محتاج صورة
+        val clockInk = if (lightBg) Color.argb(215, 58, 64, 70) else Color.argb(205, 196, 202, 206)
         val subInk = if (lightBg) Color.rgb(34, 39, 46) else Color.WHITE
         val topInk = if (lightBg) Color.rgb(52, 58, 64) else Color.WHITE
         rv.setImageViewResource(R.id.w_day, if (lightBg) dayDark[i] else dayLight[i])
