@@ -11,6 +11,9 @@ import '../icons.dart';
 import '../settings.dart';
 import '../streak.dart';
 import '../streak_card.dart';
+import '../ayah_audio.dart';
+import '../ayah_of_day.dart';
+import '../clip.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'package:hijri/hijri_calendar.dart';
@@ -47,6 +50,7 @@ class _StreakViewState extends State<StreakView> {
   final GlobalKey _cardKey = GlobalKey();
   Streak? _s;
   final List<String> _friends = [];
+  bool _busyClip = false;
 
   @override
   void initState() {
@@ -82,6 +86,29 @@ class _StreakViewState extends State<StreakView> {
         ));
       }
     }
+  }
+
+  Future<void> _clip() async {
+    HapticFeedback.selectionClick();
+    final a = ayahOfDay(DateTime.now());
+    setState(() => _busyClip = true);
+    final path = await ClipMaker.build(
+      cardKey: _cardKey,
+      audioUrl: AyahAudio.urlFor(AyahAudio.fallback, a.surah, a.ayah),
+    );
+    if (!mounted) return;
+    setState(() => _busyClip = false);
+    if (path == null) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
+        content: Text('المقطع ما اتعملش. جرّب تاني على واي فاي.', textAlign: TextAlign.right),
+        behavior: SnackBarBehavior.floating,
+      ));
+      return;
+    }
+    await SharePlus.instance.share(ShareParams(
+      files: [XFile(path, mimeType: 'video/mp4')],
+      text: 'استريكي في بصيرة: ${_s?.current ?? 0} يوم متواصل',
+    ));
   }
 
   Future<void> _addFriend() async {
@@ -259,6 +286,41 @@ class _StreakViewState extends State<StreakView> {
                   ),
                 ),
               ),
+            ),
+            const SizedBox(height: 10),
+            GestureDetector(
+              onTap: _clip,
+              child: Container(
+                height: 52,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(Bs.rCard),
+                  border: Border.all(color: t.gold.withValues(alpha: 0.45)),
+                ),
+                alignment: Alignment.center,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (_busyClip)
+                      SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: t.gold),
+                      )
+                    else
+                      AppIcon('play', size: 16, color: t.gold),
+                    const SizedBox(width: 8),
+                    Text(_busyClip ? 'بيتعمل…' : 'مقطع ١٥ ثانية',
+                        style: TextStyle(color: t.gold, fontSize: 14, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'مقطع عمودي ١٠٨٠×١٩٢٠ بصوت آية اليوم — جاهز للريل من غير مونتاج.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.6),
             ),
             const SizedBox(height: 8),
             Text(
