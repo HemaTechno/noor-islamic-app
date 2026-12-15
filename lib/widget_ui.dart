@@ -378,3 +378,153 @@ class WidgetCardPreview extends StatelessWidget {
     );
   }
 }
+
+/// معاينة بطاقة بصيرة بنفس منطق الويدجت الحقيقي: مفيش إطار، والحبر بيتكيّف،
+/// والمواقيت الستة والوقت الجاي بلون الأكسنت. بتتغير مع كل اختيار في الإعدادات.
+class RoofaCardPreview extends StatelessWidget {
+  final WidgetCfg w;
+  final AppTheme t;
+  final String greg;
+  final String hijri;
+
+  const RoofaCardPreview({
+    super.key,
+    required this.w,
+    required this.t,
+    required this.greg,
+    required this.hijri,
+  });
+
+  static Color _c(String s, Color fallback) {
+    final h = s.replaceAll('#', '').trim();
+    final v = int.tryParse(h, radix: 16);
+    if (v == null) return fallback;
+    return Color(h.length == 8 ? v : 0xFF000000 | v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lightInk = w.roofaInk == 'dark';
+    final ink = lightInk ? const Color(0xFF181C22) : Colors.white;
+    final sub = lightInk ? const Color(0xFF22272E) : Colors.white;
+    final clockInk = lightInk ? const Color(0xFF3A4046) : const Color(0xFFC4CACE);
+    final bg = lightInk ? const Color(0xFFF3EEE3) : const Color(0xFF12161C);
+    final accent = _c(w.roofaAccent, const Color(0xFFF2564B));
+    var top = '$hijri  ·  $greg';
+    if (w.roofaTop == 'greg') top = greg;
+    if (w.roofaTop == 'hijri') top = hijri;
+    if (w.roofaTop == 'none') top = '';
+    final day = w.roofaDay == 'plain' ? 'الأربعاء' : 'الأربعـــعاء';
+    const names = ['الفجر', 'الشروق', 'الظهر', 'العصر', 'المغرب', 'العشاء'];
+    const times = ['05:12', '06:33', '11:52', '14:55', '17:11', '18:29'];
+
+    Widget col(int i) => Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                names[i],
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: 'UI',
+                  fontSize: 8.5,
+                  height: 1.1,
+                  color: sub,
+                  shadows: const [Shadow(color: Color(0x66000000), blurRadius: 4, offset: Offset(0, 1))],
+                ),
+              ),
+              const SizedBox(height: 2),
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: i == 3 ? 7 : 4, vertical: 1),
+                decoration: BoxDecoration(
+                  color: i == 3 && w.roofaPrayer == 'pill' ? accent : Colors.transparent,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Text(
+                  times[i],
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: 'UI',
+                    fontWeight: FontWeight.w600,
+                    fontSize: 10.5,
+                    height: 1.1,
+                    color: i == 3 && w.roofaPrayer == 'accent' ? accent : (i == 3 && w.roofaPrayer == 'pill' ? Colors.white : sub),
+                    shadows: const [Shadow(color: Color(0x66000000), blurRadius: 4, offset: Offset(0, 1))],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+
+    return AspectRatio(
+      aspectRatio: 2.05,
+      child: Container(
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(w.roofaCard ? w.roofaRadius.toDouble() : 0.0),
+        ),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final h = box.maxHeight;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(10, h * 0.04, 10, h * 0.05),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (top.isNotEmpty)
+                    Text(
+                      top,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      style: TextStyle(fontFamily: 'UI', fontSize: h * 0.048, color: sub, height: 1.1),
+                    ),
+                  Expanded(
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Align(
+                          alignment: Alignment.topCenter,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '05:41',
+                              style: TextStyle(
+                                fontFamily: 'SairaCondensed',
+                                fontSize: 90,
+                                height: 0.86,
+                                color: clockInk,
+                                shadows: const [Shadow(color: Color(0x55000000), blurRadius: 6, offset: Offset(0, 1))],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              day,
+                              style: TextStyle(
+                                fontFamily: 'Rakkas',
+                                fontSize: 54,
+                                height: 1.0,
+                                color: ink,
+                                shadows: const [Shadow(color: Color(0x55000000), blurRadius: 5, offset: Offset(0, 1))],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Row(children: [for (var i = 0; i < 6; i++) col(i)]),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

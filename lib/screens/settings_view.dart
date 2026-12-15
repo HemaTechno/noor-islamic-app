@@ -52,8 +52,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.38';
-const String appBuild = '310';
+const String appVersion = '0.9.39';
+const String appBuild = '311';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -1361,6 +1361,16 @@ class _SettingsViewState extends State<SettingsView> {
               t: t,
             ),
             const SizedBox(height: 18),
+            _label(t, 'بطاقة بصيرة — معاينة حيّة'),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: RoofaCardPreview(w: w, t: t, greg: pv.greg, hijri: pv.hijri),
+            ),
+            Text(
+              'دي معاينة بترسم نفس منطق الويدجت: مفيش إطار، والحبر بيتكيّف مع ورق الحائط.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 11.5),
+            ),
             _label(t, 'بطاقة بصيرة — اسم اليوم'),
             seg(
               ['الأربعـــعاء', 'الأربعاء'],
