@@ -385,17 +385,47 @@ class Sidebar extends StatelessWidget {
   final AppTheme t;
   const Sidebar({super.key, required this.items, required this.value, required this.onChange, required this.t});
 
+  Widget _item(({String id, String label, String icon}) i) {
+    final on = value == i.id;
+    return GestureDetector(
+      onTap: () => onChange(i.id),
+      child: Container(
+        decoration: BoxDecoration(
+          color: on ? t.primary.withValues(alpha: 0.33) : Colors.transparent,
+          borderRadius: BorderRadius.circular(23),
+          border: Border.all(
+            color: on ? t.primary.withValues(alpha: 0.53) : Colors.transparent,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AppIcon(i.icon, size: 19, color: on ? t.gold : t.text),
+            const SizedBox(height: 2),
+            Text(
+              i.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: on ? t.gold : t.muted, fontSize: 10),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.of(context).padding.top;
+    // لحد ٥ أدوات بنقسم العرض بالتساوي؛ أكتر من كده بيبقى الشريط بيتزحلق
+    // بدل ما الأسماء تتقص.
+    final wide = items.length <= 5;
     return Positioned(
       top: 0,
       left: 0,
       right: 0,
       child: Stack(
         children: [
-          // The page fades in under the pill instead of showing through the gaps
-          // around it while the list scrolls.
           IgnorePointer(
             child: Container(
               height: pad + ds.bar + 26,
@@ -414,45 +444,27 @@ class Sidebar extends StatelessWidget {
             left: 16,
             right: 16,
             child: Container(
-        height: ds.bar,
-        padding: const EdgeInsets.all(5),
-        decoration: BoxDecoration(
-          color: t.tabBg,
-          borderRadius: BorderRadius.circular(ds.radiusPill),
-          border: Border.all(color: t.glassBorder),
-        ),
-        child: Row(
-          children: [
-            for (final i in items)
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => onChange(i.id),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: value == i.id ? t.primary.withValues(alpha: 0.33) : Colors.transparent,
-                      borderRadius: BorderRadius.circular(23),
-                      border: Border.all(
-                        color: value == i.id ? t.primary.withValues(alpha: 0.53) : Colors.transparent,
+              height: ds.bar,
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: t.tabBg,
+                borderRadius: BorderRadius.circular(ds.radiusPill),
+                border: Border.all(color: t.glassBorder),
+              ),
+              child: wide
+                  ? Row(
+                      children: [
+                        for (final i in items) Expanded(child: _item(i)),
+                      ],
+                    )
+                  : SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final i in items) SizedBox(width: 64, child: _item(i)),
+                        ],
                       ),
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AppIcon(i.icon, size: 19, color: value == i.id ? t.gold : t.text),
-                        const SizedBox(height: 2),
-                        Text(
-                          i.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: value == i.id ? t.gold : t.muted, fontSize: 10),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
             ),
           ),
         ],

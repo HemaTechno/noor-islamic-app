@@ -75,6 +75,8 @@ class WidgetCfg {
   bool roofaCard;
   int roofaRadius;
   String roofaInk;      // auto | white | dark
+  /// صحاب الاستريك: كل عنصر «الاسم|أيام-أفضل».
+  List<String> streakFriends;
 
   WidgetCfg({
     this.bg = '#0F1D3A',
@@ -110,7 +112,9 @@ class WidgetCfg {
     this.roofaCard = false,
     this.roofaRadius = 26,
     this.roofaInk = 'auto',
-  }) : rowOn = rowOn ?? {'fajr': true, 'dhuhr': true, 'asr': true, 'maghrib': true, 'isha': true};
+    List<String>? streakFriends,
+  }) : streakFriends = streakFriends ?? <String>[],
+       rowOn = rowOn ?? {'fajr': true, 'dhuhr': true, 'asr': true, 'maghrib': true, 'isha': true};
 
   Map<String, dynamic> toJson() => {
         'bg': bg, 'alpha': alpha, 'radius': radius, 'text': text, 'accent': accent,
@@ -122,7 +126,7 @@ class WidgetCfg {
         'markBg': markBg, 'markRadius': markRadius, 'showDay': showDay, 'rowOn': rowOn,
         'roofaDay': roofaDay, 'roofaPrayer': roofaPrayer, 'roofaTop': roofaTop,
         'roofaAccent': roofaAccent, 'roofaCard': roofaCard, 'roofaRadius': roofaRadius,
-        'roofaInk': roofaInk,
+        'roofaInk': roofaInk, 'streakFriends': streakFriends,
       };
 
   factory WidgetCfg.fromJson(Map<String, dynamic> j) {
@@ -160,6 +164,9 @@ class WidgetCfg {
       roofaCard: _b(j['roofaCard'], d.roofaCard),
       roofaRadius: _i(j['roofaRadius'], d.roofaRadius),
       roofaInk: _s(j['roofaInk'], d.roofaInk),
+      streakFriends: (j['streakFriends'] is List)
+          ? [for (final e in (j['streakFriends'] as List)) '$e']
+          : <String>[],
       rowOn: j['rowOn'] is Map
           ? {
               for (final k in fardKeys)

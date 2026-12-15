@@ -152,6 +152,46 @@ final themes = <AppTheme>[
     card: Color(0xD1FFFFFF), tabBg: Color(0xEBFFFFFF),
     orb1: Color(0x402FBF9B), orb2: Color(0x4DF0CF6B), orb3: Color(0x1F5A6EFF),
   ),
+  _dark(
+    id: 'turquoise', name: 'فيروزي',
+    bgTop: '#05201F', bgMid: '#0A3033', bgBottom: '#04181A',
+    primary: '#2FBFC0', gold: '#E8D08A',
+    orb1: 'rgba(47,191,192,0.30)', orb2: 'rgba(232,208,138,0.14)', orb3: 'rgba(60,140,255,0.12)',
+  ),
+  _dark(
+    id: 'navy', name: 'كحلي',
+    bgTop: '#070E1E', bgMid: '#0E1A33', bgBottom: '#050A14',
+    primary: '#4C7DF0', gold: '#E7C877',
+    orb1: 'rgba(76,125,240,0.30)', orb2: 'rgba(231,200,119,0.12)', orb3: 'rgba(140,90,255,0.16)',
+  ),
+  _dark(
+    id: 'maroon', name: 'عنابي',
+    bgTop: '#1C0710', bgMid: '#2A0C18', bgBottom: '#12050B',
+    primary: '#C24B63', gold: '#E9BE7E',
+    orb1: 'rgba(194,75,99,0.28)', orb2: 'rgba(233,190,126,0.12)', orb3: 'rgba(255,140,90,0.12)',
+  ),
+  _dark(
+    id: 'olive', name: 'زيتوني',
+    bgTop: '#10140A', bgMid: '#1A2110', bgBottom: '#0A0D06',
+    primary: '#8AA24B', gold: '#E3C97E',
+    orb1: 'rgba(138,162,75,0.26)', orb2: 'rgba(227,201,126,0.12)', orb3: 'rgba(90,120,60,0.16)',
+  ),
+  _dark(
+    id: 'charcoal', name: 'فحمي',
+    bgTop: '#141414', bgMid: '#1C1C1C', bgBottom: '#0C0C0C',
+    primary: '#A6ACB2', gold: '#D9B36A',
+    orb1: 'rgba(166,172,178,0.14)', orb2: 'rgba(217,179,106,0.10)', orb3: 'rgba(255,255,255,0.05)',
+  ),
+  const AppTheme(
+    id: 'sand', name: 'رملي', light: true,
+    bgTop: Color(0xFFF6F1E6), bgMid: Color(0xFFEFE6D5), bgBottom: Color(0xFFE7DCC7),
+    primary: Color(0xFF9A7B2E), gold: Color(0xFF8A5F00),
+    text: Color(0xFF241F16), muted: Color(0xB3241F16),
+    glass: Color(0xB3FFFFFF), glassStrong: Color(0xE6FFFFFF),
+    glassBorder: Color(0x14000000), glassEdge: Color(0xFFFFFFFF),
+    card: Color(0xD9FFFFFF), tabBg: Color(0xEEFFFFFF),
+    orb1: Color(0x3FD9B36A), orb2: Color(0x2E3FA98C), orb3: Color(0x1F8A5F00),
+  ),
 ];
 
 AppTheme themeById(String id) => themes.firstWhere((t) => t.id == id, orElse: () => themes.first);
