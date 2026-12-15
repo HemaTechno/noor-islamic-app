@@ -26,7 +26,7 @@ class RuqyahDownloads {
 
   static Future<bool> has(String id) async {
     final f = File(await pathFor(id));
-    return f.exists() && await f.length() > 1024;
+    return await f.exists() && await f.length() > 1024;
   }
 
   static Future<Set<String>> list() async {
