@@ -1437,7 +1437,8 @@ private fun roofaCardBitmap(ctx: Context, w: Int = 480, h: Int = 256): Bitmap {
         if (wp != null) {
             val small = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
             val cv = Canvas(small)
-            cv.drawBitmap(wp, null, android.graphics.Rect(0, 0, 8, 8), Paint().apply { isFilterBitmap = true })
+            wp.setBounds(0, 0, 8, 8)
+            wp.draw(cv)
             var sum = 0.0
             for (y in 0 until 8) for (x in 0 until 8) {
                 val c = small.getPixel(x, y)
@@ -1472,7 +1473,8 @@ private fun wallpaperLuminance(ctx: Context): Double {
     return try {
         val wp = WallpaperManager.getInstance(ctx).drawable ?: return 40.0
         val small = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
-        Canvas(small).drawBitmap(wp, null, android.graphics.Rect(0, 0, 8, 8), Paint().apply { isFilterBitmap = true })
+        wp.setBounds(0, 0, 8, 8)
+        wp.draw(Canvas(small))
         var sum = 0.0
         for (y in 0 until 8) for (x in 0 until 8) {
             val px = small.getPixel(x, y)
