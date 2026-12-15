@@ -125,15 +125,6 @@
             </intent-filter>
         </receiver>
 
-        <receiver android:name=".PrayerWidgetProvider" android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_prayer_info" />
-        </receiver>
-
         <receiver android:name=".AllWidgetProvider" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -166,44 +157,11 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_roofa_info" />
         </receiver>
-        <receiver
-            android:name=".HeroWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_hero_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_hero_info" />
-        </receiver>
         <service
             android:name=".WakeService"
             android:foregroundServiceType="microphone"
             android:exported="false" />
         <receiver android:name=".CapsuleTickReceiver" android:exported="false" />
-        <receiver
-            android:name=".BaseeraWidget"
-            android:exported="true"
-            android:label="بصيرة · العدّاد">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_bp_info" />
-        </receiver>
-        <receiver
-            android:name=".NowWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_now_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_now_info" />
-        </receiver>
         <receiver
             android:name=".NowTilesWidgetProvider"
             android:exported="true"
@@ -214,14 +172,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_now_tiles_info" />
-        </receiver>
-        <receiver android:name=".QuranWidgetProvider" android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_quran_info" />
         </receiver>
 
         <!-- The adhan itself: a MediaPlayer the app owns, so the level in the settings is real. -->

@@ -6,6 +6,7 @@
     android:minResizeHeight="90dp"
     android:minResizeWidth="180dp"
     android:minWidth="180dp"
+    android:previewImage="@drawable/widget_prev_ayah"
     android:previewLayout="@layout/widget_ayah"
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="2"

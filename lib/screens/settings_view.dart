@@ -50,8 +50,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.45';
-const String appBuild = '317';
+const String appVersion = '0.9.46';
+const String appBuild = '318';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -1150,19 +1150,78 @@ class _SettingsViewState extends State<SettingsView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'الكارت — دوس على الاسم وهو يطلب منك تأكيد الحط',
+              'الويدجتات — شوف شكلها الأول وبعدين ضيفها للشاشة',
               textAlign: TextAlign.right,
               style: TextStyle(color: t.muted, fontSize: 12.5),
             ),
-            const SizedBox(height: 10),
-            Wrap(
-              children: [
-                pill('الصلاة', 'PrayerWidgetProvider'),
-                pill('القرآن', 'QuranWidgetProvider'),
-                pill('الشاملة', 'AllWidgetProvider'),
-                pill('آية اليوم', 'AyahWidgetProvider'),
-              ],
-            ),
+            const SizedBox(height: 12),
+            for (final wg in const [
+              (name: 'البطاقة', desc: 'ساعة كبيرة، اسم اليوم بخط الرقعة، والمواقيت الستة', provider: 'RoofaWidgetProvider', img: 'assets/widget_previews/roofa.png'),
+              (name: 'الشاملة', desc: 'الوقت الفاضل على الصلاة الجاية، المدينة، والمواقيت', provider: 'AllWidgetProvider', img: 'assets/widget_previews/all.png'),
+              (name: 'المشغّل', desc: 'العدّاد مع أزرار التلاوة والسورة اللي بتتقرا', provider: 'NowTilesWidgetProvider', img: 'assets/widget_previews/now.png'),
+              (name: 'آية اليوم', desc: 'آية قصيرة بتتغيّر كل يوم', provider: 'AyahWidgetProvider', img: 'assets/widget_previews/ayah.png'),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Glass(
+                  t: t,
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.asset(wg.img, fit: BoxFit.cover, height: 130, width: double.infinity),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(wg.name,
+                                    textAlign: TextAlign.right,
+                                    style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                                const SizedBox(height: 2),
+                                Text(wg.desc,
+                                    textAlign: TextAlign.right,
+                                    style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.5)),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          GestureDetector(
+                            onTap: () async {
+                              final ok = await pinWidget(wg.provider);
+                              if (!mounted) return;
+                              ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+                                content: Text(
+                                  ok
+                                      ? 'تمام، اتبع الخطوات اللي ظهرت على الشاشة'
+                                      : 'اللانشر ده مش بيضيف الويدجت لوحده. اضغط مطولًا على شاشة الموبايل واختار الويدجت من هناك.',
+                                  textAlign: TextAlign.right,
+                                  style: const TextStyle(fontSize: 13),
+                                ),
+                                behavior: SnackBarBehavior.floating,
+                              ));
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                              decoration: BoxDecoration(
+                                color: t.gold,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: const Text('إضافة للشاشة',
+                                  style: TextStyle(color: Color(0xFF0A0D11), fontSize: 12.5, fontWeight: FontWeight.w700)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             Text(
               'لو الجهاز مش بيدعم الإضافة من جوه التطبيق، ضيفه من قائمة الويدجت في الشاشة الرئيسية.',
               textAlign: TextAlign.right,

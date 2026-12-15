@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:previewImage="@drawable/widget_prev_all"
     android:description="@string/widget_all_desc"
     android:initialLayout="@layout/widget_all"
     android:minWidth="250dp"
