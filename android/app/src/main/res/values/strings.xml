@@ -15,4 +15,6 @@
     <string name="widget_hero_label">بصيرة · هيرو</string>
     <string name="widget_roofa_desc">ساعة كبيرة بتتلاشى، اسم اليوم بخط الرقعة، ومواقيت اليوم الستة — بدون إطار، والحبر بيتكيّف مع ورق الحائط</string>
     <string name="widget_roofa_label">بصيرة · البطاقة</string>
+    <string name="widget_ayah_label">بصيرة · آية اليوم</string>
+    <string name="widget_ayah_desc">آية قصيرة بتتغيّر كل يوم، بخط التطبيق واسم السورة تحتها</string>
 </resources>

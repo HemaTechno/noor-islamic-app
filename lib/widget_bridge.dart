@@ -285,6 +285,7 @@ Future<void> pushWidgetData({
   widgetWriteNote = '';
   try {
     final mins = next.time.difference(clockNow()).inMinutes;
+    final a = ayahOfDay(clockNow());
     final cfg = SettingsStore.current.widget;
     final p = await SharedPreferences.getInstance();
     var weather = p.getString('widget-weather');
@@ -306,6 +307,11 @@ Future<void> pushWidgetData({
       // instead of a fixed summer window.
       'sunriseAt': today.sunrise.millisecondsSinceEpoch,
       'greg': gregDay(clockNow()),
+      // آية اليوم: بتتحسب هنا وبتتحفظ في الحمولة، فالويدجت ما بتحتاجش نت ولا تفتح التطبيق.
+      'ayahOfDay': {
+        'text': a.text,
+        'ref': a.ref,
+      },
       // The day name, for the hero widget's calligraphic line.
       'weekday': const ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']
           [clockNow().weekday - 1],

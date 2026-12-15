@@ -1426,6 +1426,17 @@ object Widgets {
         return rv
     }
 
+
+    fun buildAyah(ctx: Context): RemoteViews {
+        val d = WidgetData.read(ctx)
+        val rv = RemoteViews(ctx.packageName, R.layout.widget_ayah)
+        val a = d?.optJSONObject("ayahOfDay")
+        rv.setTextViewText(R.id.a_text, a?.optString("text").orEmpty())
+        rv.setTextViewText(R.id.a_ref, a?.optString("ref").orEmpty())
+        rv.setOnClickPendingIntent(R.id.a_root, openApp(ctx))
+        return rv
+    }
+
     fun refreshAll(ctx: Context) {
         // Every refresh carries a fresh payload: re-arm the adhan alarms from it.
         try {
@@ -1454,6 +1465,8 @@ object Widgets {
         if (t.isNotEmpty()) mgr.updateAppWidget(t, buildNowTiles(ctx))
         val rf = mgr.getAppWidgetIds(ComponentName(ctx, RoofaWidgetProvider::class.java))
         if (rf.isNotEmpty()) mgr.updateAppWidget(rf, buildRoofa(ctx))
+        val ay = mgr.getAppWidgetIds(ComponentName(ctx, AyahWidgetProvider::class.java))
+        if (ay.isNotEmpty()) mgr.updateAppWidget(ay, buildAyah(ctx))
         // The standing notification is part of the same state: keep it in step.
         try {
             PrayerNotif.updateStatus(ctx)
@@ -1680,6 +1693,14 @@ private fun roofaDayBitmap(ctx: Context, full: String, bare: String, ink: RoofaI
         cv.drawText(bare, w / 2f, baseline, fill)
         bmp
     } catch (e: Throwable) { null }
+}
+
+
+/** ودجت آية اليوم: نصها جاي من حمولة الويدجت، وبتتغيّر كل يوم من غير نت. */
+class AyahWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
+        mgr.updateAppWidget(ids, Widgets.buildAyah(ctx))
+    }
 }
 
 class RoofaWidgetProvider : AppWidgetProvider() {
