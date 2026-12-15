@@ -1336,6 +1336,10 @@ object Widgets {
 
         // كلمات الأيام محروقة PNG (تشكيل رمادي + كشيدة معتدلة)، ونسختين: حبر فاتح وحبر غامق
         val kashida = (st?.optString("roofaDay") ?: "kashida") != "plain"
+        val dayFullK = arrayOf("الْأَحَــد", "الاثْنَــيْن", "الثُّلَاثَــاء", "الْأَرْبِـــعَاء", "الْخَمِــيس", "الْجُمُعَــة", "السَّبْــت")
+        val dayBareK = arrayOf("الأحــد", "الاثنــين", "الثلاثــاء", "الأربـــعاء", "الخمــيس", "الجمُعــة", "السبــت")
+        val dayFullP = arrayOf("الْأَحَد", "الاثْنَيْن", "الثُّلَاثَاء", "الْأَرْبِعَاء", "الْخَمِيس", "الْجُمُعَة", "السَّبْت")
+        val dayBareP = arrayOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
         val dayLight = if (kashida) intArrayOf(
             R.drawable.roofa_day_ahad, R.drawable.roofa_day_ithnayn, R.drawable.roofa_day_thalatha,
             R.drawable.roofa_day_arbia, R.drawable.roofa_day_khamis, R.drawable.roofa_day_juma,
@@ -1357,12 +1361,8 @@ object Widgets {
         val dow = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
         val i = (dow - 1).coerceIn(0, 6)
         val inkMode = st?.optString("roofaInk") ?: "auto"
-        val lum = wallpaperLuminance(ctx)
-        val lightBg = when (inkMode) {
-            "white" -> false
-            "dark" -> true
-            else -> lum > 128.0
-        }
+        val ri = roofaInk(ctx, inkMode)
+        val lightBg = ri.lightBg
         val accent = parseColor(st?.optString("roofaAccent"), 0xFFF2564B.toInt())
         val prayStyle = st?.optString("roofaPrayer") ?: "pill"
         // الكارت اختياري (افتراضيًا مقفول): لو اتفتح بيرسم سكریم متكيّف بنصف القطر المختار
@@ -1370,17 +1370,17 @@ object Widgets {
         rv.setViewVisibility(R.id.w_card, if (cardOn) android.view.View.VISIBLE else android.view.View.GONE)
         if (cardOn) rv.setImageViewBitmap(R.id.w_card, roofaCardBitmap(ctx, st?.optInt("roofaRadius") ?: 26))
         // الحبر بيتكيّف: على خلفية فاتحة حبر غامق، وعلى غامقة حبر فاتح. مفيش كارت ولا إطار.
-        val ink = if (lightBg) Color.rgb(24, 28, 34) else Color.WHITE
-        // الساعة باهتة شوية زي المعتمد: شفافية ثابتة، لأن التدرّج في RemoteViews محتاج صورة
-        val clockInk = if (lightBg) Color.argb(215, 58, 64, 70) else Color.argb(205, 196, 202, 206)
-        val subInk = if (lightBg) Color.rgb(34, 39, 46) else Color.WHITE
-        val topInk = if (lightBg) Color.rgb(52, 58, 64) else Color.WHITE
-        rv.setImageViewResource(R.id.w_day, if (lightBg) dayDark[i] else dayLight[i])
+        val subInk = ri.ink
+        val topInk = ri.ink
+        val dayFull = if (kashida) dayFullK else dayFullP
+        val dayBare = if (kashida) dayBareK else dayBareP
+        val dayBmp = roofaDayBitmap(ctx, dayFull[i], dayBare[i], ri)
+        if (dayBmp != null) rv.setImageViewBitmap(R.id.w_day, dayBmp)
         rv.setTextColor(R.id.w_top, topInk)
-        rv.setTextColor(R.id.w_clock, clockInk)
+        rv.setTextColor(R.id.w_clock, ri.clock)
         // الساعة: صورة بالخط الحقيقي والتلاشي، ولو الخط مش متاح TextClock حيّ بدالها
         val clockText = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date())
-        val clockBmp = roofaClockBitmap(ctx, clockText, if (lightBg) Color.rgb(58, 64, 70) else Color.rgb(196, 202, 206))
+        val clockBmp = roofaClockBitmap(ctx, clockText, ri.clock, ri.halo)
         if (clockBmp != null) {
             rv.setImageViewBitmap(R.id.w_clock_img, clockBmp)
             rv.setViewVisibility(R.id.w_clock_img, android.view.View.VISIBLE)
@@ -1541,7 +1541,7 @@ private fun wallpaperLuminance(ctx: Context): Double {
  * والهالة الغامقة حوالين الأرقام عشان تفضل مقروءة على ورق حائط فاتح ومزدحم.
  * بترجع null لو الخط مش متاح — ساعتها الويدجت بيعرض TextClock حيّ بدالها.
  */
-private fun roofaClockBitmap(ctx: Context, text: String, ink: Int, w: Int = 900, h: Int = 430): Bitmap? {
+private fun roofaClockBitmap(ctx: Context, text: String, ink: Int, halo: Int, w: Int = 900, h: Int = 430): Bitmap? {
     return try {
         val tf = if (android.os.Build.VERSION.SDK_INT >= 26) ctx.resources.getFont(R.font.clock_face) else null
         if (tf == null) return null
@@ -1550,7 +1550,10 @@ private fun roofaClockBitmap(ctx: Context, text: String, ink: Int, w: Int = 900,
             textSize = 300f
             color = ink
             textAlign = Paint.Align.CENTER
-            setShadowLayer(14f, 0f, 4f, Color.argb(235, 0, 0, 0))
+            setShadowLayer(10f, 0f, 3f, halo)
+            style = Paint.Style.FILL_AND_STROKE
+            strokeWidth = 5f
+            strokeJoin = Paint.Join.ROUND
         }
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
@@ -1560,14 +1563,121 @@ private fun roofaClockBitmap(ctx: Context, text: String, ink: Int, w: Int = 900,
         // تلاشي تدريجي لتحت: نضرب الشفافية في تدرّج رأسي
         val fade = Paint().apply {
             shader = android.graphics.LinearGradient(
-                0f, h * 0.22f, 0f, h.toFloat(),
+                0f, h * 0.16f, 0f, h * 0.95f,
                 intArrayOf(Color.BLACK, Color.BLACK, Color.TRANSPARENT),
-                floatArrayOf(0f, 0.45f, 1f),
+                floatArrayOf(0f, 0.30f, 1f),
                 android.graphics.Shader.TileMode.CLAMP
             )
             xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
         }
         cv.drawRect(0f, 0f, w.toFloat(), h.toFloat(), fade)
+        bmp
+    } catch (e: Throwable) { null }
+}
+
+/** لون الحبر مشتق من ورق الحائط نفسه: نفس درجة اللون، وأفتح/أغمق حسب سطوع الخلفية، مع فحص تباين. */
+private class RoofaInk(val ink: Int, val dia: Int, val clock: Int, val halo: Int, val lightBg: Boolean, val ratio: Double)
+
+private fun relLum(c: Int): Double {
+    fun ch(v: Int): Double {
+        val s = v / 255.0
+        return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * ch(Color.red(c)) + 0.7152 * ch(Color.green(c)) + 0.0722 * ch(Color.blue(c))
+}
+
+private fun contrastRatio(a: Int, b: Int): Double {
+    val la = relLum(a); val lb = relLum(b)
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+}
+
+private fun mix(a: Int, b: Int, t: Double): Int = Color.rgb(
+    (Color.red(a) * (1 - t) + Color.red(b) * t).toInt(),
+    (Color.green(a) * (1 - t) + Color.green(b) * t).toInt(),
+    (Color.blue(a) * (1 - t) + Color.blue(b) * t).toInt()
+)
+
+/** متوسط لون ورق الحائط: من WallpaperColors (أندرويد ٨٫١+) وإلا من صورة ورق الحائط نفسها. */
+private fun wallpaperMean(ctx: Context): Int {
+    try {
+        if (android.os.Build.VERSION.SDK_INT >= 27) {
+            val wc = WallpaperManager.getInstance(ctx).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+            val pc = wc?.primaryColor
+            if (pc != null) return pc.toArgb()
+        }
+    } catch (_: Throwable) { }
+    return try {
+        val wp = WallpaperManager.getInstance(ctx).drawable ?: return Color.rgb(40, 44, 50)
+        val small = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        wp.setBounds(0, 0, 8, 8)
+        wp.draw(Canvas(small))
+        var r = 0; var g = 0; var b = 0
+        for (y in 0 until 8) for (x in 0 until 8) {
+            val p = small.getPixel(x, y)
+            r += Color.red(p); g += Color.green(p); b += Color.blue(p)
+        }
+        small.recycle()
+        Color.rgb(r / 64, g / 64, b / 64)
+    } catch (e: Throwable) { Color.rgb(40, 44, 50) }
+}
+
+private fun roofaInk(ctx: Context, mode: String): RoofaInk {
+    val bg = wallpaperMean(ctx)
+    val v = maxOf(Color.red(bg), Color.green(bg), Color.blue(bg)) / 255.0
+    val lightBg = when (mode) {
+        "white" -> false
+        "dark" -> true
+        else -> v > 0.55
+    }
+    if (mode == "white") return RoofaInk(Color.WHITE, Color.rgb(150, 156, 160), Color.rgb(206, 212, 216), Color.rgb(8, 10, 14), false, 21.0)
+    if (mode == "dark") return RoofaInk(Color.rgb(18, 22, 26), Color.rgb(96, 102, 108), Color.rgb(52, 58, 64), Color.rgb(252, 250, 246), true, 21.0)
+    val hsv = FloatArray(3)
+    Color.colorToHSV(bg, hsv)
+    var ink = if (lightBg)
+        Color.HSVToColor(floatArrayOf(hsv[0], Math.min(hsv[1] * 0.45f, 0.45f), 0.13f))
+    else
+        Color.HSVToColor(floatArrayOf(hsv[0], Math.min(hsv[1] * 0.35f, 0.40f), 0.95f))
+    var ratio = contrastRatio(ink, bg)
+    if (ratio < 4.5) {
+        ink = if (lightBg) Color.rgb(18, 22, 26) else Color.rgb(247, 249, 251)
+        ratio = contrastRatio(ink, bg)
+        if (ratio < 4.5) {
+            ink = if (lightBg) Color.BLACK else Color.WHITE
+            ratio = contrastRatio(ink, bg)
+        }
+    }
+    val dia = if (lightBg) mix(ink, Color.WHITE, 0.45) else mix(ink, Color.BLACK, 0.45)
+    val clock = mix(ink, Color.WHITE, 0.30)
+    val halo = if (relLum(ink) < 0.35) Color.rgb(252, 250, 246) else Color.rgb(8, 10, 14)
+    return RoofaInk(ink, dia, clock, halo, lightBg, ratio)
+}
+
+/** كلمة اليوم كصورة بخط الرقعة الحقيقي: تشكيل رمادي فوق حروف الحبر، وحد شعري وهالة من لون معاكس. */
+private fun roofaDayBitmap(ctx: Context, full: String, bare: String, ink: RoofaInk, w: Int = 900, h: Int = 280): Bitmap? {
+    return try {
+        val tf = if (android.os.Build.VERSION.SDK_INT >= 26) ctx.resources.getFont(R.font.day_face) else null
+        if (tf == null) return null
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp)
+        val probe = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; textSize = 100f; textAlign = Paint.Align.CENTER }
+        val wide = Math.max(probe.measureText(bare), probe.measureText(full))
+        if (wide <= 0f) return null
+        val size = (100f * (w * 0.94f) / wide).coerceIn(40f, 400f)
+        probe.textSize = size
+        val fm = probe.fontMetrics
+        val baseline = h / 2f - (fm.ascent + fm.descent) / 2f
+        val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = tf; textSize = size; textAlign = Paint.Align.CENTER
+            style = Paint.Style.STROKE; strokeWidth = size * 0.035f; color = ink.halo
+        }
+        cv.drawText(bare, w / 2f, baseline, edge)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = tf; textSize = size; textAlign = Paint.Align.CENTER
+        }
+        fill.color = ink.dia
+        cv.drawText(full, w / 2f, baseline, fill)
+        fill.color = ink.ink
+        cv.drawText(bare, w / 2f, baseline, fill)
         bmp
     } catch (e: Throwable) { null }
 }
