@@ -67,6 +67,14 @@ class WidgetCfg {
   int markRadius;
   bool showDay;
   Map<String, bool> rowOn;
+  // بطاقة بصيرة (ويدجت Roofa-style): نمط اليوم والمواقيت والسطر العلوي والحبر والكارت
+  String roofaDay;      // kashida | plain
+  String roofaPrayer;   // pill | accent | none
+  String roofaTop;      // both | greg | hijri | none
+  String roofaAccent;
+  bool roofaCard;
+  int roofaRadius;
+  String roofaInk;      // auto | white | dark
 
   WidgetCfg({
     this.bg = '#0F1D3A',
@@ -95,6 +103,13 @@ class WidgetCfg {
     this.markRadius = 34,
     this.showDay = true,
     Map<String, bool>? rowOn,
+    this.roofaDay = 'kashida',
+    this.roofaPrayer = 'pill',
+    this.roofaTop = 'both',
+    this.roofaAccent = '#F2564B',
+    this.roofaCard = false,
+    this.roofaRadius = 26,
+    this.roofaInk = 'auto',
   }) : rowOn = rowOn ?? {'fajr': true, 'dhuhr': true, 'asr': true, 'maghrib': true, 'isha': true};
 
   Map<String, dynamic> toJson() => {
@@ -105,6 +120,9 @@ class WidgetCfg {
         'showIcons': showIcons, 'countdown': countdown, 'highlight': highlight,
         'iconTint': iconTint, 'prayBg': prayBg, 'prayRadius': prayRadius,
         'markBg': markBg, 'markRadius': markRadius, 'showDay': showDay, 'rowOn': rowOn,
+        'roofaDay': roofaDay, 'roofaPrayer': roofaPrayer, 'roofaTop': roofaTop,
+        'roofaAccent': roofaAccent, 'roofaCard': roofaCard, 'roofaRadius': roofaRadius,
+        'roofaInk': roofaInk,
       };
 
   factory WidgetCfg.fromJson(Map<String, dynamic> j) {
@@ -135,6 +153,13 @@ class WidgetCfg {
       markBg: _s(j['markBg'], d.markBg),
       markRadius: _i(j['markRadius'], d.markRadius),
       showDay: _b(j['showDay'], d.showDay),
+      roofaDay: _s(j['roofaDay'], d.roofaDay),
+      roofaPrayer: _s(j['roofaPrayer'], d.roofaPrayer),
+      roofaTop: _s(j['roofaTop'], d.roofaTop),
+      roofaAccent: _s(j['roofaAccent'], d.roofaAccent),
+      roofaCard: _b(j['roofaCard'], d.roofaCard),
+      roofaRadius: _i(j['roofaRadius'], d.roofaRadius),
+      roofaInk: _s(j['roofaInk'], d.roofaInk),
       rowOn: j['rowOn'] is Map
           ? {
               for (final k in fardKeys)

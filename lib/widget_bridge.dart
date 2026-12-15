@@ -87,6 +87,13 @@ Map<String, Object?> widgetStyleJson(WidgetCfg c) => {
       'markRadius': c.markRadius,
       'showDay': c.showDay,
       'rowOn': c.rowOn,
+      'roofaDay': c.roofaDay,
+      'roofaPrayer': c.roofaPrayer,
+      'roofaTop': c.roofaTop,
+      'roofaAccent': c.roofaAccent,
+      'roofaCard': c.roofaCard,
+      'roofaRadius': c.roofaRadius,
+      'roofaInk': c.roofaInk,
       'cityLang': SettingsStore.current.cityLang,
     };
 

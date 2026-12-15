@@ -52,8 +52,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.37';
-const String appBuild = '309';
+const String appVersion = '0.9.38';
+const String appBuild = '310';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -1240,6 +1240,35 @@ class _SettingsViewState extends State<SettingsView> {
       );
     }
 
+    Widget seg(List<String> labels, int idx, void Function(int) pick) => Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (var i = 0; i < labels.length; i++)
+          GestureDetector(
+            onTap: () => pick(i),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: i == idx ? t.gold.withValues(alpha: 0.20) : t.card,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: i == idx ? t.gold : t.muted.withValues(alpha: 0.22),
+                ),
+              ),
+              child: Text(
+                labels[i],
+                style: TextStyle(
+                  color: i == idx ? t.text : t.muted,
+                  fontSize: 13,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+
     return [
       Glass(
         t: t,
@@ -1330,6 +1359,73 @@ class _SettingsViewState extends State<SettingsView> {
               value: w.showWeather,
               onChange: (v) => _editW((x) => x.showWeather = v),
               t: t,
+            ),
+            const SizedBox(height: 18),
+            _label(t, 'بطاقة بصيرة — اسم اليوم'),
+            seg(
+              ['الأربعـــعاء', 'الأربعاء'],
+              w.roofaDay == 'plain' ? 1 : 0,
+              (i) => _editW((x) => x.roofaDay = i == 0 ? 'kashida' : 'plain'),
+            ),
+            Text(
+              'الشمال: كشيدة بتطوّل الحروف. اليمين: من غير تطويل.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 11.5),
+            ),
+            _label(t, 'الوقت الجاي'),
+            seg(
+              ['كبسولة', 'بلون الأكسنت', 'بدون'],
+              w.roofaPrayer == 'accent' ? 1 : (w.roofaPrayer == 'none' ? 2 : 0),
+              (i) => _editW((x) => x.roofaPrayer = i == 0 ? 'pill' : (i == 1 ? 'accent' : 'none')),
+            ),
+            _label(t, 'السطر العلوي'),
+            seg(
+              ['هجري + ميلادي', 'هجري', 'ميلادي', 'بدون'],
+              w.roofaTop == 'greg' ? 2 : (w.roofaTop == 'hijri' ? 1 : (w.roofaTop == 'none' ? 3 : 0)),
+              (i) => _editW((x) => x.roofaTop = i == 0 ? 'both' : (i == 1 ? 'hijri' : (i == 2 ? 'greg' : 'none'))),
+            ),
+            _label(t, 'لون الأكسنت'),
+            swatches(widgetAccentColors, w.roofaAccent, (c) => _editW((x) => x.roofaAccent = c)),
+            _label(t, 'لون الحبر'),
+            seg(
+              ['تلقائي', 'أبيض', 'غامق'],
+              w.roofaInk == 'white' ? 1 : (w.roofaInk == 'dark' ? 2 : 0),
+              (i) => _editW((x) => x.roofaInk = i == 0 ? 'auto' : (i == 1 ? 'white' : 'dark')),
+            ),
+            Text(
+              'تلقائي = حسب لون ورق الحائط. لو الشكل مش عاجبك اختار اللون بنفسك.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 11.5),
+            ),
+            ToggleRow(
+              label: 'كارت خلف الكلام',
+              value: w.roofaCard,
+              onChange: (v) => _editW((x) => x.roofaCard = v),
+              t: t,
+            ),
+            if (w.roofaCard) ...[
+              _label(t, 'نصف قطر الكارت: ${w.roofaRadius}'),
+              AppSlider(
+                t: t,
+                value: w.roofaRadius / 100,
+                onChanged: (v) => _editW((x) => x.roofaRadius = (v * 100).round()),
+              ),
+            ],
+            const SizedBox(height: 6),
+            Text(
+              'طريقة الحساب (${SettingsStore.current.method}) والمذهب (${SettingsStore.current.madhab}) وتعديل الهجري بتتظبط من إعدادات الصلاة، والبطاقة بتقرأ نفس القيم — فمستحيل يختلفوا.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 11.5, height: 1.6),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Chip2(
+                'إعدادات الحساب',
+                t: t,
+                on: true,
+                onTap: () => setState(() => _tab = 'prayer'),
+              ),
             ),
             const SizedBox(height: 12),
             Align(

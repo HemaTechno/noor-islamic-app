@@ -1323,26 +1323,52 @@ object Widgets {
     fun buildRoofa(ctx: Context): RemoteViews {
         val d = WidgetData.read(ctx)
         val rv = RemoteViews(ctx.packageName, R.layout.widget_roofa)
+        val st = d?.optJSONObject("style")
+        val topStyle = st?.optString("roofaTop") ?: "both"
         val parts = ArrayList<String>()
-        d?.optString("greg", "").orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
-        hijriLine(d).orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+        if (topStyle == "both" || topStyle == "greg") {
+            d?.optString("greg", "").orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+        }
+        if (topStyle == "both" || topStyle == "hijri") {
+            hijriLine(d).orEmpty().takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+        }
         rv.setTextViewText(R.id.w_top, parts.joinToString("  ·  "))
 
         // كلمات الأيام محروقة PNG (تشكيل رمادي + كشيدة معتدلة)، ونسختين: حبر فاتح وحبر غامق
-        val dayLight = intArrayOf(
+        val kashida = (st?.optString("roofaDay") ?: "kashida") != "plain"
+        val dayLight = if (kashida) intArrayOf(
             R.drawable.roofa_day_ahad, R.drawable.roofa_day_ithnayn, R.drawable.roofa_day_thalatha,
             R.drawable.roofa_day_arbia, R.drawable.roofa_day_khamis, R.drawable.roofa_day_juma,
             R.drawable.roofa_day_sabt
+        ) else intArrayOf(
+            R.drawable.roofa_day_ahad_plain, R.drawable.roofa_day_ithnayn_plain, R.drawable.roofa_day_thalatha_plain,
+            R.drawable.roofa_day_arbia_plain, R.drawable.roofa_day_khamis_plain, R.drawable.roofa_day_juma_plain,
+            R.drawable.roofa_day_sabt_plain
         )
-        val dayDark = intArrayOf(
+        val dayDark = if (kashida) intArrayOf(
             R.drawable.roofa_day_ahad_dark, R.drawable.roofa_day_ithnayn_dark, R.drawable.roofa_day_thalatha_dark,
             R.drawable.roofa_day_arbia_dark, R.drawable.roofa_day_khamis_dark, R.drawable.roofa_day_juma_dark,
             R.drawable.roofa_day_sabt_dark
+        ) else intArrayOf(
+            R.drawable.roofa_day_ahad_plain_dark, R.drawable.roofa_day_ithnayn_plain_dark, R.drawable.roofa_day_thalatha_plain_dark,
+            R.drawable.roofa_day_arbia_plain_dark, R.drawable.roofa_day_khamis_plain_dark, R.drawable.roofa_day_juma_plain_dark,
+            R.drawable.roofa_day_sabt_plain_dark
         )
         val dow = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
         val i = (dow - 1).coerceIn(0, 6)
+        val inkMode = st?.optString("roofaInk") ?: "auto"
         val lum = wallpaperLuminance(ctx)
-        val lightBg = lum > 128.0
+        val lightBg = when (inkMode) {
+            "white" -> false
+            "dark" -> true
+            else -> lum > 128.0
+        }
+        val accent = parseColor(st?.optString("roofaAccent"), 0xFFF2564B.toInt())
+        val prayStyle = st?.optString("roofaPrayer") ?: "pill"
+        // الكارت اختياري (افتراضيًا مقفول): لو اتفتح بيرسم سكریم متكيّف بنصف القطر المختار
+        val cardOn = st?.optBoolean("roofaCard") ?: false
+        rv.setViewVisibility(R.id.w_card, if (cardOn) android.view.View.VISIBLE else android.view.View.GONE)
+        if (cardOn) rv.setImageViewBitmap(R.id.w_card, roofaCardBitmap(ctx, st?.optInt("roofaRadius") ?: 26))
         // الحبر بيتكيّف: على خلفية فاتحة حبر غامق، وعلى غامقة حبر فاتح. مفيش كارت ولا إطار.
         val ink = if (lightBg) Color.rgb(24, 28, 34) else Color.WHITE
         // الساعة باهتة شوية زي المعتمد: شفافية ثابتة، لأن التدرّج في RemoteViews محتاج صورة
@@ -1365,9 +1391,21 @@ object Widgets {
             rv.setTextColor(names[i], subInk)
             val ms = tm?.optJSONObject(keys[i])?.optLong("ms", 0L) ?: 0L
             rv.setTextViewText(times[i], if (ms > 0L) hm.format(java.util.Date(ms)) else "--:--")
-            if (keys[i] != nextKey) rv.setTextColor(times[i], subInk)
             val isNext = keys[i] == nextKey
-            rv.setInt(times[i], "setBackgroundResource", if (isNext) R.drawable.roofa_pill else R.drawable.roofa_flat)
+            when {
+                isNext && prayStyle == "pill" -> {
+                    rv.setTextColor(times[i], Color.WHITE)
+                    rv.setInt(times[i], "setBackgroundResource", R.drawable.roofa_pill)
+                }
+                isNext && prayStyle == "accent" -> {
+                    rv.setTextColor(times[i], accent)
+                    rv.setInt(times[i], "setBackgroundResource", R.drawable.roofa_flat)
+                }
+                else -> {
+                    rv.setTextColor(times[i], subInk)
+                    rv.setInt(times[i], "setBackgroundResource", R.drawable.roofa_flat)
+                }
+            }
         }
         val nextAt = fresh?.second ?: 0L
         if (nextAt > 0L) WidgetTick.arm(ctx, nextAt)
@@ -1430,7 +1468,7 @@ class PrayerWidgetProvider : AppWidgetProvider() {
 
 
 /** سكریم البطاقة بيتكيّف مع سطوع ورق الحائط: فاتح = طبقة أقوى، غامق = طبقة خفيفة فتبان النقشة. */
-private fun roofaCardBitmap(ctx: Context, w: Int = 480, h: Int = 256): Bitmap {
+private fun roofaCardBitmap(ctx: Context, radiusDp: Int = 26, w: Int = 480, h: Int = 256): Bitmap {
     var lum = 40.0
     try {
         val wp = WallpaperManager.getInstance(ctx).drawable
@@ -1451,7 +1489,7 @@ private fun roofaCardBitmap(ctx: Context, w: Int = 480, h: Int = 256): Bitmap {
     val alpha = (1.0 - 56.0 / lum).coerceIn(0.28, 0.78)
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
-    val r = 26f * w / 320f
+    val r = radiusDp.toFloat() * w / 320f
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
     p.shader = android.graphics.LinearGradient(
         0f, 0f, 0f, h.toFloat(),
