@@ -1378,6 +1378,19 @@ object Widgets {
         rv.setImageViewResource(R.id.w_day, if (lightBg) dayDark[i] else dayLight[i])
         rv.setTextColor(R.id.w_top, topInk)
         rv.setTextColor(R.id.w_clock, clockInk)
+        // الساعة: صورة بالخط الحقيقي والتلاشي، ولو الخط مش متاح TextClock حيّ بدالها
+        val clockText = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date())
+        val clockBmp = roofaClockBitmap(ctx, clockText, if (lightBg) Color.rgb(58, 64, 70) else Color.rgb(196, 202, 206))
+        if (clockBmp != null) {
+            rv.setImageViewBitmap(R.id.w_clock_img, clockBmp)
+            rv.setViewVisibility(R.id.w_clock_img, android.view.View.VISIBLE)
+            rv.setViewVisibility(R.id.w_clock, android.view.View.GONE)
+        } else {
+            rv.setViewVisibility(R.id.w_clock_img, android.view.View.GONE)
+            rv.setViewVisibility(R.id.w_clock, android.view.View.VISIBLE)
+        }
+        // منبّه الدقيقة الموجود في التطبيق (نفس اللي بيشغّل ودجت العدّاد) عشان الساعة تتحرك
+        try { WidgetTick.armMinute(ctx) } catch (_: Throwable) { }
 
         val keys = arrayOf("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")
         val names = intArrayOf(R.id.w_name1, R.id.w_name2, R.id.w_name3, R.id.w_name4, R.id.w_name5, R.id.w_name6)
@@ -1521,6 +1534,42 @@ private fun wallpaperLuminance(ctx: Context): Double {
         small.recycle()
         (sum / 64.0).coerceIn(1.0, 255.0)
     } catch (e: Throwable) { 40.0 }
+}
+
+/**
+ * ساعة البطاقة كصورة: الخط الحقيقي (Saira Condensed) مضمون، والتلاشي التدريجي متحرق في الصورة،
+ * والهالة الغامقة حوالين الأرقام عشان تفضل مقروءة على ورق حائط فاتح ومزدحم.
+ * بترجع null لو الخط مش متاح — ساعتها الويدجت بيعرض TextClock حيّ بدالها.
+ */
+private fun roofaClockBitmap(ctx: Context, text: String, ink: Int, w: Int = 900, h: Int = 430): Bitmap? {
+    return try {
+        val tf = if (android.os.Build.VERSION.SDK_INT >= 26) ctx.resources.getFont(R.font.clock_face) else null
+        if (tf == null) return null
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = tf
+            textSize = 300f
+            color = ink
+            textAlign = Paint.Align.CENTER
+            setShadowLayer(14f, 0f, 4f, Color.argb(235, 0, 0, 0))
+        }
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp)
+        val fm = paint.fontMetrics
+        val baseline = h / 2f - (fm.ascent + fm.descent) / 2f
+        cv.drawText(text, w / 2f, baseline, paint)
+        // تلاشي تدريجي لتحت: نضرب الشفافية في تدرّج رأسي
+        val fade = Paint().apply {
+            shader = android.graphics.LinearGradient(
+                0f, h * 0.22f, 0f, h.toFloat(),
+                intArrayOf(Color.BLACK, Color.BLACK, Color.TRANSPARENT),
+                floatArrayOf(0f, 0.45f, 1f),
+                android.graphics.Shader.TileMode.CLAMP
+            )
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+        }
+        cv.drawRect(0f, 0f, w.toFloat(), h.toFloat(), fade)
+        bmp
+    } catch (e: Throwable) { null }
 }
 
 class RoofaWidgetProvider : AppWidgetProvider() {

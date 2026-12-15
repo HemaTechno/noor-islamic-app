@@ -52,8 +52,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.39';
-const String appBuild = '311';
+const String appVersion = '0.9.40';
+const String appBuild = '312';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {

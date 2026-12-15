@@ -326,6 +326,11 @@ Future<void> pushWidgetData({
           'ms': today[k].millisecondsSinceEpoch,
           'label': fmtTime(today[k]),
         },
+        // الشروق مش من الفروض بس البطاقة بتعرضه، وكان ناقص فبيطلع «--:--»
+        'sunrise': {
+          'ms': today.sunrise.millisecondsSinceEpoch,
+          'label': fmtTime(today.sunrise),
+        },
       },
       // Tomorrow's five, so the widget rolls over to fajr at night with the app shut.
       if (tomorrow != null)
@@ -333,6 +338,10 @@ Future<void> pushWidgetData({
           for (final k in fardKeys) k: {
             'ms': tomorrow[k].millisecondsSinceEpoch,
             'label': fmtTime(tomorrow[k]),
+          },
+          'sunrise': {
+            'ms': tomorrow.sunrise.millisecondsSinceEpoch,
+            'label': fmtTime(tomorrow.sunrise),
           },
         },
       'times': {
@@ -403,6 +412,10 @@ Future<void> refreshAlarmPlan() async {
                 'ms': today[k].millisecondsSinceEpoch,
                 'label': fmtTime(today[k]),
               },
+            'sunrise': {
+              'ms': today.sunrise.millisecondsSinceEpoch,
+              'label': fmtTime(today.sunrise),
+            },
           });
       m['maghribAt'] = _guard('maghribAt', () => today.maghrib.millisecondsSinceEpoch);
       m['sunriseAt'] = _guard('sunriseAt', () => today.sunrise.millisecondsSinceEpoch);
@@ -416,6 +429,10 @@ Future<void> refreshAlarmPlan() async {
                 'ms': tomorrow[k].millisecondsSinceEpoch,
                 'label': fmtTime(tomorrow[k]),
               },
+            'sunrise': {
+              'ms': tomorrow.sunrise.millisecondsSinceEpoch,
+              'label': fmtTime(tomorrow.sunrise),
+            },
           });
     }
     if (today != null) {

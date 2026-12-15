@@ -36,6 +36,7 @@
             android:shadowDx="0"
             android:shadowDy="1"
             android:shadowRadius="4"
+            android:background="@drawable/roofa_glow_soft"
             android:textColor="#B3FFFFFF"
             android:textSize="9sp" />
 
@@ -43,6 +44,17 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/w_clock_img"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|center_horizontal"
+                android:layout_marginTop="2dp"
+                android:adjustViewBounds="true"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter"
+                android:visibility="gone" />
 
             <TextClock
                 android:id="@+id/w_clock"
@@ -56,10 +68,10 @@
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:shadowColor="#66000000"
+                android:shadowColor="#CC000000"
                 android:shadowDx="0"
                 android:shadowDy="1"
-                android:shadowRadius="6"
+                android:shadowRadius="3"
                 android:textColor="#B4BABC"
                 android:textSize="62sp" />
 
@@ -76,6 +88,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/roofa_glow_wide"
             android:baselineAligned="false"
             android:orientation="horizontal">
 
