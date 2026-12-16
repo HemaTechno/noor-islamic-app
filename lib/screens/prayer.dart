@@ -401,27 +401,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
 }
 
 // ── shared pieces ────────────────────────────────────────────────────────────
-class _Header extends StatelessWidget {
-  final ShapeData d;
-  final AppTheme t;
-  const _Header({required this.d, required this.t});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // The dates live in the card above, so this row carries only the way into the inbox.
-          const Spacer(),
-          InboxBell(t: t, onTap: d.onInbox),
-        ],
-      ),
-    );
-  }
-}
-
 class _Check extends StatelessWidget {
   final bool on, locked;
   final VoidCallback onPress;
@@ -884,7 +863,6 @@ class HomeList extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        _Header(d: d, t: t),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -952,7 +930,6 @@ class HomeRail extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        _Header(d: d, t: t),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -1041,7 +1018,6 @@ class HomeBoard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        _Header(d: d, t: t),
         SizedBox(
           width: double.infinity,
           child: Container(

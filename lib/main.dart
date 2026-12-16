@@ -16,6 +16,7 @@ import 'island.dart';
 import 'assistant.dart';
 import 'capsule.dart';
 import 'tafsir.dart';
+import 'remote.dart';
 import 'power.dart';
 import 'perm_sheet.dart';
 import 'screens/guide.dart';
@@ -233,6 +234,17 @@ class _BaseeraAppState extends State<BaseeraApp> {
       // The tafsir file is parsed once, in the background, so opening a tafsir later does not
       // freeze the sheet.
       WidgetsBinding.instance.addPostFrameCallback((_) => Tafsir.warm());
+      // رسايل المستخدمين (الترحيب والإعلانات) بتتقرا في الخلفية، وعمرها ما بتوقف
+      // فتح التطبيق: الكاش بيظهر على طول، والتحديث بيمشي لوحده.
+      try {
+        Remote.refresh();
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (!mounted) return;
+          await Remote.refresh();
+          if (!mounted) return;
+          await Remote.maybeShowWelcome(context, _t);
+        });
+      } catch (_) {}
       // A fresh Android 13+ install has no notification permission until the app asks. Without
       // this the whole app is silent and looks broken, which is exactly how it looked.
       try {

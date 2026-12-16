@@ -21,15 +21,16 @@ class ToolsScreen extends StatefulWidget {
 }
 
 class _ToolsScreenState extends State<ToolsScreen> {
-  String _tab = 'hadith';
+  // الرقية الشرعية أول حاجة في التاب وبتفتح لوحدها، عشان تبقى باينة من غير بحث.
+  String _tab = 'ruqyah';
 
   static const _items = <({String id, String label, String icon})>[
+    (id: 'ruqyah', label: 'الرقية الشرعية', icon: 'heart'),
     (id: 'hadith', label: 'الحديث', icon: 'book'),
     (id: 'qibla', label: 'القبلة', icon: 'qibla'),
     (id: 'tasbih', label: 'السبحة', icon: 'tasbih'),
     (id: 'salawat', label: 'الصلاة', icon: 'sparkles'),
     (id: 'audio', label: 'ذكر صوتي', icon: 'volume'),
-    (id: 'ruqyah', label: 'الرقية', icon: 'heart'),
     (id: 'streak', label: 'الاستريك', icon: 'flame'),
   ];
 

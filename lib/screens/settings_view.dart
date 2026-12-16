@@ -28,6 +28,7 @@ import '../theme.dart';
 import '../widget_bridge.dart';
 import '../backup.dart';
 import '../rn_migrate.dart';
+import '../remote.dart';
 import '../util.dart';
 import '../widgets.dart';
 import 'alarm_doctor.dart';
@@ -50,8 +51,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.48';
-const String appBuild = '320';
+const String appVersion = '0.9.49';
+const String appBuild = '321';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -418,9 +419,134 @@ class _SettingsViewState extends State<SettingsView> {
   }
 
   // ── الأذان ────────────────────────────────────────────────────────────────
+  bool _msgBusy = false;
+
+  /// رسايل المستخدمين: الترحيب والإعلانات، بتيجي من ملف الإعدادات المنشور.
+  List<Widget> _messages(AppTheme t) {
+    final w = Remote.welcome();
+    final notes = Remote.notes();
+    return [
+      Section('رسايل المستخدمين', icon: 'bell', t: t),
+      Glass(
+        t: t,
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'رسالة الترحيب — بتظهر مرة واحدة لكل واحد أول ما يفتح التطبيق',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                color: t.text,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (w == null)
+              Text(
+                'مفيش رسالة ترحيب متحمّلة. دوس تحديث.',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: t.muted, fontSize: 12),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: t.glass,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: t.glassBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      w.title,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        color: t.text,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (w.body.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        w.body,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          color: t.muted,
+                          fontSize: 12,
+                          height: 1.7,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            const SizedBox(height: 10),
+            Text(
+              notes.isEmpty
+                  ? 'مفيش إعلانات منشورة دلوقتي.'
+                  : 'إعلانات منشورة (${ar('${notes.length}')}):',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 12),
+            ),
+            for (final n in notes)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  n.title.isEmpty ? n.body : '${n.title} — ${n.body}',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: t.text, fontSize: 12.5, height: 1.6),
+                ),
+              ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Chip2(
+                  _msgBusy ? 'بيحدّث...' : 'تحديث من السيرفر',
+                  t: t,
+                  on: _msgBusy,
+                  onTap: _msgBusy
+                      ? null
+                      : () async {
+                          setState(() => _msgBusy = true);
+                          await Remote.refresh(force: true);
+                          if (!mounted) return;
+                          setState(() => _msgBusy = false);
+                          _say(
+                            Remote.cfg == null
+                                ? 'مش قادر أوصل للسيرفر، جرّب تاني'
+                                : 'الرسايل اتحدّثت',
+                          );
+                        },
+                ),
+                Chip2(
+                  'اعرض البوب أب',
+                  t: t,
+                  onTap: () => Remote.maybeShowWelcome(context, t),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'الرسايل بتتكتب وتتنشر من لوحة التحكم على الويب، والتطبيق بيقراها أول ما يفتح مع النت ويحفظها — فبتوصل لكل الناس من غير تحديث للتطبيق. الإرسال من الموبايل نفسه محتاج سيرفر صغير (Worker) ومفتاح، وده لسه مش متفعّل.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.muted, fontSize: 11, height: 1.7),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
   List<Widget> _alerts(AppTheme t) {
     final st = SettingsStore.current;
     return [
+      ..._messages(t),
       Section('التنبيهات والأذان', icon: 'volume', t: t),
       Glass(
         t: t,
