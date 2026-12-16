@@ -240,7 +240,9 @@ class _BaseeraAppState extends State<BaseeraApp> {
         Remote.refresh();
         WidgetsBinding.instance.addPostFrameCallback((_) async {
           if (!mounted) return;
-          await Remote.refresh();
+          // الكاش الأول: سريع، ومحتاجش نت. الرسالة اللي اتحفظت آخر مرة هي اللي
+          // تظهر، ولو مفيش حاجة محفوظة يظهر نص الترحيب اللي جوه التطبيق.
+          await Remote.loadCache();
           if (!mounted) return;
           await Remote.maybeShowWelcome(context, _t);
           if (!mounted) return;

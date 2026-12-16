@@ -40,19 +40,42 @@ class Remote {
 
   static Map<String, dynamic>? get cfg => _cfg;
 
-  /// بيقرا الملف: من الكاش على طول، وبعدين بيحدّثه في الخلفية لو عدّى ٦ ساعات.
-  /// عمره ما بيوقف فتح التطبيق — كله في الخلفية.
-  static Future<void> refresh({bool force = false}) async {
+  /// رسالة الترحيب الافتراضية: مكتوبة جوه التطبيق، فهي بتظهر من أول فتح
+  /// حتى لو مفيش نت خالص. نفس نص الرسالة المنشورة، عشان لما النت يشتغل
+  /// مايحصلش تغيير مفاجئ.
+  static const defaultWelcome = RemoteWelcome(
+    'w1',
+    'أهلاً بك في بصيرة',
+    'رفيقك اليومي للصلاة والقرآن والأذكار. أوقات الصلاة والأذان والمصحف '
+        'تعمل بالكامل بدون إنترنت. نسأل الله أن ينفعك به.',
+    'ابدأ',
+  );
+
+  /// إعلان افتراضي واحد، بنصه هو اللي في لوحة التحكم — مش نص مخترع.
+  static const defaultNotes = <RemoteNote>[
+    RemoteNote('n-default', 'بصيرة', 'مجاني تمام بدون اي اعلانات'),
+  ];
+
+  /// بيقرا آخر نسخة محفوظة من الملف. سريع، ومحتاجش نت — بيتنادى قبل
+  /// ما نعرض أي رسالة، فالرسالة اللي الشخص شافها آخر مرة هي اللي تظهر.
+  static Future<void> loadCache() async {
+    if (_cfg != null) return;
     try {
       final p = await SharedPreferences.getInstance();
+      final raw = p.getString(_key);
+      if (raw == null) return;
+      final j = jsonDecode(raw);
+      if (j is Map<String, dynamic>) _cfg = j;
+    } catch (_) {}
+  }
+
+  /// بيحدّث الملف من النت لو عدّى ٦ ساعات. لو النت مقطوع بيسيب آخر نسخة
+  /// محفوظة زي ما هي، فالإعلان اللي اتنشر قبل كده بيفضل شغال أوف لاين.
+  static Future<void> refresh({bool force = false}) async {
+    try {
+      await loadCache();
+      final p = await SharedPreferences.getInstance();
       if (!force) {
-        final raw = p.getString(_key);
-        if (raw != null) {
-          try {
-            final j = jsonDecode(raw);
-            if (j is Map<String, dynamic>) _cfg = j;
-          } catch (_) {}
-        }
         final at = p.getInt(_atKey) ?? 0;
         final age = clockNow().millisecondsSinceEpoch - at;
         if (_cfg != null && age < 6 * 60 * 60 * 1000) return;
@@ -73,7 +96,8 @@ class Remote {
 
   static RemoteWelcome? welcome() {
     final w = _cfg?['welcome'];
-    if (w is! Map) return null;
+    // مفيش نسخة محفوظة ولا نت: بنعرض الترحيب اللي جوه التطبيق.
+    if (w is! Map) return defaultWelcome;
     final title = '${w['title'] ?? ''}'.trim();
     final body = '${w['body'] ?? ''}'.trim();
     if (title.isEmpty && body.isEmpty) return null;
@@ -88,7 +112,7 @@ class Remote {
 
   static List<RemoteNote> notes() {
     final a = _cfg?['announcements'];
-    if (a is! List) return const [];
+    if (a is! List) return defaultNotes;
     final out = <RemoteNote>[];
     for (final e in a) {
       if (e is! Map) continue;

@@ -51,8 +51,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.49';
-const String appBuild = '321';
+const String appVersion = '0.9.50';
+const String appBuild = '322';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -530,6 +530,14 @@ class _SettingsViewState extends State<SettingsView> {
                   onTap: () => Remote.maybeShowWelcome(context, t),
                 ),
               ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              Remote.cfg == null
+                  ? 'بتشوف دلوقتي النسخة الافتراضية اللي جوه التطبيق (لسه ما اتوصلش بالسيرفر).'
+                  : 'بتشوف آخر نسخة محفوظة من السيرفر — شغالة أوف لاين برضه.',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: t.gold, fontSize: 11.5),
             ),
             const SizedBox(height: 8),
             Text(
