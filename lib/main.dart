@@ -243,6 +243,8 @@ class _BaseeraAppState extends State<BaseeraApp> {
           await Remote.refresh();
           if (!mounted) return;
           await Remote.maybeShowWelcome(context, _t);
+          if (!mounted) return;
+          await Remote.maybeShowNote(context, _t);
         });
       } catch (_) {}
       // A fresh Android 13+ install has no notification permission until the app asks. Without

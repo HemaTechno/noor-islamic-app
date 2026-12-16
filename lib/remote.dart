@@ -122,6 +122,83 @@ class Remote {
     } catch (_) {}
   }
 
+  /// إعلان جديد: بيظهر مرة واحدة لكل إعلان، زي الترحيب بالظبط.
+  static Future<void> maybeShowNote(BuildContext context, AppTheme t) async {
+    final n = await unseenNote();
+    if (n == null || !context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
+            decoration: BoxDecoration(
+              color: t.surface,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: t.gold.withValues(alpha: 0.3)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    AppIcon('bell', size: 16, color: t.gold),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        n.title.isEmpty ? 'رسالة من بصيرة' : n.title,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          color: t.text,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (n.body.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    n.body,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: t.muted, fontSize: 13, height: 1.8),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                GestureDetector(
+                  onTap: () => Navigator.of(ctx).pop(),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: t.gold.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: t.gold.withValues(alpha: 0.4)),
+                    ),
+                    child: Text(
+                      'تمام',
+                      style: TextStyle(
+                        color: t.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await markNoteSeen(n.id);
+  }
+
   /// بوب أب أول فتح: بيظهر مرة واحدة لكل نسخة من رسالة الترحيب.
   static Future<void> maybeShowWelcome(BuildContext context, AppTheme t) async {
     final w = welcome();
