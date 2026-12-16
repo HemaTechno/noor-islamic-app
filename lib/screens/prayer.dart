@@ -17,6 +17,7 @@ import '../hijri_carousel.dart';
 import '../sunnah_card.dart';
 import '../motion.dart';
 import '../settings.dart';
+import '../design.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets.dart';
@@ -361,6 +362,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
           FadeSlideIn(
               index: 0,
               child: HijriCarousel(t: t, now: _now, maghrib: _today?.maghrib, onInbox: d.onInbox)),
+          // موجة بصيرة تحت كارت التاريخ: نفس التوقيع اللي في الكارت والويدجت.
+          const SizedBox(height: 4),
+          WaveDivider(height: 12, opacity: 0.45),
+          const SizedBox(height: 2),
           body,
           FadeSlideIn(index: 1, child: DailyHadithCard(t: t)),
           FadeSlideIn(index: 2, child: PrayerStreakCard(t: t, stats: streakStats(_done, _now))),
