@@ -51,8 +51,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.50';
-const String appBuild = '322';
+const String appVersion = '0.9.51';
+const String appBuild = '323';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -994,6 +994,30 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
                 _pill(t, 'القايمة', _pickMarkaz),
               ],
+            ),
+            const SizedBox(height: 14),
+            _label(t, 'تعديل التاريخ الهجري'),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final v in const [-2, -1, 0, 1, 2])
+                  Chip2(
+                    v == 0
+                        ? 'زي ما هو'
+                        : (v > 0 ? '+${ar('$v')} يوم' : '${ar('$v')} يوم'),
+                    t: t,
+                    on: st.hijriShift == v,
+                    onTap: () => _commit((s) => s.hijriShift = v),
+                  ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'لو الهجري عندك فرق يوم عن المسجد أو التقويم الرسمي، عدّله من هنا. التعديل بيمشي على الكارت والأيقونة والويدجت.',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: t.muted, fontSize: 11, height: 1.6),
+              ),
             ),
             const SizedBox(height: 14),
             _label(t, 'طريقة الحساب'),

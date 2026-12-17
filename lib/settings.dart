@@ -274,6 +274,8 @@ class Settings {
   /// auto | default | ramadan | fitr | adha — which launcher icon is enabled.
   String iconMode = 'auto';
   List<CustomSound> customSounds = [];
+  /// تعديل الهجري بالأيام: -٢..+٢، زي ما المسجد أو التقويم الرسمي عند الناس.
+  int hijriShift = 0;
   String method = 'Egyptian';
   String madhab = 'shafi';
   Map<String, int> adjust = {for (final k in prayerKeys) k: 0};
@@ -356,6 +358,7 @@ class Settings {
   Map<String, dynamic> toJson() => {
         'theme': theme, 'homeShape': homeShape, 'iconMode': iconMode,
         'customSounds': [for (final c in customSounds) c.toJson()],
+        'hijriShift': hijriShift,
         'method': method, 'madhab': madhab, 'adjust': adjust, 'alert': alert, 'sound': sound,
         'preMin': preMin, 'adhanVol': adhanVol, 'adhanFade': adhanFade, 'iqamaSound': iqamaSound, 'iqamaTone': iqamaTone, 'islandOn': islandOn, 'capsule': capsule, 'capsuleTint': capsuleTint, 'wakeOn': wakeOn, 'streakFriends': streakFriends, 'islandMin': islandMin, 'iqamaOn': iqamaOn, 'iqamaMins': iqamaMins,
         'statusNotif': statusNotif, 'alertsOn': alertsOn, 'doneSound': doneSound, 'cityLang': cityLang,
@@ -383,6 +386,7 @@ class Settings {
       ];
     }
     s.method = _s(j['method'], d.method);
+    s.hijriShift = _i(j['hijriShift'], d.hijriShift);
     s.madhab = _s(j['madhab'], d.madhab);
     if (j['adjust'] is Map) {
       for (final k in prayerKeys) {

@@ -127,10 +127,14 @@ String fmtTime(DateTime d) {
 /// computed has passed, the date shown is the next Hijri day.
 /// The Hijri day turns at maghrib: the Islamic day starts there, so after maghrib the card
 /// already shows the next day's date. [maghrib] is the day's own maghrib instant.
-DateTime hijriDayAt(DateTime now, DateTime? maghrib) =>
-    (maghrib != null && !now.isBefore(maghrib))
-        ? DateTime(now.year, now.month, now.day + 1)
-        : now;
+DateTime hijriDayAt(DateTime now, DateTime? maghrib) {
+  final day = (maghrib != null && !now.isBefore(maghrib))
+      ? DateTime(now.year, now.month, now.day + 1)
+      : now;
+  // تعديل الشخص: تقويم المسجد أو البلد ممكن يفرق يوم عن الحساب.
+  final shift = SettingsStore.current.hijriShift;
+  return shift == 0 ? day : DateTime(day.year, day.month, day.day + shift);
+}
 
 String hijriText(DateTime d, {bool withYear = false, DateTime? maghrib}) {
   try {
