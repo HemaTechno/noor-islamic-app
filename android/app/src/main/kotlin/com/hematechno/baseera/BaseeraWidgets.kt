@@ -1460,7 +1460,7 @@ object Widgets {
         val nextKey = fresh?.first ?: d?.optString("next").orEmpty()
         val nextAt = fresh?.second ?: (d?.optLong("nextAt", 0L) ?: 0L)
         val name = WidgetData.label(nextKey)
-        rv.setTextViewText(R.id.g_next, "باقي على $name")
+        rv.setTextViewText(R.id.g_next, "$name بعد")
         rv.setTextColor(R.id.g_next, accent)
         countDown(ctx, rv, R.id.g_count, nextAt, WidgetData.clockLatin(0))
         rv.setTextColor(R.id.g_count, text)
@@ -1504,7 +1504,7 @@ object Widgets {
         rv.setTextColor(R.id.g_ram, muted)
 
         val fs = ctx.resources.configuration.fontScale.coerceAtLeast(1f)
-        rv.setTextViewTextSize(R.id.g_count, android.util.TypedValue.COMPLEX_UNIT_SP, (26f / fs).coerceIn(14f, 26f))
+        rv.setTextViewTextSize(R.id.g_count, android.util.TypedValue.COMPLEX_UNIT_SP, (20f / fs).coerceIn(12f, 20f))
         rv.setTextViewTextSize(R.id.g_hijri_day, android.util.TypedValue.COMPLEX_UNIT_SP, (30f / fs).coerceIn(16f, 30f))
         rv.setTextViewTextSize(R.id.g_greg_day, android.util.TypedValue.COMPLEX_UNIT_SP, (30f / fs).coerceIn(16f, 30f))
 
