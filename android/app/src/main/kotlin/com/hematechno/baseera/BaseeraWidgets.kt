@@ -870,6 +870,13 @@ object Widgets {
         rv.setTextColor(R.id.w_now_label, muted)
         countDown(ctx, rv, R.id.w_now_count, nextAt, WidgetData.clockLatin(mins))
         rv.setTextColor(R.id.w_now_count, text)
+        // حجم الخط في النظام بيكبّر sp: لو الشخص مكبّر الخط، العدّاد كان بيطلع بره الكارت.
+        // بنقسم على معامل التكبير، فالنتيجة تفضل بنفس الحجم الفيزيائي على أي جهاز.
+        val fontScale = ctx.resources.configuration.fontScale.coerceAtLeast(1f)
+        rv.setTextViewTextSize(
+            R.id.w_now_count, android.util.TypedValue.COMPLEX_UNIT_SP,
+            (40f / fontScale).coerceIn(18f, 40f)
+        )
         rv.setTextViewText(
             R.id.w_now_adhan,
             if (forIqama) "الإقامة $nextTime" else "الأذان $nextTime"
@@ -1431,6 +1438,82 @@ object Widgets {
     }
 
 
+    /** الودجت الزجاجية: اليوم، العدّاد للصلاة الجاية، التاريخين الهجري والميلادي،
+     *  وشريط باقي الأيام على رمضان. نفس زجاج التطبيق وذهبيّه. */
+    fun buildGlass(ctx: Context): RemoteViews {
+        val d = WidgetData.read(ctx)
+        val rv = RemoteViews(ctx.packageName, R.layout.widget_glass)
+        val l = Look(d, "glass")
+        val (bmp, _) = cardBitmap(ctx, l, l.bgHex, l.radius, 480, 256)
+        rv.setImageViewBitmap(R.id.g_bg, bmp)
+
+        val accent = parseColor(l.accentHex, Color.parseColor("#D9B36A"))
+        val text = parseColor(l.textHex, Color.parseColor("#F4F2EA"))
+        val muted = 0xFFC9D2CE.toInt()
+
+        val cal = java.util.Calendar.getInstance()
+        val days = arrayOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
+        rv.setTextViewText(R.id.g_day, days[(cal.get(java.util.Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)])
+        rv.setTextColor(R.id.g_day, text)
+
+        val fresh = WidgetData.nextNow(d)
+        val nextKey = fresh?.first ?: d?.optString("next").orEmpty()
+        val nextAt = fresh?.second ?: (d?.optLong("nextAt", 0L) ?: 0L)
+        val name = WidgetData.label(nextKey)
+        rv.setTextViewText(R.id.g_next, "باقي على $name")
+        rv.setTextColor(R.id.g_next, accent)
+        countDown(ctx, rv, R.id.g_count, nextAt, WidgetData.clockLatin(0))
+        rv.setTextColor(R.id.g_count, text)
+
+        val hijri = hijriLine(d).orEmpty().trim()
+        val hParts = hijri.split(" ").filter { it.isNotEmpty() }
+        rv.setTextViewText(R.id.g_hijri_day, hParts.firstOrNull() ?: "—")
+        rv.setTextViewText(R.id.g_hijri_rest, if (hParts.size > 1) hParts.drop(1).joinToString(" ") else "")
+        rv.setTextColor(R.id.g_hijri_day, accent)
+        rv.setTextColor(R.id.g_hijri_rest, muted)
+
+        val greg = d?.optString("greg", "").orEmpty().trim()
+        val gParts = greg.split(" ").filter { it.isNotEmpty() }
+        rv.setTextViewText(R.id.g_greg_day, gParts.firstOrNull() ?: "—")
+        rv.setTextViewText(R.id.g_greg_rest, if (gParts.size > 1) gParts.drop(1).joinToString(" ") else "")
+        rv.setTextColor(R.id.g_greg_day, text)
+        rv.setTextColor(R.id.g_greg_rest, muted)
+
+        val yearLen = (d?.optInt("hijriYearLen", 354) ?: 354).coerceIn(340, 360)
+        val startAt = d?.optLong("hijriYearStartAt", 0L) ?: 0L
+        val elapsed = if (startAt > 0L)
+            (((System.currentTimeMillis() - startAt) / 86400000L).toInt()).coerceIn(0, yearLen)
+        else 0
+        rv.setProgressBar(R.id.g_bar, yearLen, elapsed, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                rv.setColorStateList(R.id.g_bar, "setProgressTintList",
+                    android.content.res.ColorStateList.valueOf(accent))
+            } catch (_: Throwable) {
+            }
+        }
+        val toRamadan = d?.optInt("ramadanIn", -1) ?: -1
+        rv.setTextViewText(
+            R.id.g_ram,
+            when {
+                toRamadan > 0 -> "باقي $toRamadan يوم على رمضان"
+                toRamadan == 0 -> "رمضان كريم"
+                else -> "باقي ${yearLen - elapsed} يوم على آخر السنة الهجرية"
+            }
+        )
+        rv.setTextColor(R.id.g_ram, muted)
+
+        val fs = ctx.resources.configuration.fontScale.coerceAtLeast(1f)
+        rv.setTextViewTextSize(R.id.g_count, android.util.TypedValue.COMPLEX_UNIT_SP, (26f / fs).coerceIn(14f, 26f))
+        rv.setTextViewTextSize(R.id.g_hijri_day, android.util.TypedValue.COMPLEX_UNIT_SP, (30f / fs).coerceIn(16f, 30f))
+        rv.setTextViewTextSize(R.id.g_greg_day, android.util.TypedValue.COMPLEX_UNIT_SP, (30f / fs).coerceIn(16f, 30f))
+
+        if (nextAt > 0L) WidgetTick.arm(ctx, nextAt)
+        WidgetTick.armQuarter(ctx)
+        rv.setOnClickPendingIntent(R.id.g_root, openApp(ctx))
+        return rv
+    }
+
     fun buildAyah(ctx: Context): RemoteViews {
         val d = WidgetData.read(ctx)
         val rv = RemoteViews(ctx.packageName, R.layout.widget_ayah)
@@ -1487,6 +1570,8 @@ object Widgets {
         if (rf.isNotEmpty()) mgr.updateAppWidget(rf, buildRoofa(ctx))
         val ay = mgr.getAppWidgetIds(ComponentName(ctx, AyahWidgetProvider::class.java))
         if (ay.isNotEmpty()) mgr.updateAppWidget(ay, buildAyah(ctx))
+        val gl = mgr.getAppWidgetIds(ComponentName(ctx, GlassWidgetProvider::class.java))
+        if (gl.isNotEmpty()) mgr.updateAppWidget(gl, buildGlass(ctx))
         // The standing notification is part of the same state: keep it in step.
         try {
             PrayerNotif.updateStatus(ctx)
@@ -1717,6 +1802,25 @@ private fun roofaDayBitmap(ctx: Context, full: String, bare: String, ink: RoofaI
 
 
 /** ودجت آية اليوم: نصها جاي من حمولة الويدجت، وبتتغيّر كل يوم من غير نت. */
+class GlassWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
+        for (id in ids) mgr.updateAppWidget(id, Widgets.buildGlass(ctx))
+        try {
+            Widgets.refreshAll(ctx)
+        } catch (_: Throwable) {
+        }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        ctx: Context,
+        mgr: AppWidgetManager,
+        id: Int,
+        newOptions: android.os.Bundle
+    ) {
+        mgr.updateAppWidget(id, Widgets.buildGlass(ctx))
+    }
+}
+
 class AyahWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         mgr.updateAppWidget(ids, Widgets.buildAyah(ctx))

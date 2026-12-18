@@ -344,6 +344,14 @@ class Settings {
         ..accent = '#D9B36A'
         ..text = '#F4F2EA';
     }
+    if (id == 'glass') {
+      return WidgetCfg.fromJson(widget.toJson())
+        ..bg = '#141A20'
+        ..alpha = 218
+        ..radius = 26
+        ..accent = '#D9B36A'
+        ..text = '#F4F2EA';
+    }
     return widget;
   }
 

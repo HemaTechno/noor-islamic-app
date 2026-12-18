@@ -62,7 +62,7 @@ String _arNum(int v) {
 
 /// كل ويدجت من الأربعة ليه ستايله: المفتاح هو اللي بيتحفظ في اللوحة، والقيمة
 /// نفس بلوك الستايل. Kotlin بيقرأ ستايل الويدجت بتاعه هو الأول.
-const widgetStyleIds = ['all', 'now', 'roofa', 'ayah'];
+const widgetStyleIds = ['all', 'now', 'roofa', 'ayah', 'glass'];
 
 Map<String, Object?> widgetStylesJson() {
   final st = SettingsStore.current;

@@ -78,15 +78,36 @@ class Glass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final base = color ?? (strong ? t.glassStrong : t.card);
     final body = Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: color ?? (strong ? t.glassStrong : t.card),
         borderRadius: BorderRadius.circular(radius),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [
+            Color.alphaBlend(Colors.white.withValues(alpha: t.light ? 0.5 : 0.07), base),
+            base,
+            Color.alphaBlend(Colors.black.withValues(alpha: t.light ? 0.02 : 0.10), base),
+          ],
+          stops: const [0, 0.45, 1],
+        ),
         border: Border.all(color: t.glassBorder, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: t.light ? 0.06 : 0.22),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      // The sheen is painted behind the content, from the card's own top edge.
       child: CustomPaint(
+        foregroundPainter: _RimPainter(
+          radius: radius,
+          light: t.light,
+          strength: strong ? 1.0 : 0.75,
+        ),
         painter: _SheenPainter(Colors.white.withValues(alpha: t.light ? 0.7 : 0.10)),
         child: Padding(padding: padding, child: child),
       ),
@@ -586,6 +607,46 @@ class Dock extends StatelessWidget {
   }
 }
 
+
+/// حافة الزجاج: خط رفيع لامع من أعلى الشمال بيفضل للشفاف، وحلقة داخلية خفيفة.
+class _RimPainter extends CustomPainter {
+  final double radius;
+  final bool light;
+  final double strength;
+  _RimPainter({required this.radius, required this.light, required this.strength});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius),
+    );
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Colors.white.withValues(alpha: (light ? 0.9 : 0.42) * strength),
+          Colors.white.withValues(alpha: (light ? 0.35 : 0.10) * strength),
+          Colors.white.withValues(alpha: 0.02),
+        ],
+        stops: const [0, 0.42, 1],
+      ).createShader(Offset.zero & size);
+    canvas.drawRRect(r.deflate(0.7), stroke);
+
+    final inner = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = Colors.white.withValues(alpha: (light ? 0.55 : 0.07) * strength);
+    canvas.drawRRect(r.deflate(2.4), inner);
+  }
+
+  @override
+  bool shouldRepaint(_RimPainter o) =>
+      o.radius != radius || o.light != light || o.strength != strength;
+}
 
 class _SheenPainter extends CustomPainter {
   final Color color;

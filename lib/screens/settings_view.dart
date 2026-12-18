@@ -51,8 +51,8 @@ const _adhans = <({String id, String label})>[
 ];
 
 /// The version the about screen prints. `test/version_test.dart` keeps it equal to pubspec.
-const String appVersion = '0.9.51';
-const String appBuild = '323';
+const String appVersion = '0.9.52';
+const String appBuild = '324';
 
 /// الإعدادات — المظهر، الأذان، حساب المواقيت، ومعلومات التطبيق.
 class SettingsView extends StatefulWidget {
@@ -1101,6 +1101,7 @@ class _SettingsViewState extends State<SettingsView> {
     'now': 'المشغّل',
     'roofa': 'البطاقة',
     'ayah': 'آية اليوم',
+    'glass': 'الزجاجية',
   };
 
   void _editW(void Function(WidgetCfg c) f) {
@@ -1353,7 +1354,7 @@ class _SettingsViewState extends State<SettingsView> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final id in const ['all', 'now', 'roofa', 'ayah'])
+                for (final id in const ['all', 'now', 'roofa', 'ayah', 'glass'])
                   GestureDetector(
                     onTap: () {
                       if (id == _wSel) return;
@@ -1434,6 +1435,7 @@ class _SettingsViewState extends State<SettingsView> {
               (name: 'الشاملة', desc: 'الوقت الفاضل على الصلاة الجاية، المدينة، والمواقيت', provider: 'AllWidgetProvider', img: 'assets/widget_previews/all.png'),
               (name: 'المشغّل', desc: 'العدّاد مع أزرار التلاوة والسورة اللي بتتقرا', provider: 'NowTilesWidgetProvider', img: 'assets/widget_previews/now.png'),
               (name: 'آية اليوم', desc: 'آية قصيرة بتتغيّر كل يوم', provider: 'AyahWidgetProvider', img: 'assets/widget_previews/ayah.png'),
+              (name: 'الزجاجية', desc: 'اليوم والعدّاد والتاريخين الهجري والميلادي وباقي رمضان في كارت زجاجي', provider: 'GlassWidgetProvider', img: 'assets/widget_previews/glass.png'),
             ])
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),

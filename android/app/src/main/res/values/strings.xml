@@ -16,5 +16,7 @@
     <string name="widget_roofa_desc">ساعة كبيرة بتتلاشى، اسم اليوم بخط الرقعة، ومواقيت اليوم الستة — بدون إطار، والحبر بيتكيّف مع ورق الحائط</string>
     <string name="widget_roofa_label">بصيرة · البطاقة</string>
     <string name="widget_ayah_label">بصيرة · آية اليوم</string>
+    <string name="widget_glass_label">بصيرة · الزجاجية</string>
+    <string name="widget_glass_desc">كارت زجاجي: اسم اليوم، العدّاد للصلاة الجاية، التاريخ الهجري والميلادي جنب بعض، وباقي الأيام على رمضان</string>
     <string name="widget_ayah_desc">آية قصيرة بتتغيّر كل يوم، بخط التطبيق واسم السورة تحتها</string>
 </resources>
